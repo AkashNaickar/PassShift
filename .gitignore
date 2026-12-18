@@ -1,0 +1,61 @@
+# Node and frontend builds
+node_modules/
+.next/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+playwright-report/
+.playwright-mcp/
+test-results/
+/audit-shots/
+/audit-report.md
+/verify-*/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+*.egg-info/
+
+# AWS build output and local configuration
+.aws-sam/
+cdk.out/
+.aws/
+
+# Secrets at any depth
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials
+credentials.csv
+
+# OS metadata
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*~
+/UI_UPGRADE_PROGRESS.md
+
+# Bootstrap private progress and local agent config
+.codex/
+MASTER_UPGRADE_PROGRESS.md
+UI_UPGRADE_PROGRESS.md
+/*.png
+!/passshift.png
+/deep-research-report.md

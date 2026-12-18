@@ -1,0 +1,8 @@
+{
+  "name": "@passshift/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./replay": "./src/replay.ts", "./decision": "./src/decision.ts", "./driver": "./src/driver.ts", "./traveler": "./src/traveler.ts" },
+  "dependencies": { "zod": "^4.3.0" }
+}

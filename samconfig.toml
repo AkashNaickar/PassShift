@@ -1,0 +1,13 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "passshift"
+region = "ap-south-1"
+
+[default.deploy.parameters]
+profile = "hackathon"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+s3_prefix = "passshift"
+confirm_changeset = false
+fail_on_empty_changeset = false

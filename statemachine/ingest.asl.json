@@ -1,0 +1,116 @@
+{
+  "Comment": "One pinned ECMWF run per execution. LIVE and REPLAY share all publication rules.",
+  "StartAt": "Prepare",
+  "TimeoutSeconds": 240,
+  "States": {
+    "Prepare": {
+      "Type": "Pass",
+      "Parameters": {
+        "request.$": "$",
+        "executionArn.$": "$$.Execution.Id",
+        "startedAt.$": "$$.Execution.StartTime"
+      },
+      "Next": "FetchForecast"
+    },
+    "FetchForecast": {
+      "Type": "Task",
+      "Resource": "${FetchForecastArn}",
+      "TimeoutSeconds": 30,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException",
+            "UpstreamRateLimitError",
+            "UpstreamTimeoutError",
+            "UpstreamServerError",
+            "UpstreamNetworkError",
+            "States.Timeout",
+            "Sandbox.Timedout"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "ArchiveSnapshotToS3",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "UpstreamRateLimitError",
+            "UpstreamTimeoutError",
+            "UpstreamServerError",
+            "UpstreamNetworkError",
+            "States.Timeout",
+            "Sandbox.Timedout",
+            "InvalidForecastError"
+          ],
+          "ResultPath": "$.failure",
+          "Next": "MarkStaleLKG"
+        }
+      ]
+    },
+    "ArchiveSnapshotToS3": {
+      "Type": "Task",
+      "Resource": "${ArchiveSnapshotArn}",
+      "TimeoutSeconds": 35,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException",
+            "ConditionalRequestConflict"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "Next": "ComputeDiffAndPublish"
+    },
+    "ComputeDiffAndPublish": {
+      "Type": "Task",
+      "Resource": "${ComputeAndPublishArn}",
+      "TimeoutSeconds": 35,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException",
+            "PublicationConflict",
+            "ConditionalRequestConflict"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "End": true
+    },
+    "MarkStaleLKG": {
+      "Type": "Task",
+      "Resource": "${MarkStaleLkgArn}",
+      "TimeoutSeconds": 35,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ],
+      "End": true
+    }
+  }
+}

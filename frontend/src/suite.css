@@ -1,0 +1,123 @@
+/* Secondary views share the same tonal surfaces and spacing. */
+.audioPanel:not([hidden]) {display:flex;gap:16px;align-items:center;background:var(--lake);box-shadow:var(--elevation);font-size:13px;
+  padding:14px 18px;border-radius:16px;margin-top:var(--gap);animation:show .2s ease;color:var(--secondary)}
+.audioCaption {display:block;font-size:12px;margin-bottom:4px}
+.audioPanel audio {flex:none;max-width:100%;height:40px}
+.audioPanel b,.equalizer {display:inline-flex;align-items:center;vertical-align:middle}
+.audioPanel b {font-size:11px;border-radius:var(--pill);background:white;color:var(--glacier);
+  padding:4px 9px;margin-right:8px;gap:6px;white-space:nowrap}
+.equalizer {gap:2px;height:16px;width:18px}
+.equalizer i {width:2px;height:14px;border-radius:2px;background:currentColor;animation:level .55s ease-in-out infinite alternate}
+.equalizer i:nth-child(2) {animation-delay:-.3s}
+.equalizer i:nth-child(3) {animation-delay:-.15s}
+.equalizer i:nth-child(4) {animation-delay:-.5s}
+.equalizer i:nth-child(5) {animation-delay:-.1s}
+@keyframes level {from {transform:scaleY(.2)} to {transform:scaleY(1)}}
+.toast {position:fixed;z-index:5;bottom:24px;left:50%;transform:translateX(-50%);font-size:14px;
+  border-radius:var(--pill);background:var(--ink);color:white;padding:12px 22px;box-shadow:var(--elevation)}
+.planner,.driver,.proof {padding:var(--pad);font-size:14px}
+.planner p,.driver p,.rules p,.proof p,.estimate {margin-top:10px;color:var(--secondary);line-height:1.6}
+.vehicles {display:grid;gap:12px;margin:16px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.vehicles div {padding:16px;border-radius:10px}
+.vehicles b svg,.proofToggle>svg {color:var(--glacier)}
+.vehicles b,.testCue,.evidenceTitle,.proofToggle,.trace,.fence,.fence strong,.node {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap
+}
+.ice,.estimate,.fence {background:var(--tonal);color:#334155;border-radius:10px;margin-top:16px;padding:14px}
+.fence,.failures {background:#fff3ed;color:#8e341d}
+.vehicles b {margin-bottom:8px}
+.vehicles div {background:var(--tonal);color:var(--secondary)}
+.vehicles b {color:var(--ink)}
+.transcript {margin-top:10px;padding:14px;border-radius:12px;background:var(--tonal);color:var(--ink)}
+.transcript b {display:block;font-size:12px;color:var(--glacier);margin-bottom:6px}
+.transcript blockquote {line-height:1.6}
+.driver .controls {margin-top:12px;flex-wrap:wrap}
+.driver .languages,.driver .controls>button {padding-inline:12px;background:var(--tonal);border-radius:var(--pill)}
+.driver .languages {background:var(--glacier)}
+.driver .languages :is(button,span) {color:white}
+.driver .languages button:enabled:hover {color:white}
+.driver .languages button:focus-visible {outline-color:white;outline-offset:-4px}
+.driver .controls>button {color:var(--glacier)}
+.driver .controls>button:hover {background:var(--lake)}
+.copyJson {font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.driver .ice svg {flex:none}
+.proofToggle {font-size:17px;font-weight:700}
+.proofToggle .outcome {margin-left:auto}
+.proof .proofToggle .PUBLISHED {color:#125433;background:#ddf4e9}
+.proof .outcome,.sessionPill,.verification,.node strong {background:#eff3f7;padding:5px 10px;
+  color:#334155;font-size:12px;font-weight:700;border-radius:var(--pill);overflow-wrap:anywhere}
+.proof .STALE_LKG,.node strong,.verification {color:#87440c;background:#fff6e7}
+.proof .REJECTED_OUT_OF_ORDER,.verification.MISMATCH,.node.refused {color:#922e27;background:#fff0ef}
+.verification.MATCH {background:#eaf4ef;color:#255c45}
+.trace {background:linear-gradient(115deg,var(--lake),#e9f6fa);border-radius:10px;padding:12px 16px;margin:16px 0;color:var(--ink)}
+.node+.node:before {content:"→";color:var(--muted)}
+.node {font-weight:650;gap:5px;font-size:13px;overflow-wrap:anywhere}
+.stateIcon {display:grid;place-items:center;width:16px;height:18px}
+.passed .stateIcon {color:#15803d}
+.node.preserved {color:#86450c}
+.detail h3 {margin:16px 0 8px;font-weight:750}
+.decisionProof {padding-bottom:8px;border-bottom:1px solid var(--line)}
+.decisionProof summary,.inspect,.copyJson {min-height:36px;align-content:center;color:#334155;font-size:13px}
+.detail dl {display:grid;grid-template-columns:160px minmax(0,1fr);align-items:baseline;gap:8px;color:var(--secondary)}
+.detail dd,pre {font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+.metadata {padding:12px 14px;background:var(--tonal);border-radius:12px;margin-top:12px}
+.metadata h3 {margin:0}
+.metadata p {margin-top:4px;font-size:13px;line-height:1.45}
+.metadata dl {display:block;font-size:13px}
+.metadata dl>div {display:grid;grid-template-columns:224px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0}
+.metadata dl>div:last-child {padding-bottom:0}
+.metadata dl>div+div {border-top:1px solid var(--line)}
+.metadata dt {display:flex;align-items:center;gap:6px;justify-content:space-between;color:var(--ink);font-weight:650}
+.metadata dd {font:inherit;min-width:0}
+.identifier {display:flex;align-items:center;background:#eef2f6;border-radius:8px;padding-left:10px}
+.identifier code {font:12px var(--mono);white-space:nowrap;overflow-x:auto;flex:1;scrollbar-width:thin}
+.identifier button {display:grid;place-items:center;width:36px;height:36px;flex:none}
+.inspect {font:700 12px "Manrope Variable",sans-serif;height:36px;padding-inline:12px;
+  background:white;border-radius:var(--pill);box-shadow:0 1px 4px #0f1b2a15;white-space:nowrap}
+.inspect:hover {background:var(--lake)}
+.inspect,.identifier button,.copyJson,.proofButtons button {color:var(--glacier)}
+.proofButtons button,.close {background:var(--tonal);border-radius:10px;display:inline-flex;
+  align-items:center;justify-content:center;gap:6px;font-size:13px;min-height:40px;padding:8px 14px;font-weight:650}
+.proofButtons button:enabled:hover,.close:hover {background:var(--lake)}
+.testCue {font-size:13px}
+.testCue span {flex:1 1 250px}
+.estimate {font-size:12px}
+dialog {margin:auto;width:min(850px,94vw);max-height:90dvh;overflow:auto;border-radius:16px;
+  color:var(--ink);box-shadow:var(--elevation);background:white}
+dialog:has(.rules) {width:min(560px,94vw)}
+dialog::backdrop {background:#0f1b2a66}
+.inside {padding:var(--pad);font-size:14px}
+.inside h2 {flex:1}
+.close {width:36px;height:36px;min-height:36px;flex:none;padding:0;border-radius:var(--pill)}
+.jsonActions {color:var(--secondary);margin:12px 0}
+.inside pre {white-space:pre-wrap;max-height:60vh;overflow:auto;background:#f8fafc;padding:16px;border-radius:10px}
+@media(max-width:800px) {
+  .audioPanel:not([hidden]) {flex-direction:column;gap:10px}
+  .audioPanel audio {width:100%}
+}
+@media(max-width:640px) {
+  .vehicles {gap:8px}
+  .vehicles div {padding:12px}
+  .driver .languages {padding:0 4px}
+  .driver .controls {justify-content:space-between}
+  .driver .controls>button {padding-inline:9px}
+  .trace {gap:7px;margin:12px 0}
+  .node {position:relative}
+  .node:not(:last-child)::after {content:"";position:absolute;left:7px;top:calc(100% - 1px);
+    width:2px;height:9px;background:#c9d8d2}
+  .node+.node:before {display:none}
+  .vehicles,.detail dl {grid-template-columns:minmax(0,1fr)}
+  .proofToggle .outcome {margin-left:0}
+  .detail dl {gap:4px}
+  .detail dt {font-weight:700;margin-top:6px}
+  .metadata dl>div {grid-template-columns:minmax(0,1fr);gap:4px}
+  .metadata dt {margin:0}
+  .inspect,.identifier button,.close {min-width:44px;height:44px}
+  .proofButtons button,.copyJson,.decisionProof summary,.testCue .primary {min-height:44px}
+  .node {width:100%}
+  .inside pre {padding:10px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .snowfall {display:none}
+}

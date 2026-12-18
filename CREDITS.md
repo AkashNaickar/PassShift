@@ -1,0 +1,21 @@
+# Winter Hacks credits
+
+## AI Coding Tools Used
+
+- Codex / GPT-6.3 Astra — local environment setup, repository scaffolding, and project skills.
+- Codex — forecast normalization, tests, SAM infrastructure, backend handlers, React interface, original schematic mountain illustration, deployment, and verification.
+
+## Third-Party Libraries & APIs
+
+- [ECMWF](https://www.ecmwf.int/) IFS forecasts via [Open-Meteo Single Runs](https://open-meteo.com/en/docs/single-runs-api), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). PassShift sums hourly snowfall and compares temperatures and 10 m wind gusts for four fixed crossing windows. The [fixture manifest](packages/shared/src/fixtures/manifest.json) records the five archived requests and SHA-256 checksums.
+- [AWS SDK for JavaScript v3](https://github.com/aws/aws-sdk-js-v3) for DynamoDB, S3, Step Functions and [Amazon Polly](https://aws.amazon.com/polly/). Aditi reads deterministic English and Hindi scripts. S3 presigned URLs expire after five minutes. [AWS SAM](https://github.com/aws/aws-sam-cli) for infrastructure and packaging.
+- [TypeScript](https://www.typescriptlang.org/), [Zod](https://zod.dev/), [Vitest](https://vitest.dev/) and [esbuild](https://esbuild.github.io/) for strict types, input validation, automated tests and Lambda bundles.
+- [React](https://react.dev/), [Vite](https://vite.dev/), [Tailwind CSS](https://tailwindcss.com/) and [Lucide](https://lucide.dev/) for the interface, styling and icons.
+- [Manrope](https://fontsource.org/fonts/manrope) and [IBM Plex Mono](https://fontsource.org/fonts/ibm-plex-mono), distributed by Fontsource under the SIL Open Font License.
+- [ESLint](https://eslint.org/) and [typescript-eslint](https://typescript-eslint.io/) for linting.
+
+## Open-Source Starter Code / References
+
+Road status and contact links use the [Lahaul and Spiti district administration](https://hplahaulspiti.nic.in/road-status/). No automatic road clearance is inferred.
+
+No starter template. Checkpoint coordinates, reference elevations and decision thresholds come from the PassShift project brief.

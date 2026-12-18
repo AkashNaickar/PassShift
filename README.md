@@ -1,0 +1,148 @@
+# PassShift
+
+[Open the live demo](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/) · Manali → Solang Nallah → Atal Tunnel → Sissu
+
+The town forecast stayed at **0 cm**. The South Portal forecast jumped from **0.28 to 5.11 cm** for the same three-hour crossing. PassShift compares the latest run with the same five checkpoints and vehicle profile using the full forecast history.
+
+![PassShift showing the 10 December forecast revision](passshift.png)
+
+## Try it in a minute
+
+1. Select **Replay · Dec 10 Flip** and **Step through runs**. Watch South Portal change by +3.99 cm, then +0.84 cm. The total shift is +4.83 cm.
+2. Open **AWS execution proof** in Dec 10 Replay. Inject a 429. Step Functions retries twice and the badge changes to **STALE**. The published forecast stays visible.
+3. Test an out-of-order run. Compare the attempted time with the DynamoDB fence. Look for `ConditionalCheckFailedException`.
+4. Select **Live**, open **AWS Execution Proof** and run a live ECMWF ingest. If the same model cycle is already published, the duplicate is rejected. A fresh replay starts an independent session.
+
+## Vehicle and forecast time
+
+The hero defaults to **2WD / Sedan**. **4×4 / Chains** uses the standard model signal. For 2WD, a portal low at or below 0°C or at least 1 cm of portal snow raises GO to CAUTION. At least 2.5 cm of snow, or 1.5 cm with a low at or below −2°C, raises the verdict to HOLD. These planning rules cannot establish checkpoint policy, pavement conditions or permission to cross. The selector runs locally and never rewrites the AWS forecast.
+
+The displayed age measures time since publication. The IST run time identifies the model initialization. Historical replays show the original run date without a relative age. The audio and written brief use the selected vehicle profile. On Live, the earliest upcoming window is selected on load. A started or ended slot is available for review only. Ranking, return checks, speech and copying exclude started windows. Replay uses its original forecast date.
+
+## What changes the pick?
+
+For the 10 December replay, the latest-only simulation ignores revision triggers and revision totals. All other criteria stay fixed. The 08:30, 11:30 and 14:30 slots tie on GO and 0 cm portal snow, so 08:30 wins on time. North Portal at 08:30 went from 0 to 1.61 to 0 cm. That adds 3.22 cm of total revision despite zero net change. With history, 11:30 wins the remaining tie. This comparison demonstrates a planning preference. It cannot establish which drive was safer.
+
+## Four ways to inspect a crossing
+
+- **Overview & Diff** compares the same three hours across forecasts. Expand a row for snow, air temperature and gusts. Use 08:30–11:30 IST in Flip to see North Portal's first hour change from 0 to 1.61 to 0 cm.
+- **Best Window & Round-Trip** ranks eligible windows by severity, then by the sum of peak portal snow and the largest cumulative absolute snow revision at one checkpoint. Earlier slots break ties. Stale data, a single run, elapsed live starts and HOLD are excluded. A return warning appears when an outbound GO or CAUTION faces a return HOLD or the largest adjacent snow increase worsens by at least 2 cm. A GO outbound also triggers a warning when the 14:30–17:30 IST return drops to CAUTION and the portal low crosses from above −2°C to −2°C or below. Confirm local movement limits before departure.
+- **Vehicle & Driver Brief** compares two vehicle categories, provides deterministic Aditi audio in English and Hindi and copies a shareable summary. Ice is a possibility, never a diagnosis. Always check the [district road status](https://hplahaulspiti.nic.in/road-status/).
+- **AWS Execution Proof** shows the workflow, committed S3 records, cache status and fault controls. A low-traffic cost illustration assumes 120 scheduled workflows, 100 demo sessions and 100 short speech syntheses per month. Verify the [Step Functions](https://aws.amazon.com/step-functions/pricing/) and [Polly](https://aws.amazon.com/polly/pricing/) pricing against account eligibility. This is not a spending limit.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[React] --> HTTP[API Gateway HTTP API]
+  HTTP --> Site[Site Lambda] --> Assets[(Private S3 site prefix)]
+  HTTP --> API[API Lambda]
+  API -->|latest and history| DB[(DynamoDB)]
+  API -->|cache miss| Polly[Polly Aditi] --> Audio[(Private S3 audio)]
+  API -->|signed playback| Audio
+  API -->|start and poll| SF[Step Functions Standard]
+  EB[EventBridge every 6 hours] --> SF
+  SF --> Fetch[FetchForecast]
+  Fetch -->|LIVE| OM[Open-Meteo Single Runs]
+  Fetch -->|REPLAY or WHIPSAW| FX[Archived forecast fixtures]
+  Fetch -->|valid| Archive[ArchiveSnapshotToS3]
+  Fetch -->|upstream failure| Stale[MarkStaleLKG]
+  Archive --> S3[(Private S3 snapshots and diffs)]
+  Archive --> Publish[ComputeDiffAndPublish]
+  Publish <--> S3
+  Publish -->|transaction| DB
+  Stale -->|metadata only| DB
+```
+
+[Template](template.yaml) · [Workflow](statemachine/ingest.asl.json) · [Domain logic](packages/shared/src/diff.ts) · [AWS handlers](backend/src/handlers/)
+
+## The Hard Part
+
+1. **Monotonic publication.** Read a consistent head, bound history to that run, and compute against the same crossing hours. The transaction requires `attribute_not_exists(runTimeUtc) OR runTimeUtc < :newRunTimeUtc` and checks the predecessor is unchanged. A lost race forces recomputation or rejection. An obsolete candidate exercises the actual conditional update so DynamoDB returns its individual rejection code.
+2. **Idempotency.** One transaction publishes `LATEST` and inserts `RUN#<UTC>` once. S3 writes require `If-None-Match: *`. A conflicting staged diff uses a content-hashed alternative key. Readers follow only the committed pointer. A failed transaction can leave an unreferenced object.
+3. **Last-known-good recovery.** Transient fetch errors retry after 2 and 4 seconds. A conditional metadata update preserves signal, readings, publication time and artifact keys. An older failed attempt cannot mark a newer attempt stale. A missing head remains unavailable. A newer healthy publication clears staleness.
+
+LIVE, WHIPSAW and canonical REPLAY have distinct partitions. Every interactive replay gets a MODE#FAULT_TEST partition with a UUID suffix and a 24-hour DynamoDB TTL for eventual cleanup. Identical sessions reuse the same immutable S3 weather artifacts. The public API accepts injected faults only for isolated replay sessions.
+
+## What the model says
+
+The [five unmodified Open-Meteo responses and checksums](packages/shared/src/fixtures/manifest.json) cover **10 Dec 2026, 05:30–08:30 IST**. Flip uses runs issued on 6–7 December. Whipsaw samples the 7, 8 and 9 December 00Z forecasts for that same morning, giving 5.11 → 1.68 → 4.90 cm at South Portal. These are daily samples. Sissu shows **1.26 → 1.54 → 0.56 cm** across the three Flip runs. The app shows a shared grid note only when Sissu and North Portal return identical grid coordinates. The three hourly amounts end at 01, 02 and 03 UTC. Temperatures use the minimum of those end-hour readings.
+
+| Model initialization (UTC) | Manali | South Portal | North Portal | South air | Signal |
+|---|---:|---:|---:|---:|---|
+| 6 Dec 12Z | 0 cm | 0.28 cm | 1.05 cm | −1.7°C | CAUTION |
+| 6 Dec 18Z | 0 cm | 4.27 cm | 2.87 cm | −1.6°C | HOLD |
+| 7 Dec 00Z | 0 cm | 5.11 cm | 2.87 cm | −0.9°C | HOLD |
+
+A checkpoint shows **AIR ≤ 0°C** when its latest modeled air low for the selected window is at or below 0°C, even with zero snowfall. This is a temperature cue. The app has no pavement or moisture sensors, and a warmer air forecast cannot rule out ice. See [National Weather Service winter driving guidance](https://www.weather.gov/media/aly/Safety/WinterDrivingSafety.pdf#page=2).
+
+LIVE pins a six-hourly ECMWF initialization with a six-hour publication allowance. The 18Z and 00Z cycles target the morning starting at the next or current 00 UTC respectively. Later cycles target the following day. A cold start backfills two preceding runs and the workflow always compares three consecutive cycles for the same valid hours. A single snapshot has no measured revision. A same-cycle repair only inserts missing history and a run-specific comparison under `COMPARISON#<runTimeUtc>`. It leaves `LATEST` and its stale metadata untouched.
+
+The badge explains the latest revision. The Dec 10 replay moves from **SINGLE RUN** to **VOLATILE FLIP** (+3.99 cm), then **HEAVY PORTAL SNOW** (5.11 cm after a +0.84 cm change). The three-run change remains +4.83 cm. The published reason is read from the archive without relabelling. New publications include versioned rules and SHA-256 digests of normalized inputs and decisions. The proof tab compares the selected window with the committed S3 diff. Legacy records without evidence are marked as such. The original replay JSON remains available alongside the re-evaluated publication.
+
+**HOLD** takes precedence for portal snowfall ≥4 cm, an increase ≥3 cm in the latest revision, or portal snowfall ≥2 cm with minimum portal temperature ≤−4°C. **CAUTION** covers portal snowfall ≥1.5 cm, an increase ≥1 cm, an absolute temperature revision ≥3°C, or a portal minimum ≤−2°C. The remaining cases are **GO**. These are project heuristics. Check official road restrictions before travelling. PassShift cannot establish road clearance, observed snowfall or ice.
+
+## Production Hardening Roadmap
+
+- Require Cognito or IAM authorization on mutation and Polly endpoints and apply AWS WAF rules at the edge.
+- Serve static assets from private S3 through CloudFront with Origin Access Control (OAC).
+- Set S3 lifecycle rules for cached audio and archived artifacts, retaining evidence referenced by active forecasts.
+- Configure AWS Budgets alerts and CloudWatch alarms for errors, throttling and stale forecasts.
+- Run tests, frontend builds and SAM validation in GitHub Actions CI.
+
+## Reproduce
+
+Use Node.js 24, npm, AWS CLI v2 and SAM CLI. Commands below use PowerShell 7 from the repository root. Authenticate the `hackathon` profile using a deployment role. No credentials belong in frontend configuration.
+
+```powershell
+npm ci
+npm test
+npm run build
+sam validate --lint --region ap-south-1 --profile hackathon
+npm run sam:build
+node scripts/verify-gate.mjs
+```
+
+The last command loads all six bundles, reads the fixtures and contacts Open-Meteo. The npm workspace supplies esbuild and dependencies even when SAM reports no package manifest in `backend/src`.
+
+### Deploy and verify
+
+The stack provisions AWS resources and exposes public, throttled HTTP routes. The schedule starts four workflows daily. Manual triggers, retries, logs, storage and traffic can consume credits. Check your plan before deploying. The template defaults to Node.js 24. When upgrading a stack that retains an older runtime parameter, pass `--parameter-overrides LambdaRuntime=nodejs24.x` to SAM deploy. See the [AWS runtime lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html).
+
+```powershell
+$env:AWS_PROFILE = "hackathon"
+$env:AWS_REGION = "ap-south-1"
+sam deploy --no-confirm-changeset --no-fail-on-empty-changeset
+$stack = (aws cloudformation describe-stacks --stack-name passshift --output json | ConvertFrom-Json).Stacks[0]
+$out = @{}
+$stack.Outputs | ForEach-Object { $out[$_.OutputKey] = $_.OutputValue }
+$url = $out.ApiBaseUrl
+$dest = "s3://$($out.BucketName)/site"
+node scripts/verify-gate.mjs $url --proof
+node scripts/verify-suite.mjs $url
+$env:VITE_API_BASE_URL = $url
+npm run build
+aws s3 sync frontend/dist/assets "$dest/assets" --size-only
+aws s3 cp frontend/dist/pass.svg "$dest/pass.svg"
+aws s3 cp frontend/dist/index.html "$dest/index.html"
+Write-Output $url
+```
+
+Only publish the site after the gate and build succeed. The gate initializes missing canonical replay steps, runs a live ingest and checks a disposable replay with a 429 after 18Z, recovery at 00Z and a rejected older write. Bash users can run `bash scripts/verify-gate.sh "$url" --proof`.
+
+For local UI work set `VITE_API_BASE_URL` as above and run `npm run dev`. The default allowed origin is `http://localhost:5173`. The deployed site uses same-origin API Gateway routes and a read-only Lambda for the private `site/` prefix.
+
+### HTTP contract
+
+| Route | Input and result |
+|---|---|
+| `GET /v1/corridor/latest` | `mode=LIVE`, `REPLAY` or `WHIPSAW`, optional `replayId`. Returns the head and recent runs. Use `latest.comparisonRuns` for aligned hours. |
+| `GET /v1/corridor/history` | Same scope, optional `limit=1..50`. Newest first. |
+| `POST /v1/ingest/trigger` | JSON with `mode`, optional `runStep` (1–3), `replayId` (UUID v4), `injectFault` (429 or TIMEOUT as a string) or `simulateOutOfOrder` (boolean). Returns HTTP 202 and an execution ARN. |
+| `GET /v1/artifact` | `key` must identify a snapshot or diff in the suite archive. Returns the JSON artifact. |
+| `GET /v1/brief/audio` | `mode`, `lang=en\|hi` and optional `window` (0530-0830, 0830-1130, 1130-1430, 1430-1730). Five-minute S3 URL, key, cache flag and script. Optional `vehicle=2WD|4X4` applies the selected planning rule. Stale or started Live windows return HTTP 409. |
+| `GET /v1/ingest/status` | URL-encoded `executionArn`. Check both execution status and output. A successful workflow may have preserved stale data or rejected an old run. |
+
+After judging, use `sam delete --stack-name passshift --region ap-south-1 --profile hackathon` to remove the running stack. The versioned forecast bucket is retained. Review stored versions and CloudWatch logs separately.
+
+[Credits and data license](CREDITS.md)

@@ -1,0 +1,300 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: PassShift single-run ECMWF forecast comparisons for Manali to Sissu
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: 'http://localhost:5173'
+    Description: Exact origin of the PassShift frontend
+  LambdaRuntime:
+    Type: String
+    Default: nodejs24.x
+    AllowedValues: [nodejs20.x, nodejs22.x, nodejs24.x]
+
+Globals:
+  Function:
+    Runtime: !Ref LambdaRuntime
+    Architectures: [x86_64]
+    MemorySize: 256
+    Timeout: 30
+    CodeUri: backend/src/
+    Environment:
+      Variables:
+        AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
+
+Resources:
+  PassShiftTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+
+  ForecastBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+
+  ForecastApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowHeaders: ['content-type']
+        AllowMethods: [GET, POST, OPTIONS]
+        MaxAge: 600
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+      RouteSettings:
+        'POST /v1/ingest/trigger':
+          ThrottlingBurstLimit: 3
+          ThrottlingRateLimit: 1
+
+  FetchForecastFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        EntryPoints: [handlers/fetchForecast.ts]
+    Properties:
+      Handler: fetchForecast.handler
+      Timeout: 26
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref PassShiftTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem]
+              Resource: !GetAtt PassShiftTable.Arn
+
+  ArchiveSnapshotFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        EntryPoints: [handlers/archiveSnapshot.ts]
+    Properties:
+      Handler: archiveSnapshot.handler
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref ForecastBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:PutObject]
+              Resource: !Sub '${ForecastBucket.Arn}/snapshots/*'
+
+  ComputeAndPublishFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        EntryPoints: [handlers/computeAndPublish.ts]
+    Properties:
+      Handler: computeAndPublish.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref PassShiftTable
+          BUCKET_NAME: !Ref ForecastBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt PassShiftTable.Arn
+            - Effect: Allow
+              Action: [s3:GetObject]
+              Resource: !Sub '${ForecastBucket.Arn}/snapshots/*'
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject]
+              Resource: !Sub '${ForecastBucket.Arn}/diffs/*'
+
+  MarkStaleLkgFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        EntryPoints: [handlers/markStaleLkg.ts]
+    Properties:
+      Handler: markStaleLkg.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref PassShiftTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:UpdateItem]
+              Resource: !GetAtt PassShiftTable.Arn
+
+  SiteFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        EntryPoints: [handlers/site.ts]
+    Properties:
+      Handler: site.handler
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref ForecastBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject]
+              Resource: !Sub '${ForecastBucket.Arn}/site/*'
+      Events:
+        Index:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /, Method: GET }
+        Icon:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /pass.svg, Method: GET }
+        Assets:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: '/assets/{file}', Method: GET }
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        EntryPoints: [handlers/api.ts]
+    Properties:
+      Handler: api.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref PassShiftTable
+          MACHINE_ARN: !Ref PassShiftIngestStateMachine
+          BUCKET_NAME: !Ref ForecastBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject]
+              Resource:
+                - !Sub '${ForecastBucket.Arn}/snapshots/*/suite/*'
+                - !Sub '${ForecastBucket.Arn}/diffs/*/suite/*'
+            - Effect: Allow
+              Action: polly:SynthesizeSpeech
+              Resource: '*'
+            - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject]
+              Resource: !Sub '${ForecastBucket.Arn}/audio/*'
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt ForecastBucket.Arn
+              Condition:
+                StringLike:
+                  s3:prefix: 'audio/*'
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query]
+              Resource: !GetAtt PassShiftTable.Arn
+            - Effect: Allow
+              Action: [states:StartExecution]
+              Resource: !Ref PassShiftIngestStateMachine
+            - Effect: Allow
+              Action: [states:DescribeExecution, states:GetExecutionHistory]
+              Resource: !Sub 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:${PassShiftIngestStateMachine.Name}:*'
+      Events:
+        Brief:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /v1/brief/audio, Method: GET }
+        ArtifactByKey:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /v1/artifact, Method: GET }
+        GetArtifact:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /v1/corridor/artifact, Method: GET }
+        GetLatest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ForecastApi
+            Path: /v1/corridor/latest
+            Method: GET
+        GetHistory:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ForecastApi
+            Path: /v1/corridor/history
+            Method: GET
+        StartIngest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ForecastApi
+            Path: /v1/ingest/trigger
+            Method: POST
+        GetStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ForecastApi
+            Path: /v1/ingest/status
+            Method: GET
+
+  PassShiftIngestStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: statemachine/ingest.asl.json
+      DefinitionSubstitutions:
+        FetchForecastArn: !GetAtt FetchForecastFunction.Arn
+        ArchiveSnapshotArn: !GetAtt ArchiveSnapshotFunction.Arn
+        ComputeAndPublishArn: !GetAtt ComputeAndPublishFunction.Arn
+        MarkStaleLkgArn: !GetAtt MarkStaleLkgFunction.Arn
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource:
+                - !GetAtt FetchForecastFunction.Arn
+                - !GetAtt ArchiveSnapshotFunction.Arn
+                - !GetAtt ComputeAndPublishFunction.Arn
+                - !GetAtt MarkStaleLkgFunction.Arn
+      Events:
+        ScheduledIngest:
+          Type: Schedule
+          Properties:
+            Schedule: rate(6 hours)
+            Enabled: true
+            Input: '{"mode":"LIVE"}'
+
+Outputs:
+  ApiBaseUrl:
+    Value: !Sub 'https://${ForecastApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  StateMachineArn:
+    Value: !Ref PassShiftIngestStateMachine
+  TableName:
+    Value: !Ref PassShiftTable
+  BucketName:
+    Value: !Ref ForecastBucket

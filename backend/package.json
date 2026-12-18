@@ -1,0 +1,14 @@
+{
+  "name": "@passshift/backend",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.900.0",
+    "@aws-sdk/client-polly": "^3.1193.0",
+    "@aws-sdk/client-s3": "^3.900.0",
+    "@aws-sdk/client-sfn": "^3.900.0",
+    "@aws-sdk/lib-dynamodb": "^3.900.0",
+    "@aws-sdk/s3-request-presigner": "^3.1193.0",
+    "@passshift/shared": "0.1.0"
+  }
+}
