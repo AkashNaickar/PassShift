@@ -91,6 +91,10 @@ dialog::backdrop {background:#0f1b2a66}
 .close {width:36px;height:36px;min-height:36px;flex:none;padding:0;border-radius:var(--pill)}
 .jsonActions {color:var(--secondary);margin:12px 0}
 .inside pre {white-space:pre-wrap;max-height:60vh;overflow:auto;background:#f8fafc;padding:16px;border-radius:10px}
+.workflowSummary{min-height:163px}
+.tabs .outcome{min-width:82px;box-sizing:border-box;text-align:center}
+@media(max-width:640px){.workflowSummary{min-height:0}}
+.jsonKey {color:#1e3a8a;font-weight:700}.jsonValue {color:#166534}
 @media(max-width:800px) {
   .audioPanel:not([hidden]) {flex-direction:column;gap:10px}
   .audioPanel audio {width:100%}

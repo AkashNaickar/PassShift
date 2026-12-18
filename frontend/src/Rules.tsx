@@ -1,5 +1,5 @@
 import { Modal } from "./Details";
-import { limits } from "@passshift/shared/decision";
+import { formatThresholdMargin, limits, thresholdMargins } from "@passshift/shared/decision";
 import { twoWheelLimits as two } from "@passshift/shared/traveler";
 import type { Corridor } from "./useCorridor";
 import { displaySignalReason, fixtureBacktest } from "@passshift/shared";
@@ -15,6 +15,10 @@ export function Rules({model,close}:{model:Corridor;close:()=>void}) {
   const evaluations = backtest.scenarios.reduce((sum,s)=>sum+s.windowEvaluations,0);
   const sensitivity = backtest.scenarios.flatMap(s=>s.sensitivity).filter(s=>s.offsetCm!==0)
     .reduce((sum,s)=>sum+s.changedEvaluations,0);
+  const margins = thresholdMargins(m,vehicle);
+  const next = margins.filter(row=>row.signal==="HOLD" && !row.active)
+    .map(row=>({row,missing:row.conditions.filter(condition=>!condition.reached)}))
+    .sort((a,b)=>a.missing.length-b.missing.length);
   return <Modal title="Planning rules" close={close} action={null}><div className="rules">
     <p><b>{vehicle==="2WD" ? "2WD / Sedan" : "4×4"} · {head.isStale || elapsed ? "Review only" :
       adjusted ? baseline.signal + " → " + head.signal : head.signal + " unchanged"}</b><br/>
@@ -29,15 +33,26 @@ export function Rules({model,close}:{model:Corridor;close:()=>void}) {
     </p>
     <p><b>2WD</b> adds CAUTION at ≥ {two.snow} cm of portal snow or portal air ≤ {two.low}°C.
       HOLD at ≥ {two.heavy} cm or ≥ {two.combined} cm with air ≤ {two.cold}°C.</p>
+    <aside className="marginCallout"><h3>Distance to flip</h3>
+      {head.signal==="HOLD" ? <p>A HOLD threshold is already met.</p> :
+        (next[0] ? <p>{formatThresholdMargin(next[0].row)}</p> : <p>No margin available.</p>)}
+      <details><summary>All current policy margins</summary><ul>
+        {margins.map(row=><li key={row.code}>{formatThresholdMargin(row)}</li>)}
+      </ul></details>
+    </aside>
+    <details><summary>Policy audit &amp; sensitivity</summary>
     <p><b>Archived fixture coverage</b> · {backtest.scenarios.length} scenarios, {backtest.rulesVersion}.{" "}
       {divergence} of {evaluations} history-aware verdicts differed from latest-only; {sensitivity} evaluated outcomes changed across the ±0.5 cm sweep.{" "}
       {backtest.note}. See the reproducible fixture backtest in the project README.</p>
+    <p>Corridor policy {baseline.evidence?.rulesVersion ?? baseline.rulesVersion ?? "unavailable"} · ECMWF model guidance for this route.</p>
+    </details>
     <p>These planning rules cannot establish traction, road ice or permission to cross. Check local advisories.</p>
     {!baseline.evidence && <p>Published rule version: {baseline.rulesVersion ?? "unknown"}. Original threshold evidence is unavailable; current thresholds follow.</p>}
-    <p><b>HOLD</b> if the latest snow increase is ≥ {r.flipCm} cm, portal snow is ≥ {r.heavyCm} cm
-      or portal snow is ≥ {r.combinedSnowCm} cm with portal air ≤ {r.combinedLowC}°C.</p>
-    <p><b>CAUTION</b> otherwise if snow rose ≥ {r.riseCm} cm, air changed ≥ {r.temperatureChangeC}°C,
-      portal air is ≤ {r.lowC}°C or portal snow is ≥ {r.advisoryCm} cm. <b>GO</b> means no planning threshold fired.</p>
+    <table className="thresholdMatrix"><tbody>
+      <tr><th scope="row">HOLD</th><td>Latest snow increase ≥ {r.flipCm} cm, portal snow ≥ {r.heavyCm} cm, or portal snow ≥ {r.combinedSnowCm} cm with portal air ≤ {r.combinedLowC}°C</td></tr>
+      <tr><th scope="row">CAUTION</th><td>Otherwise, snow rose ≥ {r.riseCm} cm, air changed ≥ {r.temperatureChangeC}°C, portal air ≤ {r.lowC}°C or portal snow ≥ {r.advisoryCm} cm</td></tr>
+      <tr><th scope="row">GO</th><td>No planning threshold fired</td></tr>
+    </tbody></table>
     <p>Lighting illustrates the selected time. Snow cues show modeled three-hour totals, not road conditions.</p>
   </div></Modal>;
 }

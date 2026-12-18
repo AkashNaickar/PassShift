@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { windows } from "@passshift/shared/driver";
 import { displaySignalReason } from "@passshift/shared";
-import { compareArchive } from "./api";
+import { verifyArchive } from "./api";
 import { Check, Copy, Cloud, CloudDownload, ShieldCheck, ShieldX, TimerReset, Zap } from "lucide-react";
 import { formatRunIST } from "@passshift/shared/traveler";
 import type { Corridor } from "./useCorridor";
@@ -18,7 +18,7 @@ function Pipeline({execution}: Pick<Corridor,"execution">) {
       const fetching = step === "FetchForecast";
       const running = last && execution.status === "RUNNING";
       const stale = step === "MarkStaleLKG" && output?.status === "STALE_LKG";
-      const denied = last && output?.status === "REJECTED_OUT_OF_ORDER";
+      const denied = last && (output?.status === "REJECTED_OUT_OF_ORDER" || output?.status === "REJECTED_CONCURRENT_HEAD");
       const failed = (fetching && steps.includes("MarkStaleLKG")) || denied ||
         (last && !running && output?.status !== "PUBLISHED" && output?.status !== "BACKFILLED" && !stale);
       const state = stale ? "preserved" : failed ? "refused" : running ? "pending" : "passed";
@@ -40,30 +40,39 @@ function Fence({attempted, current}: {attempted:string; current:string}) {
     <span aria-hidden="true">→</span>
     <span className="held">DynamoDB Fence <b>{to.utc.slice(0,3)}</b> · {to.date}</span>
     <strong><ShieldX size={16}/>DENIED · FENCE HELD</strong>
+    <strong className="proofStamp">{from.utc.slice(0,3)} REJECTED · {to.utc.slice(0,3)} HEAD HELD</strong>
   </div>;
 }
 
 function DecisionProof({model,original}:{model:Corridor;original:()=>void}) {
   const {head,baseline,slot,adjusted,vehicle,session} = model;
-  const [result,setResult] = useState("CHECKING");
+  const [verification,setVerification] = useState<Awaited<ReturnType<typeof verifyArchive>>>();
+  const [state,setState] = useState("");
   const window = windows[slot]!;
-  useEffect(()=>{
-    if (!head?.decisionDigest) return;
-    let current = true;
-    compareArchive(head,window.id,session).then(value=>{ if(current) setResult(value); })
-      .catch(()=>{ if(current) setResult("UNAVAILABLE"); });
-    return ()=>{ current = false; };
-  },[head?.s3DiffKey,head?.decisionDigest,window.id,session]);
   if (!baseline || !head) return null;
+  const published = head;
+  const active = baseline;
   const evidence = baseline.evidence;
-  const label = !baseline.decisionDigest ? "Legacy · rules unknown" : result === "MATCH" ?
-    "S3 decision matches" : result === "MISMATCH" ? "Evidence mismatch" :
-    result === "CHECKING" ? "Checking S3…" : "Evidence unavailable";
+  async function verify() {
+    setState("Checking raw forecasts and S3 evidence…");
+    setVerification(undefined);
+    try {
+      setVerification(await verifyArchive(published,active,session,model.dated));
+      setState("");
+    } catch (error) {
+      setState(error instanceof Error ? error.message : "Evidence unavailable");
+    }
+  }
   return <div className="decisionProof">
     <div className="evidenceTitle">
       <strong>{window.time} IST · {baseline.signal} · {displaySignalReason(baseline)}</strong>
-      <span role="status" className={"verification " + result}>{label}</span>
+      <button disabled={!baseline.decisionDigest || state.startsWith("Checking")} onClick={verify}>Verify in browser</button>
     </div>
+    {!baseline.decisionDigest && <p>Sealed evidence is unavailable for this publication.</p>}
+    <div role="status">{state}{verification && <>
+      <strong className="proofStamp" data-ok={verification.match}>{verification.match ? "LOCAL === S3 · SHA-256 MATCH" : "SHA-256 MISMATCH"}</strong>
+      <p>Local <code>{verification.local.slice(0,12)}…</code> · S3 <code>{verification.archive.slice(0,12)}…</code></p>
+    </>}</div>
     {adjusted && <div>{vehicle} planning adjustment → {head.signal} · {displaySignalReason(head)}</div>}
     {evidence && <details>
       <summary>{head.mode !== "LIVE" && "Re-evaluated · "}Rules {evidence.rulesVersion} · SHA-256 {baseline.decisionDigest?.slice(0,12)}…</summary>
@@ -108,7 +117,7 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
   const { head, busy, execution, minutes, act, notice, session, mode, select, trigger, outcome } = model;
   const [view, setView] = useState<Kind>();
   const panel = useRef<HTMLElement>(null);
-  function test(action:"fault" | "fence") {
+  function test(action:"fault" | "fence" | "race") {
     const proof = panel.current;
     if (proof && proof.getBoundingClientRect().top < 0) {
       proof.scrollIntoView({block:"start", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
@@ -118,28 +127,28 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
   const testsEnabled = mode === "REPLAY";
   const attempted = execution?.output?.attemptedRunTimeUtc;
   const current = execution?.output?.currentRunTimeUtc;
+  const rateRetries = trigger?.failures?.filter(error=>error==="UpstreamRateLimitError").length ?? 0;
+  const raceWinner = model.raceStates.find(lane=>lane.output?.status==="PUBLISHED");
+  const raceLoser = model.raceStates.find(lane=>lane.output?.status==="REJECTED_CONCURRENT_HEAD");
+  const verifiedRace = raceWinner && raceLoser && raceWinner.executionArn===head?.executionArn;
+  const banner = busy || notice || (outcome==="PUBLISHED" ? "The verified forecast was published to DynamoDB." :
+    outcome==="STALE_LKG" ? "The last verified forecast is still available for review." :
+    outcome==="UNAVAILABLE" ? "No published forecast is available." : "Inspect the stored forecast and workflow outcome.");
   return <section className="panel proof" ref={panel}>
     <div className="proofToggle flex items-center w-full">
-      <Cloud size={22}/> <span>AWS execution proof</span>
+      <Cloud size={22}/> <h2>AWS execution proof</h2>
       {session && <span className="sessionPill">Isolated test session · {session.slice(0,8)}</span>}
       <span className={"outcome " + outcome} role="status">{outcome}</span>
     </div>
-    <Pipeline execution={execution}/>
-    {outcome === "REJECTED_OUT_OF_ORDER" && execution?.output?.errorCode === "ConditionalCheckFailedException"
-      && attempted && current && current === head?.runTimeUtc &&
-      <Fence key={execution.executionArn} attempted={attempted} current={current}/>}
-    <div className="detail">
-      {head && <DecisionProof key={head.s3DiffKey + head.slot} model={model} original={()=>setView("original")}/>}
+    <div className="workflowSummary">
+      <p className="outcomeBanner" role="status">{banner}</p>
+      <Pipeline execution={execution}/>
+
+    </div>
+    <div className="detail proofColumns">
       <section className="metadata">
-        <h3>Last Triggered Workflow</h3>
-        {trigger ? <dl>
-          <div><dt>Trigger ARN</dt><dd className="triggerArn"><Identifier label="trigger ARN" value={trigger.executionArn}/></dd></div>
-          <div><dt>Step Functions</dt><dd>{trigger.status} · {busy || notice || "Awaiting outcome"}</dd></div>
-          {attempted && <div><dt>Attempted run</dt><dd>{attempted}</dd></div>}
-        </dl> : <p>Viewing a saved publication. No new workflow requested.</p>}
-      </section>
-      <section className="metadata">
-        <h3>Published Head (LATEST)</h3>
+        <h3>Published Head</h3>
+        {head && <DecisionProof key={head.s3DiffKey+head.slot} model={model} original={()=>setView("original")}/>}
         <dl>
           <div><dt>Publication ARN</dt><dd className="headArn">{head ?
             <Identifier label="publication ARN" value={head.executionArn}/> : "Awaiting publication"}</dd></div>
@@ -147,7 +156,7 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
           {head && (["snapshot","diff"] as const).map(kind => <div key={kind}>
             <dt>S3 {kind === "snapshot" ? "Snapshot" : "Diff"}
               <button disabled={!!busy} className="inspect" aria-label={"View S3 " + kind + " JSON"}
-                onClick={() => setView(kind)}>View S3 JSON</button>
+                onClick={() => setView(kind)}>View S3 {kind} JSON</button>
             </dt>
             <dd><Identifier label={"S3 "+kind+" key"} value={kind === "snapshot" ? head.s3RawKey : head.s3DiffKey}/></dd>
           </div>)}
@@ -156,13 +165,18 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
             " IST · " + (mode==="LIVE" ? minutes+" min ago" : "Replay processed on AWS") +
             (head.isStale ? " · STALE_LKG · " + head.staleReason : "") : "—"}</dd></div>
         </dl>
+        <p className="architecturePills" aria-label="Planned AWS architecture">Planned · CloudFront OAC · Graviton2 arm64 · X-Ray · API Throttling</p>
       </section>
-      <h3>Run a workflow</h3>
+      <section className="metadata">
+      <h3>Invariant Test Bench</h3>
+      {trigger ? <div><b>Last Trigger ARN</b><Identifier label="trigger ARN" value={trigger.executionArn}/></div> :
+        <p>{model.raceStates.length ? "Last trigger started two concurrent executions." : "Viewing a saved publication."}</p>}
       <div className="proofButtons flex flex-wrap gap-2">
         {mode!=="LIVE" && <button disabled={!!busy} onClick={()=>act("play")}>Replay 3 runs on AWS Step Functions</button>}
         {mode==="LIVE" && <button onClick={()=>act("live")} disabled={!!busy}><CloudDownload size={16}/>Run live ECMWF ingest</button>}
         <button onClick={()=>test("fault")} disabled={!testsEnabled || !!busy}><Zap size={16}/>Inject upstream 429 fault</button>
         <button onClick={()=>test("fence")} disabled={!testsEnabled || !head || !!busy}><ShieldCheck size={16}/>Test out-of-order run</button>
+        <button onClick={()=>test("race")} disabled={!testsEnabled || !!busy}>Test concurrent race</button>
       </div>
       <p className="testCue">
         <TimerReset className="shrink-0" size={15}/>
@@ -170,7 +184,20 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
           {!testsEnabled && " Switch to Replay to run."}</span>
         {!testsEnabled && <button className="primary" disabled={!!busy} onClick={()=>select("REPLAY")}>Switch to Replay</button>}
       </p>
-      <div className="estimate"><b>Estimated under $1/month on Free Tier</b> · Assumes 120 scheduled runs, 100 demo sessions, 100 Polly cache misses and light traffic. Actual usage varies.</div>
+      {outcome==="STALE_LKG" && head?.isStale && rateRetries>0 && <strong className="proofStamp">{`429 FAILED ${rateRetries}× · LKG HELD`}</strong>}
+      {outcome === "REJECTED_OUT_OF_ORDER" && execution?.output?.errorCode === "ConditionalCheckFailedException"
+        && attempted && current && current === head?.runTimeUtc &&
+        <Fence key={execution.executionArn} attempted={attempted} current={current}/>}
+      {model.raceStates.length>0 && <div className="raceLanes" aria-label="Concurrent executions">
+        {model.raceStates.map((lane,index)=><div key={lane.executionArn}>
+          <strong>Execution {index+1} · {lane.output?.status ?? lane.status}</strong>
+          <Identifier label={"race execution "+(index+1)+" ARN"} value={lane.executionArn}/>
+          <Pipeline execution={lane}/>
+        </div>)}
+        <b>DynamoDB fence</b>
+        {verifiedRace && <strong className="proofStamp" data-ok="true">CONCURRENT WRITE REJECTED</strong>}
+      </div>}
+      </section>
     </div>
     {view && head && <JsonViewer key={head.executionArn + view} head={head} kind={view} close={() => setView(undefined)}/>}
   </section>;

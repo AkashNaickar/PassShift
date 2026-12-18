@@ -7,6 +7,7 @@ import { windows, worstCheckpointIndex, revisionPath, names } from "@passshift/s
 import { displaySignalReason } from "@passshift/shared";
 import { evaluateCorridorForVehicle, formatFreshness, formatRunIST } from "@passshift/shared/traveler";
 import { History as ForecastHistory } from "./ForecastHistory";
+import { Horizon, ShortcutHelp, Watch, WindowPicker } from "./CrossingControls";
 import { retrospective, historyPoint } from "./history";
 import type { WindowDecision } from "./api";
 import { Rules } from "./Rules";
@@ -97,13 +98,16 @@ function App() {
   },[]);
   const { head, mode, busy, error, select, slot, setSlot, vehicle, setVehicle } = model;
   const [rules,setRules] = useState(false);
+  const [shortcuts,setShortcuts] = useState(false);
+  const [watch,setWatch] = useState(false);
+  const [sweep,setSweep] = useState(0);
   const [direction,setDirection] = useState<Direction>("MANALI_TO_SISSU");
   const [back,setBack] = useState(3);
   const trip = journey(direction);
   const [stop,setStop]=useState<number>();
   const last=(head?.comparisonRuns.length ?? 1)-1;
   const preview=head && !busy && !head.isStale && !model.elapsed && stop!==undefined ?
-    retrospective(head,stop,vehicle) : undefined;
+    retrospective(head,stop,vehicle,head.runEvaluations) : undefined;
   const shown=preview?.decision ?? head;
   const adjusted=preview?.adjusted ?? model.adjusted;
   const brief = useBrief(model,trip,!!preview);
@@ -170,6 +174,31 @@ function App() {
     setPeek(false);
     setTab(0);
   }
+  function swapDirection() {
+    setDirection(trip.reversed ? "MANALI_TO_SISSU" : "SISSU_TO_MANALI");
+    setSweep(count=>count+1);
+  }
+  useEffect(()=>{
+    function shortcut(event:KeyboardEvent) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || event.repeat ||
+        document.querySelector("dialog[open]") ||
+        (event.target instanceof Element && event.target.closest("input,select,textarea,[contenteditable],[role=listbox]"))) return;
+      const key = event.key.toLowerCase();
+      if (key==="?" ) setShortcuts(true);
+      else if (!busy && /^[1-3]$/.test(key)) void select(modes[Number(key)-1]![0]);
+      else if (key==="r") swapDirection();
+      else if (key==="v" && !playingRuns) setVehicle(vehicle==="2WD" ? "4X4" : "2WD");
+      else if (key==="l" && canPeek) { setPeek(!peek); setTab(0); }
+      else if ((key==="arrowleft" || key==="arrowright") && head && !head.isStale && !model.elapsed && !busy) {
+        const index = preview ? stop! : last;
+        const next = Math.max(0,Math.min(last,index+(key==="arrowleft" ? -1 : 1)));
+        if (next!==index) showStop(next);
+      } else return;
+      event.preventDefault();
+    }
+    window.addEventListener("keydown",shortcut);
+    return ()=>window.removeEventListener("keydown",shortcut);
+  });
   return <>
     <header data-scrolled={scrolled}><div className="wrap flex items-center justify-between">
       <div className="brand flex items-center gap-2"><img src="/pass.svg" width="40" height="34" alt=""/>PassShift</div>
@@ -178,20 +207,17 @@ function App() {
           onClick={()=>{setComparison(undefined);select(key);}}>{key==="LIVE"? <i className="liveDot" aria-hidden="true"/>: <History size={14}/>}{label}</button>)}
       </div>
     </div></header>
-    <main className="wrap">
+    {model.initializing ? <main className="wrap" key="loading"><p className="panel placeholder" role="status">Loading forecast…</p></main> :
+    <main className="wrap" key="forecast">
       <div className="route">
         <h1><span>{trip.origin}<small>{trip.reversed ? "3,120" : "2,050"} m</small></span>
           <button className="swap" aria-label="Swap travel direction" aria-pressed={trip.reversed}
-            onClick={()=>setDirection(trip.reversed ? "MANALI_TO_SISSU" : "SISSU_TO_MANALI")}>
+            onClick={swapDirection}>
             <ArrowRightLeft aria-hidden="true"/>
           </button><span>{trip.destination}<small>{trip.reversed ? "2,050" : "3,120"} m</small></span>
         </h1>
         <div className="tripControls">
-          <label className="picker window"><Clock3 size={15}/>
-            <select aria-label="Crossing window" disabled={playingRuns} value={slot} onChange={e=>choose(Number(e.target.value))}>
-              {windows.map((w,i)=><option value={i} key={w.id}>{w.time} IST</option>)}
-            </select><ChevronDown size={14}/>
-          </label>
+          <WindowPicker model={model} choose={choose}/>
           <label className="picker vehiclePicker">
             <select disabled={playingRuns} aria-label="Vehicle profile" value={vehicle} onChange={e=>setVehicle(e.target.value==="2WD"?"2WD":"4X4")}>
               <option value="2WD">2WD</option><option value="4X4">4×4</option>
@@ -203,10 +229,12 @@ function App() {
           </div>
         </div>
       </div>
+      {mode==="LIVE" && <Horizon model={model}/>}
       {error && <div role="alert" className="error flex items-center gap-3"><TriangleAlert size={18}/>{error}
         <button disabled={!!busy} onClick={() => select(mode)}>Retry</button></div>}
       <section id="crossing" tabIndex={-1} data-slot={slot} className={"hero panel " + signal} aria-live="polite">
-        <Range start={trip.start} head={shown} highlight={highlight} active={tab===0 ? selected ?? hover : undefined}
+        <div className="heroScene">
+        <Range start={trip.start} sweep={sweep} head={shown} highlight={highlight} active={tab===0 ? selected ?? hover : undefined}
           selected={selected} latestOnly={peek} quiet={signal==="STALE_LKG"}
           open={index=>{
             setTab(0);
@@ -215,7 +243,7 @@ function App() {
             setDrawer(selected===index ? undefined : index);
           }}/>
         <div className="story">
-          {preview ? <div className="previewHead"><b>History preview · Retrospective check</b>
+          {preview ? <div className="previewHead"><b>History preview · Retrospective check{!preview.archived && " · Browser recalculation"}</b>
             <button onClick={()=>showStop(last)}>Back to latest</button></div> : <ForecastContext model={model}/>}
           <div className="historyReading" key={shown?.runTimeUtc}>
           <div className="signal" key={vehicle}><strong>{title}</strong>{reason && <span>{reason}</span>}</div>
@@ -235,13 +263,18 @@ function App() {
           <div className="heroActions">
             <Controls brief={brief}/>
             <button disabled={!head || !!preview} onClick={()=>setRules(true)} aria-haspopup="dialog"><Info size={16}/>Rules</button>
+            {head && !preview && !head.isStale && !model.elapsed && (mode==="LIVE" || (mode==="REPLAY" && model.session)) &&
+              <button onClick={()=>setWatch(true)} aria-haspopup="dialog">Watch window</button>}
           </div>
         </div>
+        </div>
+        <div className="historySlot">{head && <ForecastHistory forecast={head} index={preview ? stop! : last} choose={showStop}
+          disabled={!!busy || head.isStale || model.elapsed}/>}</div>
       </section>
-      {head && <ForecastHistory forecast={head} index={preview ? stop! : last} choose={showStop}
-        disabled={!!busy || head.isStale || model.elapsed}/>}
-      <AudioPanel brief={brief}/>
+      <AudioPanel brief={brief} inDriver={tab===2}/>
       {rules && <Rules model={model} close={()=>setRules(false)}/>}
+      {shortcuts && <ShortcutHelp close={()=>setShortcuts(false)}/>}
+      {watch && <Watch model={model} close={()=>setWatch(false)}/>}
       <nav className="tabs" aria-label="Crossing tools">
         {tabs.map(([label,Icon],i)=><button key={label} aria-pressed={tab===i} onClick={event=>{
           setStop(undefined);
@@ -265,7 +298,7 @@ function App() {
           <span>·</span><a href="https://hplahaulspiti.nic.in/lahaul-spiti-police/" target="_blank" rel="noopener noreferrer">Himachal Police ↗</a></div>
         <div>ECMWF IFS HRES · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Data via Open-Meteo ↗</a></div>
       </footer>
-    </main>
+    </main>}
   </>;
 }
 

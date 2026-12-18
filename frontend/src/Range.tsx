@@ -21,8 +21,8 @@ function Snow({head}:{head:WindowDecision}) {
   </div>;
 }
 
-export function Range({ start, highlight, active, head, open, quiet, selected, latestOnly }: {
-  start:number; highlight:number; active:number | undefined; head:WindowDecision|null; open:(index:number)=>void;
+export function Range({ start, sweep, highlight, active, head, open, quiet, selected, latestOnly }: {
+  start:number; sweep:number; highlight:number; active:number | undefined; head:WindowDecision|null; open:(index:number)=>void;
   quiet:boolean; latestOnly:boolean; selected:number | undefined
 }) {
   const focus = selected;
@@ -100,18 +100,21 @@ export function Range({ start, highlight, active, head, open, quiet, selected, l
       <path d="M553 181Q585 193 598 172T630 158L659 146" stroke="#193c5a" strokeWidth="5" fill="none"/>
       <path d="M553 181Q585 193 598 172T630 158L659 146" stroke="#fff" strokeWidth="2.5" fill="none"/>
     </g>
+    {sweep>0 && <path key={sweep} className="directionSweep" data-reversed={start===4} pathLength="100"
+      d="M212 229Q238 209 272 215T332 203Q338 196 315 194T319 185L429 164 553 181Q585 193 598 172T630 158L659 146"
+      fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round"/>}
     </svg>
   </div>
-  <div className="routePins">
+  <div className="routePins" data-spotlight={selected!==undefined}>
   {head && snow>0 && <Snow key={head.runTimeUtc + head.slot} head={head}/>}
   {points.map(([x,y,name], index) => <button key={name} disabled={!head} aria-pressed={selected===index}
     aria-current={index === start ? "location" : undefined}
-    className={"pin" + (index === active ? " selected" : "") + (index === highlight ? " worst" : "")}
+    data-dimmed={selected!==undefined && selected!==index} className={"pin" + (index === active ? " selected" : "") + (index === highlight ? " worst" : "")}
     style={{left:x/710*100+"%",top:y/280*100+"%"}} aria-label={"Inspect " + name + " by hour" + (index === start ? " · Trip origin" : "")}
     onClick={()=>open(index)}>
     <span>{name}</span>
   </button>)}
-  {point && at && <div className="mapReading" data-index={focus} aria-hidden="true"
+  {point && at && <div className="mapReading pinTooltip" data-index={focus} aria-hidden="true"
     style={{left:at[0]/710*100+"%",bottom:100-at[1]/280*100+"%"}}>
     <span><strong>{point.snowfallCm.toFixed(2)} cm</strong>{selected!==undefined && <> · {point.tempC.toFixed(1)}°C</>}</span>
     {!latestOnly && point.snowfallChangeCm!==null && <small>{signed(point.snowfallChangeCm)} cm since first run</small>}

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { canPlan, compareChoices, initialSlot, nextBoundary, windowPhase } from "@passshift/shared/driver";
 import type { Mode } from "@passshift/shared";
 import { evaluateCorridorForVehicle, type VehicleProfile } from "@passshift/shared/traveler";
-import { execute, read, status, wait, type Execution, type Head, type Input } from "./api";
+import { execute, race, read, status, wait, type Execution, type Head, type Input } from "./api";
+import { horizonDates } from "./history";
 
-type Action = "play" | "live" | "fault" | "fence";
+type Action = "play" | "live" | "fault" | "fence" | "race";
 const cycles = ["6 Dec 5:30 PM", "6 Dec 11:30 PM", "7 Dec 5:30 AM"];
 
 export function useCorridor() {
@@ -18,9 +19,18 @@ export function useCorridor() {
   const [publication, setPublication] = useState<Execution | null>(null);
   const [trigger, setTrigger] = useState<Execution | null>(null);
   const [busy, setBusy] = useState("Loading forecast");
+  const [initializing,setInitializing] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [age, setAge] = useState(Date.now());
+  const [day,setDay] = useState(0);
+  const [dated,setDated] = useState(false);
+  const [horizon,setHorizon] = useState<(Head|null)[]>([]);
+  const [raceStates,setRaceStates] = useState<Execution[]>([]);
+  const selecting = useRef(0);
+  const dates = horizonDates(age);
+  const primaryDate = dates[0]!;
+  const horizonDate = useRef(primaryDate);
 
   async function guarded(task: () => Promise<void>) {
     setError("");
@@ -37,7 +47,12 @@ export function useCorridor() {
   }
 
   function select(next: Mode) {
+    const request = ++selecting.current;
     setMode(next);
+    setHorizon([]);
+    setDay(0);
+    setDated(false);
+    setRaceStates([]);
     setSlot(0);
     setSession(undefined);
     setHead(null);
@@ -45,15 +60,66 @@ export function useCorridor() {
     setTrigger(null);
     setBusy("Loading forecast");
     return guarded(async () => {
-      const verified = await read(next);
-      if (verified) setSlot(initialSlot(verified.windows,Date.now()));
+      let today:Head|null = null;
+      const selectionDate = horizonDates(Date.now())[0]!;
+      if (next==="LIVE") {
+        horizonDate.current = selectionDate;
+        const results = await Promise.allSettled(horizonDates(Date.now()).map(date=>read("LIVE",undefined,date)));
+        if (request!==selecting.current) return;
+        const heads = results.map(result=>result.status==="fulfilled" ? result.value : null);
+        setHorizon(heads);
+        today = heads[0] ?? null;
+      }
+      // Keep the existing date-less serving head as the fallback for today's legacy deployments.
+      let verified = next==="LIVE" ? today : await read(next);
+      const isDated = next==="LIVE" && !!verified;
+      if (!verified && next==="LIVE") {
+        const fallback = await read(next);
+        if (fallback?.windowDate===selectionDate) verified = fallback;
+      }
+      if (request!==selecting.current) return;
+      setDated(isDated);
+      if (verified) changeSlot(initialSlot(verified.windows,Date.now()));
       setHead(verified);
       if (verified) setPublication(await status(verified.executionArn));
+      if (next==="LIVE" && verified?.windowDate===horizonDates(Date.now())[0]) {
+        setHorizon(heads=>[verified,...heads.slice(1)]);
+      }
+    });
+  }
+
+  function selectDay(index:number) {
+    if (busy || mode!=="LIVE" || index===day) return;
+    setDay(index);
+    setTrigger(null);
+    setPublication(null);
+    setHead(null);
+    setBusy("Loading forecast");
+    return guarded(async()=>{
+      let current = await read("LIVE",undefined,dates[index]).catch(error=>{
+        if (index===0) return null;
+        throw error;
+      });
+      const hasDatedHead = !!current;
+      if (!current && index===0) {
+        const fallback = await read("LIVE");
+        if (fallback?.windowDate===dates[0]) current = fallback;
+      }
+      setDated(hasDatedHead);
+      setHead(current);
+      if (current) {
+        changeSlot(initialSlot(current.windows,Date.now()));
+        setPublication(await status(current.executionArn));
+      }
     });
   }
 
   useEffect(() => {
-    void select("REPLAY");
+    void Promise.allSettled([
+      select("REPLAY"),
+      document.fonts.load('600 12px "Manrope Variable"'),
+      document.fonts.load('500 12px "IBM Plex Mono"')
+    ]).then(()=>setInitializing(false));
     const tick = () => setAge(Date.now());
     const clock = setInterval(tick, 30000);
     document.addEventListener("visibilitychange",tick);
@@ -65,6 +131,10 @@ export function useCorridor() {
     };
   }, []);
 
+  useEffect(()=>{
+    if (mode==="LIVE" && !busy && horizonDate.current!==primaryDate) void select("LIVE");
+  },[primaryDate,mode,busy]);
+
   // In an open tab, expire at the boundary even between freshness ticks.
   useEffect(()=>{
     if (!head || head.mode !== "LIVE") return;
@@ -75,11 +145,12 @@ export function useCorridor() {
   },[age,head]);
 
   function act(action: Action) {
-    if (busy || ((action === "fault" || action === "fence") && mode !== "REPLAY")) return;
+    if (busy || ((action === "fault" || action === "fence" || action === "race") && mode !== "REPLAY")) return;
+    setRaceStates([]);
     return guarded(async () => {
       setPlayingRuns(action==="play");
       const target = action === "live" ? "LIVE" : mode === "WHIPSAW" ? "WHIPSAW" : "REPLAY";
-      const fresh = action === "play" || (action !== "live" && (!session || !head || (action === "fault" && head.isStale)));
+      const fresh = action === "play" || action === "race" || (action !== "live" && (!session || !head || (action === "fault" && head.isStale)));
       const id = target === "LIVE" ? undefined : fresh ? crypto.randomUUID() : session;
       const request: Input = { mode: target, ...(id ? { replayId: id } : {}) };
       if (target !== mode || fresh) {
@@ -94,7 +165,7 @@ export function useCorridor() {
         setNotice("");
         setTrigger(null);
         const output = await execute(input, setTrigger);
-        const current = await read(target, id);
+        const current = await read(target,id,target==="LIVE" && dated ? dates[day] : undefined);
         if (current && target === "LIVE" && (head?.windowDate !== current.windowDate ||
           !canPlan(current.windows[slot]!,Date.now()))) setSlot(initialSlot(current.windows,Date.now()));
         setHead(current);
@@ -109,12 +180,31 @@ export function useCorridor() {
           setNotice("Published to DynamoDB · " + current?.runTimeUtc.slice(11, 13) + "Z");
         }
       }
+      if (action === "race") {
+        await run({...request,runStep:1},"Preparing isolated predecessor");
+        setBusy("Running concurrent replay writes");
+        setTrigger(null);
+        await wait(2200);
+        const lanes = await race({...request,runStep:2},setRaceStates);
+        const winner = lanes.find(lane=>lane.output?.status==="PUBLISHED");
+        const loser = lanes.find(lane=>lane.output?.status==="REJECTED_CONCURRENT_HEAD");
+        const current = await read("REPLAY",id);
+        setHead(current);
+        if (winner && loser && current?.executionArn===winner.executionArn) {
+          setPublication(winner);
+          setNotice("One write published. DynamoDB rejected the competing write.");
+        } else {
+          setNotice("The concurrent outcomes could not be verified against the published head.");
+        }
+        return;
+      }
       if (fresh) {
         for (const step of [1, 2, 3] as const) {
           await run({ ...request, runStep: step }, "Replaying " + (target === "WHIPSAW" ? (6+step) + " Dec 5:30 AM" : cycles[step - 1]) + " IST · " + step + "/3");
           if (step < 3) await wait(1250);
         }
       }
+      if (fresh && (action==="fault" || action==="fence")) await wait(2200);
       if (action === "fault") await run({ ...request, injectFault: "429" }, "Testing 429 retries");
       if (action === "live") await run(request, "Fetching ECMWF");
       if (action === "fence") await run({ ...request, simulateOutOfOrder: true }, "Checking fence");
@@ -140,6 +230,7 @@ export function useCorridor() {
   const elapsed = !!baseline && !canPlan(baseline,age);
   const remaining = head?.windows.some(d=>canPlan(d,age)) ?? false;
   return { playingRuns, choices, phase, elapsed, remaining, head:view, vehicle, setVehicle, adjusted, baseline, slot, setSlot, now:age, mode, session,
-    select, act, execution, trigger, outcome, error, busy, notice, minutes };
+    select, initializing, selectDay, day, dates, horizon, dated, act, execution, trigger, outcome, error, busy, notice, minutes, raceStates,
+    published:head };
 }
 export type Corridor = ReturnType<typeof useCorridor>;

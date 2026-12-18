@@ -1,7 +1,8 @@
 import { CalendarClock, Check, Clock3, Info, Snowflake, TriangleAlert } from "lucide-react";
-import { revisionPath, windows, windowPhase } from "@passshift/shared/driver";
+import { canPlan, revisionPath, windows, windowPhase } from "@passshift/shared/driver";
+import { displaySignalReason } from "@passshift/shared";
 import type { WindowDecision } from "./api";
-import { driverReason, stay, takeaway, type Journey } from "./journey";
+import { driverReason, takeaway, type Journey } from "./journey";
 import type { Corridor } from "./useCorridor";
 
 function Low({value}:{value:number}) {
@@ -11,7 +12,7 @@ function Low({value}:{value:number}) {
 }
 
 function Grade({leg}:{leg:WindowDecision}) {
-  return <span className={"grade " + leg.signal}>{leg.signal}</span>;
+  return <span className={"grade " + leg.signal}>{leg.signal==="GO" ? "GO · "+displaySignalReason(leg) : leg.signal}</span>;
 }
 
 function WindowCard({leg, model}:{leg:WindowDecision; model:Corridor}) {
@@ -22,10 +23,10 @@ function WindowCard({leg, model}:{leg:WindowDecision; model:Corridor}) {
   const phase = windowPhase(leg, model.now);
   const past = phase !== "REPLAY" && phase !== "UPCOMING";
   const tag = phase === "ENDED" ? "Passed" : phase === "STARTED" ? "Started" : "Review";
-  return <button className={"windowCard" + (best ? " recommended" : "")} data-past={past}
+  return <button className={"windowCard" + (best ? " recommended" : "")} data-past={past} data-slot={slot}
     aria-pressed={current} disabled={model.playingRuns} onClick={()=>model.setSlot(slot)}>
     {best && <span className="bestTag">Recommended</span>}
-    <span className="slotTitle">{windows[slot]!.name}</span>
+    <span className="slotTitle"><span aria-hidden="true">{["◒","◐","☀","◓"][slot]}</span> {windows[slot]!.name}</span>
     <b className="slotTime">{windows[slot]!.time}</b>
     <span className="slotVerdict">
       {current && <span className="outTag">Outbound <Check size={12}/></span>}
@@ -43,7 +44,7 @@ function WindowCard({leg, model}:{leg:WindowDecision; model:Corridor}) {
 function Leg({leg,route,label}:{leg:WindowDecision;route:string;label:string}) {
   return <div className="tripLeg">
     <span>{label} · {windows[leg.slot]!.time}</span>
-    <strong>{route} <Grade leg={leg}/></strong>
+    <strong>{route.toUpperCase()} <Grade leg={leg}/></strong>
     <span>{leg.metrics.maxPortalSnowfallCm.toFixed(2)} cm snow · <Low value={leg.metrics.minPortalTempC}/></span>
   </div>;
 }
@@ -53,7 +54,9 @@ function Summary({out,back,trip}:{out:WindowDecision;back:WindowDecision;trip:Jo
   return <section className="itinerary" aria-label="Round-trip summary" aria-live="polite">
     <div className="tripLine">
       <Leg leg={out} route={trip.outbound} label="Outbound"/>
-      <div className="stay"><span><Clock3 size={14}/>{stay(out.slot,back.slot,trip.destination)}</span></div>
+      <div className="stay"><span className="itineraryGap" data-zero={back.slot-out.slot===1}><Clock3 size={14}/>
+        {back.slot-out.slot===1 ? "Back-to-back · 0h gap" : "~"+(back.slot-out.slot-1)*3+" hrs between windows"}
+      </span></div>
       <Leg leg={back} route={trip.inbound} label="Return"/>
     </div>
     <div className={"takeaway " + note.tone}>
@@ -72,11 +75,20 @@ interface Props {
 export function Planner({model,trip,back,setBack}:Props) {
   const {head,slot} = model;
   if (!head) return <section className="panel planner">{model.busy || "No forecast available."}</section>;
-  const later = head.windows.slice(slot+1);
+  const valid = (leg:WindowDecision)=>leg.signal!=="HOLD" && canPlan(leg,model.now,head.isStale);
+  const later = head.windows.slice(slot+1).filter(valid);
+  const pairs = head.windows.filter(valid).flatMap(out=>head.windows.slice(out.slot+1).filter(valid).map(back=>({
+    out,back,gap:(back.slot-out.slot-1)*3,swing:Math.max(revisionPath(out).total,revisionPath(back).total),
+    cautions:Number(out.signal==="CAUTION")+Number(back.signal==="CAUTION"),
+    known:out.comparisonRuns.length>1 && back.comparisonRuns.length>1
+  })));
+  const ranked = pairs.filter(pair=>pair.known).sort((a,b)=>a.cautions-b.cautions || a.swing-b.swing || a.gap-b.gap);
+  const steady = ranked[0];
+  const more = steady && ranked.filter(pair=>pair.gap>steady.gap).sort((a,b)=>b.gap-a.gap || a.cautions-b.cautions || a.swing-b.swing)[0];
   const selected = later.find(d=>d.slot === back) ?? later[0];
   const paused = head.isStale ? "Return check paused until a fresh forecast is available." :
     model.elapsed ? "Return check paused. Select an upcoming outbound window." :
-    !model.choices ? "Waiting for comparable forecast runs." : undefined;
+    head.signal==="HOLD" ? "Outbound is on hold. Select another departure." : undefined;
   return <section className="panel planner" aria-label="Day-trip planner">
     <div className="plannerHeader">
       <h2 className="flex items-center gap-2"><CalendarClock size={20}/>Day-trip planner</h2>
@@ -87,6 +99,15 @@ export function Planner({model,trip,back,setBack}:Props) {
     </div>
     {model.choices && model.choices.history===undefined && <p>{model.remaining ?
       "No recommendation for the remaining windows." : "No upcoming windows left for this date."} Check current road restrictions.</p>}
+    {steady && more && <div className="plannerTrades" aria-label="Round-trip options">
+      {[["Steadiest",steady],["More time",more]].map(([label,value])=>{
+        const pair = value as typeof steady;
+        return <div key={String(label)}><b>{String(label)}</b>
+          <span>{windows[pair.out.slot]!.time} → {windows[pair.back.slot]!.time} · {pair.swing.toFixed(2)} cm prior swing · {pair.gap ? "~"+pair.gap+"h gap" : "back-to-back"}</span>
+          <button disabled={model.playingRuns} onClick={()=>{model.setSlot(pair.out.slot);setBack(pair.back.slot);}}>Apply {String(label).toLowerCase()}</button>
+        </div>;
+      })}
+    </div>}
     <div className="returnLine">
       <h3>Return leg <span>({trip.inbound})</span></h3>
       {selected && !paused && <div role="group" aria-label="Return window" className="returnPills">
@@ -96,7 +117,7 @@ export function Planner({model,trip,back,setBack}:Props) {
         </button>)}
       </div>}
     </div>
-    {paused || !selected ? <div className="tripNote" role="status">{paused ?? "Last daylight window — plan an overnight stay or next-day return."}</div> :
+    {paused || !selected ? <div className="tripNote" role="status">{paused ?? (pairs.length ? "No usable return follows this departure. Select an earlier window." : "No valid round trip for this date. Consider an overnight stay or a different date.")}</div> :
       <Summary out={head} back={selected} trip={trip}/>}
     <details className="ranking">
       <summary><Info size={15}/>How windows are ranked</summary>

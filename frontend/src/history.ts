@@ -1,15 +1,25 @@
 import { computeCorridorDiff } from "@passshift/shared";
 import { revisionPath, worstCheckpointIndex } from "@passshift/shared/driver";
 import { evaluateCorridorForVehicle, type VehicleProfile } from "@passshift/shared/traveler";
-import type { WindowDecision } from "./api";
+import { windows } from "@passshift/shared/driver";
+import type { Head, WindowDecision } from "./api";
+
+export function horizonDates(now:number) {
+  const first = new Date(now+330*60_000).toISOString().slice(0,10);
+  return [0,1,2].map(offset=>new Date(Date.parse(first)+offset*86_400_000).toISOString().slice(0,10));
+}
 
 // Recompute only the visible prefix. Never inherit the published decision digest or write to the head.
-export function retrospective(d:WindowDecision, index:number, vehicle:VehicleProfile) {
+export function retrospective(d:WindowDecision, index:number, vehicle:VehicleProfile, evaluations?:Head["runEvaluations"]) {
   const runs=d.comparisonRuns;
   if (!Number.isInteger(index) || index<0 || index>=runs.length-1) return;
-  const base=computeCorridorDiff(runs[index]!,runs.slice(0,index));
+  const observed = evaluations?.find(run=>run.runTimeUtc===runs[index]!.runTimeUtc)
+    ?.windows.find(window=>window.windowId===windows[d.slot]?.id);
+  const derived = computeCorridorDiff(runs[index]!,runs.slice(0,index));
+  const base = observed ? {...derived,signal:observed.signal,reason:observed.reason,
+    metrics:observed.metrics,verdictText:observed.verdictText} : derived;
   const overlay=evaluateCorridorForVehicle(base,vehicle);
-  return {base,decision:{...base,...overlay},adjusted:overlay.adjusted};
+  return {base,decision:{...base,...overlay},adjusted:overlay.adjusted,archived:!!observed};
 }
 
 export function historyPoint(d:WindowDecision) {

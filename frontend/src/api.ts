@@ -1,11 +1,14 @@
-import type { CorridorDiff, Mode, Trigger, VehicleProfile } from "@passshift/shared";
+import { computeCorridorDiff, digestWeb, normalize, rawKey, windows, type CorridorDiff, type Mode, type Trigger, type VehicleProfile } from "@passshift/shared";
 
 export interface WindowDecision extends CorridorDiff {
   decisionDigest?:string;
   inputDigest?:string;
+  windowId?:string;
+  sources?:{runTimeUtc:string;key:string}[];
 }
 export interface Head extends WindowDecision {
   windows: WindowDecision[];
+  runEvaluations?: {runTimeUtc:string; windows:Pick<WindowDecision,"signal"|"reason"|"metrics"|"verdictText"|"windowId">[]}[];
   originalDiffKey?:string;
   isStale: boolean;
   staleReason: string | null;
@@ -26,7 +29,7 @@ export type Input = Pick<Trigger, "mode"> & Partial<Trigger>;
 const base = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 export const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-async function call<T>(path: string, input?: Input): Promise<T> {
+async function call<T>(path: string, input?: object): Promise<T> {
   const init: RequestInit = input ? {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input)
   } : {};
@@ -37,10 +40,11 @@ async function call<T>(path: string, input?: Input): Promise<T> {
   return res.json();
 }
 
-export async function read(mode: Mode, replayId?: string) {
+export async function read(mode: Mode, replayId?: string, date?:string) {
   const query = new URLSearchParams({ mode });
   if (replayId) query.set("replayId", replayId);
-  const { latest } = await call<{latest: Head | null}>("corridor/latest?" + query);
+  if (date) query.set("date",date);
+  const { latest } = await call<{latest: Head | null}>((date ? "corridor?" : "corridor/latest?") + query);
   if (latest && latest.mode !== mode) throw new Error("Unexpected forecast mode");
   return latest;
 }
@@ -51,13 +55,56 @@ export function artifact(key: string) {
   return call<unknown>("artifact?" + new URLSearchParams({key}));
 }
 
-export async function compareArchive(head:Head, window:string, replayId?:string) {
-  const query = new URLSearchParams({mode:head.mode,runTimeUtc:head.runTimeUtc,window,kind:"diff"});
+function publishedQuery(head:Head, replayId?:string, dated?:boolean) {
+  const query = new URLSearchParams({mode:head.mode,runTimeUtc:head.runTimeUtc});
   if (replayId) query.set("replayId",replayId);
-  const proof = await call<{key:string;slot:number;decisionDigest:string;verification:string}>("corridor/artifact?"+query);
-  if (proof.key !== head.s3DiffKey || proof.slot !== head.slot || proof.decisionDigest !== head.decisionDigest)
-    return "MISMATCH";
-  return proof.verification;
+  if (head.mode==="LIVE" && dated) query.set("date",head.windowDate);
+  return query;
+}
+
+export async function verifyArchive(head:Head, active:WindowDecision, replayId?:string, dated?:boolean) {
+  const query = publishedQuery(head,replayId,dated);
+  query.set("kind","diff");
+  const response = await call<{key:string;artifact:{windows:WindowDecision[]}}>("corridor/artifact?"+query);
+  const stored = response.artifact.windows[active.slot];
+  if (response.key !== head.s3DiffKey || !stored?.decisionDigest || !stored.sources || !stored.windowId)
+    throw new Error("Sealed publication evidence is unavailable.");
+  const references = active.comparisonRuns.map(run=>({runTimeUtc:run.runTimeUtc,key:rawKey(run.mode,run.runTimeUtc)}));
+  const runs = await Promise.all(references.map(async ref=>normalize(await artifact(ref.key),head.mode,ref.runTimeUtc,active.windowDate,active.slot)));
+  const windowId = windows[active.slot]!.id;
+  const localInput = await digestWeb({windowId,sources:references,runs});
+  const latest = runs.at(-1);
+  if (!latest) throw new Error("No raw snapshots are available for this decision.");
+  const {decisionDigest, inputDigest, sources, windowId:storedId, ...storedWindow} = stored;
+  const archiveInput = await digestWeb({windowId:storedId,sources,runs:storedWindow.comparisonRuns});
+  const [local, archive] = await Promise.all([
+    digestWeb({inputDigest:localInput,window:computeCorridorDiff(latest,runs.slice(0,-1))}),
+    digestWeb({inputDigest:archiveInput,window:storedWindow})
+  ]);
+  return {local,archive,match:local === archive && archive === decisionDigest &&
+    archive === active.decisionDigest && archiveInput === inputDigest && localInput === active.inputDigest};
+}
+
+export function watchWindow(input:{mode:"LIVE"|"REPLAY";date:string;window:string;preDeparture:true;channel:"test"|"email";email?:string;replayId?:string}) {
+  return call<{status:string;watchId?:string}>("watches",input);
+}
+
+export async function race(input:Input, progress:(states:Execution[])=>void) {
+  const start = await call<{executions:{executionArn:string;status:string}[]}>("ingest/trigger",{...input,race:true});
+  if (start.executions.length!==2 || start.executions.some(run=>run.status==="START_UNCONFIRMED"))
+    throw new Error("Both executions could not be confirmed.");
+  progress(start.executions.map(run=>({...run,steps:[],output:null})));
+  const until = Date.now()+250000;
+  while (Date.now()<until) {
+    await wait(1100);
+    const query = new URLSearchParams({
+      executionArn:start.executions[0]!.executionArn,peerExecutionArn:start.executions[1]!.executionArn
+    });
+    const state = await call<{status:string;executions:Execution[]}>("ingest/status?"+query);
+    progress(state.executions);
+    if (state.status === "COMPLETE") return state.executions;
+  }
+  throw new Error("Concurrent execution status timed out.");
 }
 
 export interface AudioResult {
@@ -66,8 +113,9 @@ export interface AudioResult {
   s3Key: string;
   scriptText: string;
 }
-export function audio(head: Head, window: string, lang: string, vehicle:VehicleProfile, replayId?: string) {
-  const query = new URLSearchParams({ mode: head.mode, window, lang, vehicle, runTimeUtc: head.runTimeUtc });
+export function audio(head: Head, window: string, lang: string, vehicle:VehicleProfile, replayId?: string, dated?:boolean) {
+  const query = publishedQuery(head,replayId,dated);
+  for (const [key,value] of Object.entries({window,lang,vehicle})) query.set(key,value);
   if (head.decisionDigest) query.set("decisionDigest",head.decisionDigest);
   if (replayId) query.set("replayId", replayId);
   return call<AudioResult>("brief/audio?" + query);
