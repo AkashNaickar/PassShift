@@ -8,7 +8,7 @@ const runs = [replaySnapshot(1), replaySnapshot(2)];
 
 describe("vehicle planning rules", () => {
   it.each([
-    [0.99, 0.1, "GO", "GO", "STABLE"],
+    [0.99, 0.1, "GO", "GO", "PRIOR SWING"],
     [1, 0.1, "GO", "CAUTION", "PORTAL SNOW"],
     [0, 0, "GO", "CAUTION", "COLD AIR"],
     [0, -0.4, "GO", "CAUTION", "COLD AIR"],

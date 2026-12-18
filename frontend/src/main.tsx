@@ -4,6 +4,7 @@ import { ArrowRight, ArrowRightLeft, ChevronDown, Clock3, History, Info, ShieldC
 import "@fontsource-variable/manrope";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import { windows, worstCheckpointIndex, revisionPath, names } from "@passshift/shared/driver";
+import { displaySignalReason } from "@passshift/shared";
 import { evaluateCorridorForVehicle, formatFreshness, formatRunIST } from "@passshift/shared/traveler";
 import { History as ForecastHistory } from "./ForecastHistory";
 import { retrospective, historyPoint } from "./history";
@@ -159,7 +160,7 @@ function App() {
   const signal = head?.isStale || model.elapsed ? "STALE_LKG" : shown?.signal;
   const title = head?.isStale ? "STALE" : model.elapsed ? "REVIEW" : signal ?? (busy ? "Loading…" : "Unavailable");
   const reason = head?.isStale ? "LAST VERIFIED" : model.elapsed ? "WINDOW " + model.phase :
-    shown && adjusted ? "2WD · " + shown.reason : shown?.reason;
+    shown ? (adjusted ? "2WD · " : "") + displaySignalReason(shown) : undefined;
   const selected = tab===0 ? drawer : undefined;
   const highlight = shown && !head?.isStale && !model.elapsed && (preview?.base ?? model.baseline)?.signal==="HOLD" ? worstCheckpointIndex(shown) : -1;
   function showStop(i:number) {

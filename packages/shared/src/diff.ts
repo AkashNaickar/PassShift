@@ -2,7 +2,7 @@ import { CHECKPOINTS, RUN_MS } from "./forecast";
 import { Snapshot, type Signal } from "./schema";
 
 import { signalReason } from "./badges";
-import { decisionEvidence, evaluateRules, limits } from "./decision";
+import { decisionEvidence, evaluateRules, limits, RULES_VERSION } from "./decision";
 
 export interface Metrics {
   maxPortalSnowfallCm: number;
@@ -43,7 +43,7 @@ export function computeCorridorDiff(current: Snapshot, previous: readonly Snapsh
   Snapshot.parse(current);
   if (previous.length > 2) throw new Error("Expected at most two predecessors");
   const prior = previous.map(p => Snapshot.parse(p))
-    .sort((a, b) => a.runTimeUtc.localeCompare(b.runTimeUtc));
+    .sort((a, b) => Date.parse(a.runTimeUtc) - Date.parse(b.runTimeUtc));
   const ordered = [...prior, current];
   if (prior.some((run, i) => run.slot !== current.slot || run.mode !== current.mode || run.windowDate !== current.windowDate ||
     Date.parse(ordered[i + 1]!.runTimeUtc) - Date.parse(run.runTimeUtc) !== (current.mode === "WHIPSAW" ? 4 : 1) * RUN_MS)) {
@@ -72,7 +72,7 @@ export function computeCorridorDiff(current: Snapshot, previous: readonly Snapsh
   };
   const signal = evaluateSignal(metrics);
   return {
-    ...current, checkpoints, metrics, signal,
+    ...current, checkpoints, metrics, signal, rulesVersion: RULES_VERSION as typeof RULES_VERSION,
     evidence: decisionEvidence(metrics, checkpoints, ordered),
     reason: signalReason(signal, metrics, ordered),
     previousRunTimeUtc: last?.runTimeUtc ?? null,
@@ -82,6 +82,7 @@ export function computeCorridorDiff(current: Snapshot, previous: readonly Snapsh
 }
 
 // Publications created before schema v1 have no rule evidence.
-export type CorridorDiff = Omit<ReturnType<typeof computeCorridorDiff>, "evidence"> & {
+export type CorridorDiff = Omit<ReturnType<typeof computeCorridorDiff>, "evidence" | "rulesVersion"> & {
   evidence?: ReturnType<typeof decisionEvidence>;
+  rulesVersion?: typeof RULES_VERSION;
 };

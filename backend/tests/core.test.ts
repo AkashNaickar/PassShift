@@ -112,7 +112,7 @@ describe("signal precedence", () => {
 
 describe("verdict labels match the actual trigger", () => {
   it.each([
-    [0, 0, 1, 0, "STABLE"],
+    [0, 0, 1, 0, "PRIOR SWING"],
     [0, 0, -6.1, 0, "SUB-ZERO"],
     [0, 0.99, -2, 2.99, "SUB-ZERO"],
     [1.5, 0, 1, 0, "SNOW ADVISORY"],

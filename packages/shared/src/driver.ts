@@ -1,6 +1,7 @@
 import type { CorridorDiff } from "./diff";
 import { evaluateCorridorForVehicle, type VehicleProfile } from "./traveler";
 import { evaluateRules } from "./decision";
+import { displaySignalReason } from "./badges";
 
 export const windows = [
   { id:"0530-0830", name:"Early morning", time:"05:30–08:30" },
@@ -201,7 +202,7 @@ export function shareText(d: CorridorDiff, stale: boolean, vehicle?: VehicleProf
     " · No travel recommendation. Refresh the forecast.";
   return ["PassShift · Manali → Sissu · " + (d.mode === "LIVE" ? "Live forecast" : "Historical replay"),
     d.windowDate + " · " + windows[d.slot]!.time + " IST · " + d.signal,
-    ...(vehicle ? [(vehicle === "2WD" ? "2WD" : "4×4") + " planning guidance · " + d.reason, d.verdictText] : []),
+    ...(vehicle ? [(vehicle === "2WD" ? "2WD" : "4×4") + " planning guidance · " + displaySignalReason(d), d.verdictText] : []),
     ...d.checkpoints.map((p,i) => names[i] + " " + p.snowfallCm.toFixed(2) + " cm" +
       (p.snowfallChangeCm === null ? "" : " (" + signed(p.snowfallChangeCm) + " cm)")),
     "Model run " + d.runTimeUtc, "Check official restrictions https://hplahaulspiti.nic.in/road-status/"].join("\n");

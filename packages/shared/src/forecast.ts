@@ -20,6 +20,10 @@ export function replayTimes(mode: Mode) {
   return mode === "WHIPSAW" ? WHIPSAW_TIMES : REPLAY_TIMES;
 }
 export const RUN_MS = 6 * 60 * 60 * 1000;
+const DAY_MS = 86_400_000;
+const IST_OFFSET_MS = 330 * 60_000;
+// Open-Meteo can report the requested downscaling elevation instead of native terrain.
+export const GRID_LAPSE_NOTE = "Typical air-temperature lapse rate ~6.5°C / 1,000 m. Returned elevation can reflect downscaling.";
 
 export function isoTime(ms: number): string {
   return new Date(ms).toISOString().replace(".000Z", "Z");
@@ -34,8 +38,19 @@ export function liveRun(now: number): string {
 // Deterministic per run, including reruns near the UTC date boundary.
 export function windowFor(mode: Mode, run: string): string {
   if (mode !== "LIVE") return REPLAY_DATE;
-  return isoTime(Date.parse(run) + (run.slice(11,13) === "00" ? 0 : 86_400_000)).slice(0, 10);
+  return isoTime(Date.parse(run) + (run.slice(11,13) === "00" ? 0 : DAY_MS)).slice(0, 10);
 }
+
+export function crossingDates(firstDate: string) {
+  const start = Date.parse(z.iso.date().parse(firstDate) + "T00:00:00Z");
+  return [0, 1, 2].map(day => isoTime(start + day * DAY_MS).slice(0, 10));
+}
+
+export function istDate(now: number) {
+  return isoTime(now + IST_OFFSET_MS).slice(0, 10);
+}
+
+export class MissingCrossingData extends Error {}
 
 const values = z.array(z.number().nullable());
 const location = z.object({
@@ -71,15 +86,16 @@ export function normalize(raw: unknown, mode: Mode, runTimeUtc: string,
   windowDate = windowFor(mode, runTimeUtc), slot = 0): Snapshot {
   const points = z.array(location).length(CHECKPOINTS.length).parse(raw);
   const offset = (Date.parse(windowDate + "T00:00:00Z") - Date.parse(runTimeUtc)) / 3_600_000;
-  if (!Number.isInteger(offset) || offset < 0 || Date.parse(runTimeUtc) % RUN_MS !== 0) {
+  if (!Number.isInteger(offset) || Date.parse(runTimeUtc) % RUN_MS !== 0) {
     throw new Error("Invalid forecast cycle or window");
   }
+  if (offset < 0) throw new MissingCrossingData("Window precedes forecast initialization");
 
   const checkpoints = CHECKPOINTS.map((site, i) => {
     const point = points[i]!;
     const h = point.hourly;
     if (Math.abs(point.latitude - site.lat) > 0.2 || Math.abs(point.longitude - site.lon) > 0.2 ||
-        point.elevation !== site.elevation || h.time[0] !== runTimeUtc.slice(0, 16)) {
+        h.time[0] !== runTimeUtc.slice(0, 16)) {
       throw new Error("Forecast location or initialization mismatch: " + site.id);
     }
     if ([h.snowfall, h.temperature_2m, h.wind_gusts_10m].some(a => a.length !== h.time.length)) {
@@ -89,7 +105,10 @@ export function normalize(raw: unknown, mode: Mode, runTimeUtc: string,
     const hours = [1, 2, 3].map(hour => {
       const end = slot * 3 + hour;
       const index = offset + end;
-      if (h.time[index] !== windowDate + "T" + String(end).padStart(2, "0") + ":00") throw new Error("Missing crossing hour");
+      if (h.time[index] !== windowDate + "T" + String(end).padStart(2, "0") + ":00" ||
+          h.snowfall[index] === null || h.temperature_2m[index] === null || h.wind_gusts_10m[index] === null) {
+        throw new MissingCrossingData("Missing crossing hour");
+      }
       return {
         snow: z.number().nonnegative().parse(h.snowfall[index]),
         air: z.number().parse(h.temperature_2m[index]),
@@ -99,6 +118,12 @@ export function normalize(raw: unknown, mode: Mode, runTimeUtc: string,
     return {
       id: site.id,
       grid: [point.latitude, point.longitude],
+      modelGrid: {
+        latitude: point.latitude, longitude: point.longitude, elevationM: point.elevation,
+        roadMinusGridM: site.elevation - point.elevation,
+        sharedWith: CHECKPOINTS.filter((_, j) => i !== j && points[j]!.latitude === point.latitude &&
+          points[j]!.longitude === point.longitude).map(site => site.id)
+      },
       hours,
       snowfallCm: Number(hours.reduce((s, h) => s + h.snow, 0).toFixed(2)),
       tempC: Math.min(...hours.map(h => h.air)),

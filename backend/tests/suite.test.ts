@@ -38,7 +38,12 @@ describe("verified forecasts",()=>{
     const runs = flip.windows[3]!.comparisonRuns;
     expect(signalReason("CAUTION",m,runs)).toBe("SNOW ADVISORY");
     expect(signalReason("CAUTION",{...m,tempDeltaC:3},runs)).toBe("SHIFTING");
-    expect(signalReason("GO",m,runs)).toBe("STABLE");
+    expect(signalReason("GO",m,runs)).toBe("STEADY");
+    expect(signalReason("GO",m,[runs.at(-1)!])).toBe("SINGLE RUN");
+    const flat = structuredClone(runs);
+    flat[1]!.checkpoints.forEach((c,i)=>{ c.snowfallCm=flat[0]!.checkpoints[i]!.snowfallCm; });
+    flat[2]!.checkpoints.forEach((c,i)=>{ c.snowfallCm=flat[1]!.checkpoints[i]!.snowfallCm; });
+    expect(signalReason("GO",m,flat)).toBe("STEADY");
     expect(signalReason("HOLD",{...m,maxPortalSnowfallCm:5},runs)).toBe("HEAVY PORTAL SNOW");
   });
 });

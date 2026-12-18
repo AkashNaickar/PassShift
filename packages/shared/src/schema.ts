@@ -25,6 +25,10 @@ export const Reading = z.strictObject({
   id: CheckpointId,
   hours: z.tuple([Hour, Hour, Hour]),
   grid: z.tuple([z.number(), z.number()]),
+  modelGrid: z.strictObject({
+    latitude: z.number(), longitude: z.number(), elevationM: z.number(),
+    roadMinusGridM: z.number(), sharedWith: z.array(CheckpointId)
+  }).optional(),
   snowfallCm: z.number().nonnegative(),
   tempC: z.number(),
   blackIceRisk: z.boolean(),

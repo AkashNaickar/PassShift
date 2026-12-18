@@ -12,6 +12,7 @@
     "test": "vitest run backend/tests",
     "lint": "eslint backend packages/shared/src frontend/src frontend/vite.config.ts",
     "dev": "npm run dev -w frontend",
+    "evaluate:fixtures": "esbuild scripts/evaluate-fixtures.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/passshift/evaluate-fixtures.mjs && node node_modules/.cache/passshift/evaluate-fixtures.mjs",
     "build": "npm run typecheck && npm run lint && npm run build -w frontend",
     "sam:build": "sam build --parallel"
   },
@@ -21,6 +22,7 @@
     "@types/node": "^24.0.0",
     "esbuild": "^0.27.0",
     "eslint": "^10.17.0",
+    "fast-check": "4.4.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^4.0.0"

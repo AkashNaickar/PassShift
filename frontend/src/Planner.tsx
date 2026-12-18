@@ -35,7 +35,7 @@ function WindowCard({leg, model}:{leg:WindowDecision; model:Corridor}) {
     <span className="readings">
       <span>Portal snow <b>{metrics.maxPortalSnowfallCm.toFixed(2)} cm</b></span>
       <span>Portal low <Low value={metrics.minPortalTempC}/></span>
-      <span>Revision swing <b>{path.series.length > 1 ? "±" + path.total.toFixed(2) + " cm" : "First run"}</b></span>
+      <span>Revision swing <b>{path.series.length > 1 ? path.total.toFixed(2) + " cm swing" : "First run · swing unknown"}</b></span>
     </span>
   </button>;
 }
@@ -101,7 +101,7 @@ export function Planner({model,trip,back,setBack}:Props) {
     <details className="ranking">
       <summary><Info size={15}/>How windows are ranked</summary>
       <p>We skip HOLD and started Live windows, prefer GO over CAUTION, then minimise portal snow plus revision swing. Earliest wins a tie.</p>
-      <p>Revision swing (±) totals all snowfall changes at the most variable checkpoint, counting rises and falls. Net change compares only the first and last runs.</p>
+      <p>Revision swing totals the absolute snowfall changes at the most variable checkpoint. Net change compares only the first and last runs.</p>
       <p>Time at {trip.destination} is the gap between forecast windows. Actual travel time and local restrictions can shorten your stay.</p>
     </details>
   </section>;

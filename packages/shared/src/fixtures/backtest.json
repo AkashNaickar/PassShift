@@ -1,0 +1,81 @@
+{
+  "rulesVersion": "corridor-1",
+  "note": "Archived fixtures only; no ground-truth road-closure labels",
+  "method": "Counts use vehicle × window × model-run evaluations. HOLD lead time is measured from the first model initialization issuing a HOLD to the start of its earliest affected crossing window in IST. Latest-only suppresses revision inputs. Sensitivity shifts the five corridor-1 snow cutoffs together while 2WD overlay thresholds stay fixed.",
+  "scenarios": [
+    {
+      "name": "Flip",
+      "windowDate": "2026-12-10",
+      "firstHoldLeadHours": 78,
+      "windowEvaluations": 24,
+      "divergentEvaluations": 0,
+      "sensitivity": [
+        {
+          "offsetCm": -0.5,
+          "changedEvaluations": 0,
+          "holdEvaluations": 4
+        },
+        {
+          "offsetCm": 0,
+          "changedEvaluations": 0,
+          "holdEvaluations": 4
+        },
+        {
+          "offsetCm": 0.5,
+          "changedEvaluations": 0,
+          "holdEvaluations": 4
+        }
+      ]
+    },
+    {
+      "name": "Whipsaw",
+      "windowDate": "2026-12-10",
+      "firstHoldLeadHours": 72,
+      "windowEvaluations": 24,
+      "divergentEvaluations": 1,
+      "sensitivity": [
+        {
+          "offsetCm": -0.5,
+          "changedEvaluations": 0,
+          "holdEvaluations": 5
+        },
+        {
+          "offsetCm": 0,
+          "changedEvaluations": 0,
+          "holdEvaluations": 5
+        },
+        {
+          "offsetCm": 0.5,
+          "changedEvaluations": 1,
+          "holdEvaluations": 5
+        }
+      ]
+    },
+    {
+      "name": "Captured Live",
+      "windowDate": "2026-12-19",
+      "firstHoldLeadHours": 30,
+      "windowEvaluations": 24,
+      "divergentEvaluations": 0,
+      "sensitivity": [
+        {
+          "offsetCm": -0.5,
+          "changedEvaluations": 1,
+          "holdEvaluations": 2
+        },
+        {
+          "offsetCm": 0,
+          "changedEvaluations": 0,
+          "holdEvaluations": 1
+        },
+        {
+          "offsetCm": 0.5,
+          "changedEvaluations": 0,
+          "holdEvaluations": 1
+        }
+      ],
+      "sourceUrl": "https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/v1/corridor/latest?mode=LIVE",
+      "capturedAtUtc": "2026-12-18T18:02:49Z"
+    }
+  ]
+}

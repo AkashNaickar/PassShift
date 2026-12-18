@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { windows } from "@passshift/shared/driver";
+import { displaySignalReason } from "@passshift/shared";
 import { compareArchive } from "./api";
 import { Check, Copy, Cloud, CloudDownload, ShieldCheck, ShieldX, TimerReset, Zap } from "lucide-react";
 import { formatRunIST } from "@passshift/shared/traveler";
@@ -60,10 +61,10 @@ function DecisionProof({model,original}:{model:Corridor;original:()=>void}) {
     result === "CHECKING" ? "Checking S3…" : "Evidence unavailable";
   return <div className="decisionProof">
     <div className="evidenceTitle">
-      <strong>{window.time} IST · {baseline.signal} · {baseline.reason}</strong>
+      <strong>{window.time} IST · {baseline.signal} · {displaySignalReason(baseline)}</strong>
       <span role="status" className={"verification " + result}>{label}</span>
     </div>
-    {adjusted && <div>{vehicle} planning adjustment → {head.signal} · {head.reason}</div>}
+    {adjusted && <div>{vehicle} planning adjustment → {head.signal} · {displaySignalReason(head)}</div>}
     {evidence && <details>
       <summary>{head.mode !== "LIVE" && "Re-evaluated · "}Rules {evidence.rulesVersion} · SHA-256 {baseline.decisionDigest?.slice(0,12)}…</summary>
       <p>Published forecast for {baseline.windowDate}. Vehicle adjustments and freshness are shown separately.</p>

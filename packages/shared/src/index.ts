@@ -7,3 +7,5 @@ export * from "./decision";
 export * from "./driver";
 export * from "./badges";
 export * from "./traveler";
+export * from "./canonical";
+export { default as fixtureBacktest } from "./fixtures/backtest.json";

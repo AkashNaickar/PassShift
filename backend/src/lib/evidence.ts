@@ -1,14 +1,8 @@
 import { createHash } from "node:crypto";
-import { rawKey, windows, type CorridorDiff, type Suite } from "@passshift/shared";
+import { canonicalBytes, rawKey, windows, type CorridorDiff, type Suite } from "@passshift/shared";
 
-// Only JSON domain values enter the digest. Object keys are sorted, arrays stay ordered.
 export function digest(value:unknown) {
-  const json = JSON.stringify(value, (_, v) => {
-    if (v === undefined || (typeof v === "number" && !Number.isFinite(v))) throw new Error("Invalid evidence");
-    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
-    return Object.fromEntries(Object.keys(v).sort().map(k => [k,v[k]]));
-  });
-  return createHash("sha256").update(json).digest("hex");
+  return createHash("sha256").update(canonicalBytes(value)).digest("hex");
 }
 
 export function sealWindow(window:CorridorDiff) {

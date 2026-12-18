@@ -1,4 +1,5 @@
 import { names, returnTrap, revisionPath, shareText, signed } from "@passshift/shared/driver";
+import { displaySignalReason } from "@passshift/shared";
 import { limits } from "@passshift/shared/decision";
 import type { VehicleProfile } from "@passshift/shared/traveler";
 import type { WindowDecision } from "./api";
@@ -42,7 +43,8 @@ export function journeyBrief(d: WindowDecision, trip: Journey, vehicle: VehicleP
 
 export function driverReason(d: WindowDecision) {
   const {minPortalTempC:low, maxSnowfallDeltaCm:rise, tempDeltaC:temp} = d.metrics;
-  switch (d.reason) {
+  const reason = displaySignalReason(d);
+  switch (reason) {
     case "SHIFTING":
     case "VOLATILE FLIP": return rise >= limits.riseCm ? signed(rise) + " cm jump" : Math.abs(temp).toFixed(1) + "°C shift";
     case "COLD AIR":
@@ -52,9 +54,9 @@ export function driverReason(d: WindowDecision) {
     case "PORTAL SNOW":
     case "SNOW ADVISORY": return "Portal snow";
     case "SINGLE RUN": return "First forecast";
-    case "STABLE": return d.comparisonRuns.length < 2 ? "First forecast" :
-      revisionPath(d).total > 0 ? "Below alert limits" : "Steady forecast";
-    default: return d.reason;
+    case "PRIOR SWING": return "Prior swing";
+    case "STEADY": return "Steady forecast";
+    default: return reason;
   }
 }
 

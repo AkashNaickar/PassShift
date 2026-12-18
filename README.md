@@ -80,6 +80,14 @@ LIVE pins a six-hourly ECMWF initialization with a six-hour publication allowanc
 
 The badge explains the latest revision. The Dec 10 replay moves from **SINGLE RUN** to **VOLATILE FLIP** (+3.99 cm), then **HEAVY PORTAL SNOW** (5.11 cm after a +0.84 cm change). The three-run change remains +4.83 cm. The published reason is read from the archive without relabelling. New publications include versioned rules and SHA-256 digests of normalized inputs and decisions. The proof tab compares the selected window with the committed S3 diff. Legacy records without evidence are marked as such. The original replay JSON remains available alongside the re-evaluated publication.
 
+GO windows with measurable changes between archived comparison runs are labeled **GO · PRIOR SWING**; **GO · STEADY** is reserved for zero measured snowfall swing. A single run has no observed comparison and is identified as such. Swing is a nonnegative path length, so it does not imply a direction or claim that prior forecasts predicted current conditions.
+
+## Reproducible fixture backtest
+
+Run `npm run evaluate:fixtures` to evaluate the archived Flip and Whipsaw scenarios and the captured Live comparison snapshots. The command regenerates [`docs/fixture-backtest.md`](docs/fixture-backtest.md) and its JSON summary. The Live capture is four crossing windows with three published normalized snapshots per window, fetched from the public endpoint on 18 Dec 2026. It preserves checkpoint weather values and UTC initialization strings; it is not a raw upstream ECMWF response or a full 90-hour archive. Results report lead time to first HOLD, history-aware versus latest-only divergence, and a ±0.5 cm threshold sensitivity sweep. **Archived fixtures only; no ground-truth road-closure labels.** This is a deterministic policy evaluation, not a safety or forecast accuracy study.
+
+The property checks hold the revision trigger fixed when testing the effect of colder portal air. Colder air cannot relax the absolute cold threshold. Cooling only the latest run may reduce a separate warming-revision alert, so an unconditional monotonicity claim would conflict with corridor-1 rules.
+
 **HOLD** takes precedence for portal snowfall ≥4 cm, an increase ≥3 cm in the latest revision, or portal snowfall ≥2 cm with minimum portal temperature ≤−4°C. **CAUTION** covers portal snowfall ≥1.5 cm, an increase ≥1 cm, an absolute temperature revision ≥3°C, or a portal minimum ≤−2°C. The remaining cases are **GO**. These are project heuristics. Check official road restrictions before travelling. PassShift cannot establish road clearance, observed snowfall or ice.
 
 ## Production Hardening Roadmap

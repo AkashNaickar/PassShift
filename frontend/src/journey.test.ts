@@ -10,6 +10,17 @@ const forward = journey("MANALI_TO_SISSU");
 const reverse = journey("SISSU_TO_MANALI");
 
 describe("journey presentation",()=>{
+  it("labels legacy GO records from available run history without mutating them",()=>{
+    const prior = {...early,signal:"GO" as const,reason:"STABLE"};
+    const before = structuredClone(prior);
+    expect(driverReason(prior)).toBe("Prior swing");
+    expect(prior).toEqual(before);
+    const flatRuns = structuredClone(early.comparisonRuns);
+    flatRuns.forEach(run=>run.checkpoints.forEach(point=>{point.snowfallCm=0;}));
+    expect(driverReason({...early,signal:"GO",reason:"STABLE",comparisonRuns:flatRuns})).toBe("Steady forecast");
+    expect(driverReason({...early,signal:"GO",reason:"STABLE",comparisonRuns:[early.comparisonRuns.at(-1)!]})).toBe("First forecast");
+    expect(driverReason({...early,signal:"CAUTION",reason:"SUB-ZERO"})).toBe("Sub-zero air");
+  });
   it("keeps geographic indices for hourly details and reverses only the display order",()=>{
     expect(reverse.order.map(i=>names[i])).toEqual(["Sissu","North Portal","South Portal","Solang Nallah","Manali"]);
     expect(forward.order.map(i=>names[i])).toEqual(names);

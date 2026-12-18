@@ -1,0 +1,1798 @@
+{
+  "sourceUrl": "https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/v1/corridor/latest?mode=LIVE",
+  "capturedAtUtc": "2026-12-18T18:02:49Z",
+  "windows": [
+    {
+      "comparisonRuns": [
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-17T18:00:00Z",
+          "slot": 0,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 16.2,
+              "hours": [
+                {
+                  "air": 2.8,
+                  "gust": 14,
+                  "snow": 0
+                },
+                {
+                  "air": 2.1,
+                  "gust": 16.2,
+                  "snow": 0
+                },
+                {
+                  "air": 4.1,
+                  "gust": 15.1,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 2.1
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 22.3,
+              "hours": [
+                {
+                  "air": 1.4,
+                  "gust": 19.4,
+                  "snow": 0
+                },
+                {
+                  "air": 0.9,
+                  "gust": 22.3,
+                  "snow": 0
+                },
+                {
+                  "air": 2.5,
+                  "gust": 22,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 0.9
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 25.9,
+              "hours": [
+                {
+                  "air": -1.1,
+                  "gust": 25.2,
+                  "snow": 0.7
+                },
+                {
+                  "air": -1.4,
+                  "gust": 25.6,
+                  "snow": 1.19
+                },
+                {
+                  "air": -0.2,
+                  "gust": 25.9,
+                  "snow": 1.68
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 3.57,
+              "tempC": -1.4
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 16.9,
+              "hours": [
+                {
+                  "air": -2.9,
+                  "gust": 16.9,
+                  "snow": 0.14
+                },
+                {
+                  "air": -2.8,
+                  "gust": 12.2,
+                  "snow": 0.07
+                },
+                {
+                  "air": -1.9,
+                  "gust": 12.2,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0.21,
+              "tempC": -2.9
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 23.4,
+              "hours": [
+                {
+                  "air": -4.5,
+                  "gust": 22.3,
+                  "snow": 0.21
+                },
+                {
+                  "air": -4.6,
+                  "gust": 22,
+                  "snow": 0.14
+                },
+                {
+                  "air": -3.6,
+                  "gust": 23.4,
+                  "snow": 0.07
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0.42,
+              "tempC": -4.6
+            }
+          ]
+        },
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-18T00:00:00Z",
+          "slot": 0,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 20.2,
+              "hours": [
+                {
+                  "air": -0.3,
+                  "gust": 16.9,
+                  "snow": 0
+                },
+                {
+                  "air": 0.1,
+                  "gust": 18.7,
+                  "snow": 0
+                },
+                {
+                  "air": 3.3,
+                  "gust": 20.2,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": -0.3
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 23.8,
+              "hours": [
+                {
+                  "air": -0.7,
+                  "gust": 22,
+                  "snow": 0
+                },
+                {
+                  "air": -0.7,
+                  "gust": 22.7,
+                  "snow": 0
+                },
+                {
+                  "air": 1.8,
+                  "gust": 23.8,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": -0.7
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 28.4,
+              "hours": [
+                {
+                  "air": -2.8,
+                  "gust": 27.4,
+                  "snow": 0
+                },
+                {
+                  "air": -2.9,
+                  "gust": 28.4,
+                  "snow": 0
+                },
+                {
+                  "air": -0.8,
+                  "gust": 27.7,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": -2.9
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 20.5,
+              "hours": [
+                {
+                  "air": -5.4,
+                  "gust": 19.8,
+                  "snow": 0
+                },
+                {
+                  "air": -6.1,
+                  "gust": 20.5,
+                  "snow": 0
+                },
+                {
+                  "air": -3.3,
+                  "gust": 20.2,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": -6.1
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 24.5,
+              "hours": [
+                {
+                  "air": -6.6,
+                  "gust": 24.5,
+                  "snow": 0.07
+                },
+                {
+                  "air": -7.8,
+                  "gust": 24.1,
+                  "snow": 0
+                },
+                {
+                  "air": -5.7,
+                  "gust": 24.1,
+                  "snow": 0.07
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0.14,
+              "tempC": -7.8
+            }
+          ]
+        },
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-18T06:00:00Z",
+          "slot": 0,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 15.8,
+              "hours": [
+                {
+                  "air": 2.8,
+                  "gust": 15.8,
+                  "snow": 0
+                },
+                {
+                  "air": 1.8,
+                  "gust": 15.5,
+                  "snow": 0
+                },
+                {
+                  "air": 4.4,
+                  "gust": 14.4,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 1.8
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 23.4,
+              "hours": [
+                {
+                  "air": 1.6,
+                  "gust": 23.4,
+                  "snow": 0
+                },
+                {
+                  "air": 0.8,
+                  "gust": 23.4,
+                  "snow": 0
+                },
+                {
+                  "air": 2.9,
+                  "gust": 20.9,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 0.8
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 29.9,
+              "hours": [
+                {
+                  "air": -1.5,
+                  "gust": 29.2,
+                  "snow": 0
+                },
+                {
+                  "air": -1.7,
+                  "gust": 29.9,
+                  "snow": 0
+                },
+                {
+                  "air": 0.1,
+                  "gust": 26.3,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": -1.7
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 20.2,
+              "hours": [
+                {
+                  "air": -4.3,
+                  "gust": 20.2,
+                  "snow": 0
+                },
+                {
+                  "air": -3.7,
+                  "gust": 20.2,
+                  "snow": 0
+                },
+                {
+                  "air": -1.8,
+                  "gust": 19.1,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": -4.3
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 23,
+              "hours": [
+                {
+                  "air": -8.2,
+                  "gust": 21.2,
+                  "snow": 0.07
+                },
+                {
+                  "air": -7,
+                  "gust": 23,
+                  "snow": 0.07
+                },
+                {
+                  "air": -5.2,
+                  "gust": 23,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0.14,
+              "tempC": -8.2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comparisonRuns": [
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-17T18:00:00Z",
+          "slot": 1,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 37.8,
+              "hours": [
+                {
+                  "air": 10.6,
+                  "gust": 15.1,
+                  "snow": 0
+                },
+                {
+                  "air": 13.6,
+                  "gust": 32,
+                  "snow": 0
+                },
+                {
+                  "air": 14.1,
+                  "gust": 37.8,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 10.6
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 36,
+              "hours": [
+                {
+                  "air": 6.9,
+                  "gust": 20.9,
+                  "snow": 0
+                },
+                {
+                  "air": 10.3,
+                  "gust": 25.9,
+                  "snow": 0
+                },
+                {
+                  "air": 11.3,
+                  "gust": 36,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 6.9
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 32,
+              "hours": [
+                {
+                  "air": 2.1,
+                  "gust": 21.6,
+                  "snow": 0
+                },
+                {
+                  "air": 4.9,
+                  "gust": 25.2,
+                  "snow": 0
+                },
+                {
+                  "air": 5.4,
+                  "gust": 32,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": 2.1
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 32,
+              "hours": [
+                {
+                  "air": 1.2,
+                  "gust": 18,
+                  "snow": 0
+                },
+                {
+                  "air": 4.1,
+                  "gust": 18.4,
+                  "snow": 0
+                },
+                {
+                  "air": 5.5,
+                  "gust": 32,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": 1.2
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 31.7,
+              "hours": [
+                {
+                  "air": -1,
+                  "gust": 27.4,
+                  "snow": 0.07
+                },
+                {
+                  "air": 1.5,
+                  "gust": 31.3,
+                  "snow": 0
+                },
+                {
+                  "air": 3.5,
+                  "gust": 31.7,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0.07,
+              "tempC": -1
+            }
+          ]
+        },
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-18T00:00:00Z",
+          "slot": 1,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 31.3,
+              "hours": [
+                {
+                  "air": 8.7,
+                  "gust": 16.9,
+                  "snow": 0
+                },
+                {
+                  "air": 13.1,
+                  "gust": 26.3,
+                  "snow": 0
+                },
+                {
+                  "air": 13.5,
+                  "gust": 31.3,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 8.7
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 31,
+              "hours": [
+                {
+                  "air": 6.1,
+                  "gust": 22.7,
+                  "snow": 0
+                },
+                {
+                  "air": 9.8,
+                  "gust": 24.5,
+                  "snow": 0
+                },
+                {
+                  "air": 11,
+                  "gust": 31,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 6.1
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 26.3,
+              "hours": [
+                {
+                  "air": 2.1,
+                  "gust": 26.3,
+                  "snow": 0
+                },
+                {
+                  "air": 5,
+                  "gust": 20.2,
+                  "snow": 0
+                },
+                {
+                  "air": 6.1,
+                  "gust": 26.3,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": 2.1
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 19.8,
+              "hours": [
+                {
+                  "air": -0.2,
+                  "gust": 17.3,
+                  "snow": 0
+                },
+                {
+                  "air": 3.7,
+                  "gust": 19.4,
+                  "snow": 0
+                },
+                {
+                  "air": 5.5,
+                  "gust": 19.8,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": -0.2
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 27.4,
+              "hours": [
+                {
+                  "air": -2.7,
+                  "gust": 25.2,
+                  "snow": 0.07
+                },
+                {
+                  "air": 0.5,
+                  "gust": 25.9,
+                  "snow": 0
+                },
+                {
+                  "air": 2,
+                  "gust": 27.4,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0.07,
+              "tempC": -2.7
+            }
+          ]
+        },
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-18T06:00:00Z",
+          "slot": 1,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 34.6,
+              "hours": [
+                {
+                  "air": 9.8,
+                  "gust": 16.2,
+                  "snow": 0
+                },
+                {
+                  "air": 13.4,
+                  "gust": 28.8,
+                  "snow": 0
+                },
+                {
+                  "air": 13.8,
+                  "gust": 34.6,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 9.8
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 33.8,
+              "hours": [
+                {
+                  "air": 6.4,
+                  "gust": 20.5,
+                  "snow": 0
+                },
+                {
+                  "air": 10,
+                  "gust": 24.8,
+                  "snow": 0
+                },
+                {
+                  "air": 11.2,
+                  "gust": 33.8,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 6.4
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 29.2,
+              "hours": [
+                {
+                  "air": 2.2,
+                  "gust": 23,
+                  "snow": 0
+                },
+                {
+                  "air": 5,
+                  "gust": 18,
+                  "snow": 0
+                },
+                {
+                  "air": 6.2,
+                  "gust": 29.2,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": 2.2
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 21.2,
+              "hours": [
+                {
+                  "air": 0.1,
+                  "gust": 14.8,
+                  "snow": 0
+                },
+                {
+                  "air": 3.6,
+                  "gust": 20.9,
+                  "snow": 0
+                },
+                {
+                  "air": 5.3,
+                  "gust": 21.2,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": 0.1
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 27,
+              "hours": [
+                {
+                  "air": -3.4,
+                  "gust": 23,
+                  "snow": 0.07
+                },
+                {
+                  "air": 0.1,
+                  "gust": 23.8,
+                  "snow": 0
+                },
+                {
+                  "air": 1.7,
+                  "gust": 27,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0.07,
+              "tempC": -3.4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comparisonRuns": [
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-17T18:00:00Z",
+          "slot": 2,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 42.1,
+              "hours": [
+                {
+                  "air": 14.1,
+                  "gust": 37.8,
+                  "snow": 0
+                },
+                {
+                  "air": 14.9,
+                  "gust": 41,
+                  "snow": 0
+                },
+                {
+                  "air": 14.6,
+                  "gust": 42.1,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 14.1
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 39.6,
+              "hours": [
+                {
+                  "air": 11.4,
+                  "gust": 37.1,
+                  "snow": 0
+                },
+                {
+                  "air": 11.9,
+                  "gust": 39.6,
+                  "snow": 0
+                },
+                {
+                  "air": 11.8,
+                  "gust": 38.9,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 11.4
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 34.9,
+              "hours": [
+                {
+                  "air": 6,
+                  "gust": 31.3,
+                  "snow": 0
+                },
+                {
+                  "air": 6.2,
+                  "gust": 34.9,
+                  "snow": 0
+                },
+                {
+                  "air": 6,
+                  "gust": 33.8,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": 6
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 40.3,
+              "hours": [
+                {
+                  "air": 6.1,
+                  "gust": 35.3,
+                  "snow": 0
+                },
+                {
+                  "air": 6.2,
+                  "gust": 40,
+                  "snow": 0
+                },
+                {
+                  "air": 5.8,
+                  "gust": 40.3,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": 5.8
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 34.6,
+              "hours": [
+                {
+                  "air": 4.7,
+                  "gust": 33.1,
+                  "snow": 0
+                },
+                {
+                  "air": 5.1,
+                  "gust": 34.6,
+                  "snow": 0
+                },
+                {
+                  "air": 4.7,
+                  "gust": 33.5,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0,
+              "tempC": 4.7
+            }
+          ]
+        },
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-18T00:00:00Z",
+          "slot": 2,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 36.4,
+              "hours": [
+                {
+                  "air": 14.2,
+                  "gust": 34.6,
+                  "snow": 0
+                },
+                {
+                  "air": 13.9,
+                  "gust": 34.9,
+                  "snow": 0
+                },
+                {
+                  "air": 13.9,
+                  "gust": 36.4,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 13.9
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 33.5,
+              "hours": [
+                {
+                  "air": 11.1,
+                  "gust": 31.3,
+                  "snow": 0
+                },
+                {
+                  "air": 10.9,
+                  "gust": 32.8,
+                  "snow": 0
+                },
+                {
+                  "air": 11,
+                  "gust": 33.5,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 10.9
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 27.4,
+              "hours": [
+                {
+                  "air": 5.8,
+                  "gust": 25.9,
+                  "snow": 0
+                },
+                {
+                  "air": 5.5,
+                  "gust": 27.4,
+                  "snow": 0
+                },
+                {
+                  "air": 5.6,
+                  "gust": 26.3,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": 5.5
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 27,
+              "hours": [
+                {
+                  "air": 6.2,
+                  "gust": 22.3,
+                  "snow": 0
+                },
+                {
+                  "air": 6.3,
+                  "gust": 24.8,
+                  "snow": 0
+                },
+                {
+                  "air": 6.6,
+                  "gust": 27,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": 6.2
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 32.8,
+              "hours": [
+                {
+                  "air": 3.2,
+                  "gust": 29.2,
+                  "snow": 0
+                },
+                {
+                  "air": 3.7,
+                  "gust": 31,
+                  "snow": 0
+                },
+                {
+                  "air": 4.2,
+                  "gust": 32.8,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0,
+              "tempC": 3.2
+            }
+          ]
+        },
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-18T06:00:00Z",
+          "slot": 2,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 37.4,
+              "hours": [
+                {
+                  "air": 13.9,
+                  "gust": 36.4,
+                  "snow": 0
+                },
+                {
+                  "air": 14.1,
+                  "gust": 37.4,
+                  "snow": 0
+                },
+                {
+                  "air": 13.5,
+                  "gust": 36.7,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 13.5
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 36.7,
+              "hours": [
+                {
+                  "air": 11,
+                  "gust": 36.7,
+                  "snow": 0
+                },
+                {
+                  "air": 10.9,
+                  "gust": 36.7,
+                  "snow": 0
+                },
+                {
+                  "air": 10.4,
+                  "gust": 33.1,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 10.4
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 32,
+              "hours": [
+                {
+                  "air": 6,
+                  "gust": 32,
+                  "snow": 0
+                },
+                {
+                  "air": 5.4,
+                  "gust": 32,
+                  "snow": 0
+                },
+                {
+                  "air": 4.9,
+                  "gust": 28.4,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": 4.9
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 30.6,
+              "hours": [
+                {
+                  "air": 6.3,
+                  "gust": 26.3,
+                  "snow": 0
+                },
+                {
+                  "air": 6.1,
+                  "gust": 29.5,
+                  "snow": 0
+                },
+                {
+                  "air": 6,
+                  "gust": 30.6,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": 6
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 32.8,
+              "hours": [
+                {
+                  "air": 3.2,
+                  "gust": 29.2,
+                  "snow": 0
+                },
+                {
+                  "air": 4,
+                  "gust": 30.6,
+                  "snow": 0
+                },
+                {
+                  "air": 4.6,
+                  "gust": 32.8,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0,
+              "tempC": 3.2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comparisonRuns": [
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-17T18:00:00Z",
+          "slot": 3,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 41.8,
+              "hours": [
+                {
+                  "air": 13.6,
+                  "gust": 41.8,
+                  "snow": 0
+                },
+                {
+                  "air": 10.5,
+                  "gust": 39.2,
+                  "snow": 0
+                },
+                {
+                  "air": 7.9,
+                  "gust": 33.1,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 7.9
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 38.5,
+              "hours": [
+                {
+                  "air": 10.7,
+                  "gust": 38.5,
+                  "snow": 0
+                },
+                {
+                  "air": 8.2,
+                  "gust": 34.9,
+                  "snow": 0
+                },
+                {
+                  "air": 4.4,
+                  "gust": 27.4,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 4.4
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 32,
+              "hours": [
+                {
+                  "air": 4.8,
+                  "gust": 32,
+                  "snow": 0
+                },
+                {
+                  "air": 2.7,
+                  "gust": 28.4,
+                  "snow": 0
+                },
+                {
+                  "air": -0.4,
+                  "gust": 27.4,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": -0.4
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 39.2,
+              "hours": [
+                {
+                  "air": 4.7,
+                  "gust": 39.2,
+                  "snow": 0
+                },
+                {
+                  "air": 3.3,
+                  "gust": 35.6,
+                  "snow": 0
+                },
+                {
+                  "air": 1.1,
+                  "gust": 27,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": 1.1
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 29.5,
+              "hours": [
+                {
+                  "air": 3.6,
+                  "gust": 29.5,
+                  "snow": 0
+                },
+                {
+                  "air": 1.6,
+                  "gust": 28.8,
+                  "snow": 0
+                },
+                {
+                  "air": -1,
+                  "gust": 27,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0,
+              "tempC": -1
+            }
+          ]
+        },
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-18T00:00:00Z",
+          "slot": 3,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 36.7,
+              "hours": [
+                {
+                  "air": 13.5,
+                  "gust": 36.7,
+                  "snow": 0
+                },
+                {
+                  "air": 10.9,
+                  "gust": 34.6,
+                  "snow": 0
+                },
+                {
+                  "air": 8.1,
+                  "gust": 31,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 8.1
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 33.8,
+              "hours": [
+                {
+                  "air": 10.4,
+                  "gust": 33.8,
+                  "snow": 0
+                },
+                {
+                  "air": 8.5,
+                  "gust": 30.6,
+                  "snow": 0
+                },
+                {
+                  "air": 4.6,
+                  "gust": 28.1,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 4.6
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 27.7,
+              "hours": [
+                {
+                  "air": 4.9,
+                  "gust": 27.7,
+                  "snow": 0
+                },
+                {
+                  "air": 3.2,
+                  "gust": 27.7,
+                  "snow": 0
+                },
+                {
+                  "air": 0.2,
+                  "gust": 26.3,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": 0.2
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 28.8,
+              "hours": [
+                {
+                  "air": 5.7,
+                  "gust": 28.8,
+                  "snow": 0
+                },
+                {
+                  "air": 4.1,
+                  "gust": 27.7,
+                  "snow": 0
+                },
+                {
+                  "air": 1.3,
+                  "gust": 24.8,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": 1.3
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 31.3,
+              "hours": [
+                {
+                  "air": 3.4,
+                  "gust": 31.3,
+                  "snow": 0
+                },
+                {
+                  "air": 1.3,
+                  "gust": 28.8,
+                  "snow": 0
+                },
+                {
+                  "air": -1.1,
+                  "gust": 27,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0,
+              "tempC": -1.1
+            }
+          ]
+        },
+        {
+          "mode": "LIVE",
+          "runTimeUtc": "2026-12-18T06:00:00Z",
+          "slot": 3,
+          "windowDate": "2026-12-19",
+          "checkpoints": [
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.161686,
+                77.1584
+              ],
+              "gustKmh": 36.7,
+              "hours": [
+                {
+                  "air": 12.8,
+                  "gust": 36.7,
+                  "snow": 0
+                },
+                {
+                  "air": 10.3,
+                  "gust": 34.9,
+                  "snow": 0
+                },
+                {
+                  "air": 7.3,
+                  "gust": 31,
+                  "snow": 0
+                }
+              ],
+              "id": "manali",
+              "snowfallCm": 0,
+              "tempC": 7.3
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.231983,
+                77.14286
+              ],
+              "gustKmh": 32.4,
+              "hours": [
+                {
+                  "air": 9.8,
+                  "gust": 32.4,
+                  "snow": 0
+                },
+                {
+                  "air": 8.1,
+                  "gust": 32,
+                  "snow": 0
+                },
+                {
+                  "air": 4,
+                  "gust": 29.2,
+                  "snow": 0
+                }
+              ],
+              "id": "solang",
+              "snowfallCm": 0,
+              "tempC": 4
+            },
+            {
+              "blackIceRisk": true,
+              "grid": [
+                32.302284,
+                77.12727
+              ],
+              "gustKmh": 27.7,
+              "hours": [
+                {
+                  "air": 4.2,
+                  "gust": 27.4,
+                  "snow": 0
+                },
+                {
+                  "air": 3,
+                  "gust": 27.7,
+                  "snow": 0
+                },
+                {
+                  "air": -0.1,
+                  "gust": 25.9,
+                  "snow": 0
+                }
+              ],
+              "id": "south",
+              "snowfallCm": 0,
+              "tempC": -0.1
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.37258,
+                77.22087
+              ],
+              "gustKmh": 30.2,
+              "hours": [
+                {
+                  "air": 5.5,
+                  "gust": 29.9,
+                  "snow": 0
+                },
+                {
+                  "air": 4.2,
+                  "gust": 30.2,
+                  "snow": 0
+                },
+                {
+                  "air": 1.7,
+                  "gust": 29.5,
+                  "snow": 0
+                }
+              ],
+              "id": "north",
+              "snowfallCm": 0,
+              "tempC": 1.7
+            },
+            {
+              "blackIceRisk": false,
+              "grid": [
+                32.51318,
+                77.08029
+              ],
+              "gustKmh": 33.1,
+              "hours": [
+                {
+                  "air": 3.6,
+                  "gust": 33.1,
+                  "snow": 0
+                },
+                {
+                  "air": 2.3,
+                  "gust": 29.9,
+                  "snow": 0
+                },
+                {
+                  "air": 0.9,
+                  "gust": 28.8,
+                  "snow": 0
+                }
+              ],
+              "id": "sissu",
+              "snowfallCm": 0,
+              "tempC": 0.9
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
