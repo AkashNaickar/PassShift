@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { env } from "./logger";
 
 export const s3 = new S3Client({});
@@ -9,6 +9,11 @@ export async function readJson(key: string): Promise<unknown> {
   const res = await s3.send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
   if (!res.Body) throw new Error("Empty S3 response");
   return JSON.parse(await res.Body.transformToString());
+}
+
+export async function rawArchiveExists(key:string) {
+  const found = await s3.send(new ListObjectsV2Command({Bucket:bucket(),Prefix:key,MaxKeys:1}));
+  return found.Contents?.[0]?.Key === key;
 }
 
 // Conditional S3 PUT is the immutability guard. Bucket versioning alone permits replacement.

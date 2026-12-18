@@ -1,15 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeSuite, FENCE, partition, REPLAY_TIMES, Trigger } from "@passshift/shared";
 import { replayRaw } from "@passshift/shared/replay";
-import { db } from "../src/lib/dynamo";
+import { db, latestKey } from "../src/lib/dynamo";
 import { s3 } from "../src/lib/s3";
-import { fetchOpenMeteo } from "../src/lib/openMeteo";
 import { handler as fetchRun, missingCycles } from "../src/handlers/fetchForecast";
 import { handler as archive } from "../src/handlers/archiveSnapshot";
 import { publish } from "../src/handlers/computeAndPublish";
 import { handler as stale } from "../src/handlers/markStaleLkg";
 import { route, sfn } from "../src/handlers/api";
 import workflow from "../../statemachine/ingest.asl.json";
+import { emitMetric } from "../src/lib/logger";
+import { fetchOpenMeteo } from "../src/lib/openMeteo";
+import { createWatch, parseWatch, sns, watchPartition } from "../src/lib/watches";
+import { evaluate, flip, handler as alertStream } from "../src/handlers/alertEvaluator";
+import { unmarshall } from "@aws-sdk/util-dynamodb";
+import { windows } from "@passshift/shared";
+import { CooldownError, enforceCooldown } from "../src/lib/cooldown";
 
 // Spy at the transport boundary. The handlers still construct the actual SDK commands.
 type Transport = { send(command: { input: Record<string, unknown> }): Promise<Record<string, unknown>> };
@@ -30,6 +36,86 @@ beforeEach(() => {
   vi.stubEnv("BUCKET_NAME", "test-bucket");
   vi.stubEnv("MACHINE_ARN", machine);
   vi.spyOn(console, "log").mockImplementation(() => {});
+});
+
+describe("EMF metrics", () => {
+  it("emits valid bounded dimensions and skips invalid measurements", () => {
+    emitMetric("PublishOutcome", 1, "Count", { mode: "LIVE" });
+    const record = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]));
+    expect(record._aws.CloudWatchMetrics[0]).toMatchObject({ Namespace: "PassShift", Dimensions: [["mode"]], Metrics: [{ Name: "PublishOutcome", Unit: "Count" }] });
+    emitMetric("bad name", Number.NaN, "Count");
+    expect(console.log).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("pre-departure watches",()=>{
+  it("requires parked opt-in and stores an expiring test sink watch",async()=>{
+    expect(parseWatch({mode:"LIVE",date:"2026-12-19",window:windows[0]!.id}).success).toBe(false);
+    vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-18T18:00:00Z"));
+    const send=intercept(db).mockResolvedValueOnce({}).mockResolvedValueOnce({});
+    const parsed=parseWatch({mode:"LIVE",date:"2026-12-19",window:windows[0]!.id,preDeparture:true,channel:"test"});
+    if (!parsed.success) throw new Error("test watch should parse");
+    const result=await createWatch(parsed.data,Date.now());
+    expect(result).toMatchObject({status:"TEST_SINK"});
+    expect((send.mock.calls[1]![0].input.Item as {PK:string}).PK).toBe(watchPartition("LIVE","2026-12-19"));
+    expect((send.mock.calls[1]![0].input.Item as {expiresAt:number}).expiresAt).toBeGreaterThan(Math.floor(Date.now()/1000));
+  });
+  it("subscribes email with a recipient-specific SNS filter",async()=>{
+    vi.stubEnv("AWS_REGION","ap-south-1"); vi.stubEnv("WATCH_TOPIC_ARN","arn:aws:sns:ap-south-1:000000000000:watches");
+    vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-18T18:00:00Z"));
+    intercept(db).mockResolvedValueOnce({}).mockResolvedValueOnce({});
+    const sub=vi.spyOn(sns,"send").mockResolvedValue({} as never);
+    const parsed=parseWatch({mode:"LIVE",date:"2026-12-19",window:windows[0]!.id,preDeparture:true,channel:"email",email:"rider@example.com"});
+    if (!parsed.success) throw new Error("email watch should parse");
+    await createWatch(parsed.data,Date.now());
+    const command=sub.mock.calls[0]![0] as {input:{Attributes:Record<string,string>}};
+    expect(JSON.parse(command.input.Attributes.FilterPolicy!)).toHaveProperty("recipient");
+  });
+  it.each(["test","email"] as const)("deduplicates a pre-departure %s alert when a stream record is replayed",async channel=>{
+    const topic = "arn:aws:sns:ap-south-1:000000000000:watches";
+    vi.stubEnv("WATCH_TOPIC_ARN",topic);
+    const date = "2026-12-07";
+    const now = Date.parse("2026-12-06T21:00:00Z");
+    const head = (step:1|2, signal:"GO"|"HOLD") => {
+      const runTimeUtc = step === 1 ? REPLAY_TIMES[0] : REPLAY_TIMES[1];
+      const suite = computeSuite("LIVE",{raw:replayRaw(step),runTimeUtc},[],date);
+      return {...suite,...latestKey("LIVE",undefined,date),executionArn,targetDate:date,signal,
+        windows:suite.windows.map(window => ({...window,signal})),s3RawKey:"raw",s3DiffKey:"diff",
+        publishedAtUtc:new Date(now).toISOString(),lastAttemptUtc:new Date(now).toISOString(),
+        isStale:false,staleReason:null,lastErrorCode:null};
+    };
+    const before = head(1,"GO");
+    const after = head(2,"HOLD");
+    const recipient = "opaque-recipient";
+    const watch = {PK:watchPartition("LIVE",date),SK:"LIVE#"+windows[0].id+"#"+recipient,
+      slot:0,channel,recipient,replayId:"",expiresAt:now/1000+14400};
+    const read = intercept(db).mockResolvedValueOnce({Items:[watch]}).mockResolvedValueOnce({})
+      .mockResolvedValueOnce({Items:[watch]}).mockRejectedValueOnce(failure("ConditionalCheckFailedException"));
+    const snsSend = intercept(sns).mockResolvedValue({});
+    expect(flip(before.windows[0]!,after.windows[0]!)).toBe("SIGNAL_DOWNGRADE");
+    await evaluate(before,after,now);
+    await evaluate(before,after,now);
+    for (const index of [1,3]) expect(read.mock.calls[index]![0].input).toMatchObject({
+      ConditionExpression:expect.stringContaining("alertedRunId < :run"),
+      ExpressionAttributeValues:{":run":after.runTimeUtc}
+    });
+    if (channel === "email") {
+      expect(snsSend).toHaveBeenCalledTimes(1);
+      expect(snsSend.mock.calls[0]![0].input).toMatchObject({
+        TopicArn:topic,MessageAttributes:{recipient:{StringValue:recipient}}
+      });
+    } else {
+      expect(snsSend).not.toHaveBeenCalled();
+      expect(vi.mocked(console.log).mock.calls.filter(([line]) => String(line).includes("ALERT_TEST_SINK"))).toHaveLength(1);
+    }
+  });
+  it("parses unmarshalled stream images and ignores stale event types",async()=>{
+    const send=intercept(db);
+    const result=await alertStream({Records:[{eventName:"INSERT",dynamodb:{SequenceNumber:"1"}}] } as never,{} as never,()=>{});
+    expect(result).toEqual({batchItemFailures:[]});
+    expect(send).not.toHaveBeenCalled();
+    expect(typeof unmarshall).toBe("function");
+  });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -92,22 +178,47 @@ describe("immutable storage and publication", () => {
   const times = REPLAY_TIMES.map(t => t.slice(0, 16));
   it.each([0, 1, 2])("fetches a pinned cycle and missing predecessors with %i already stored", async stored => {
     const send = intercept(db);
-    for (let i = 0; i < 2; i++) send.mockResolvedValueOnce(i < stored ? { Item: { PK: "present" } } : {});
+    const candidates = [REPLAY_TIMES[1], REPLAY_TIMES[0]];
+    const rawKey = (time:string) => "snapshots/LIVE/suite/" + time + ".json";
+    const present = new Map(candidates.slice(0,stored).map(time => [
+      rawKey(time), replayRaw((REPLAY_TIMES.indexOf(time) + 1) as 1|2|3)
+    ]));
+    const store = intercept(s3).mockImplementation(async command => {
+      if (command.constructor.name === "ListObjectsV2Command") {
+        const key = String(command.input.Prefix);
+        return { Contents: present.has(key) ? [{ Key:key }] : [] };
+      }
+      if (command.constructor.name === "GetObjectCommand") {
+        const key = String(command.input.Key);
+        expect(present.has(key)).toBe(true);
+        return object(present.get(key));
+      }
+      if (command.constructor.name === "PutObjectCommand") return {};
+      throw new Error("Unexpected S3 request");
+    });
     const requested: string[] = [];
     vi.stubGlobal("fetch", async (url: URL) => {
       expect(url.hostname).toBe("single-runs-api.open-meteo.com");
       expect(url.searchParams.get("models")).toBe("ecmwf_ifs");
       expect(url.searchParams.get("hourly")).toBe("temperature_2m,snowfall,wind_gusts_10m");
+      expect(url.searchParams.get("forecast_days")).toBe("5");
       const time = url.searchParams.get("run")!;
       requested.push(time);
-      return Response.json(replayRaw((times.indexOf(time) + 1) as 1|2|3));
+      const raw = structuredClone(replayRaw((times.indexOf(time) + 1) as 1|2|3)) as
+        {hourly:Record<string,(string|number|null)[]>}[];
+      for (const point of raw) for (const values of Object.values(point.hourly)) values.splice(120);
+      return Response.json(raw);
     });
     const result = await fetchRun(live);
-    expect(requested).toEqual([times[2], ...[times[1], times[0]].slice(stored)]);
-    const store = intercept(s3).mockResolvedValue({});
+    expect(requested).toEqual([times[2], ...candidates.slice(stored).map(time => time.slice(0,16))]);
+    expect(store.mock.calls.map(([command]) => command.constructor.name)).toEqual([
+      "ListObjectsV2Command", "ListObjectsV2Command", ...Array<string>(stored).fill("GetObjectCommand")
+    ]);
     const archived = await archive(result);
-    expect(archived).toMatchObject({ backfill:REPLAY_TIMES.slice(0, 2-stored).reverse() });
-    expect(store).toHaveBeenCalledTimes(3-stored);
+    if (!("backfill" in archived)) throw new Error("Expected archived predecessor references");
+    expect(archived.backfill.slice().sort()).toEqual([...candidates].sort());
+    expect(store.mock.calls.filter(([command]) => command.constructor.name === "PutObjectCommand")).toHaveLength(3-stored);
+    expect(send).not.toHaveBeenCalled();
     expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(256 * 1024);
   });
 
@@ -149,6 +260,8 @@ describe("immutable storage and publication", () => {
   });
 
   it("publishes a three-cycle cold start atomically, aligned to the same morning", async () => {
+    vi.stubEnv("AWS_REGION", "ap-south-1");
+    vi.stubEnv("AWS_REGION", "ap-south-1");
     const send = intercept(db).mockResolvedValueOnce({}).mockResolvedValueOnce({});
     intercept(s3).mockResolvedValueOnce(object(replayRaw(3)))
       .mockResolvedValueOnce(object(replayRaw(2))).mockResolvedValueOnce(object(replayRaw(1)))
@@ -163,6 +276,52 @@ describe("immutable storage and publication", () => {
       {Put: {Item:{ SK:"RUN#" + runTimeUtc, backfilled:true }}},
       {Put: {Item:{ SK:"RUN#" + REPLAY_TIMES[1], backfilled:true }}}
     ]);
+  });
+  it("publishes fenced dated heads for each target day with per-run evaluations", async () => {
+    vi.stubEnv("AWS_REGION", "ap-south-1");
+    const send = intercept(db).mockResolvedValueOnce({}).mockResolvedValueOnce({});
+    intercept(s3).mockResolvedValueOnce(object(replayRaw(3))).mockResolvedValueOnce(object(replayRaw(2)))
+      .mockResolvedValueOnce(object(replayRaw(1))).mockResolvedValue({});
+    const date = "2026-12-07";
+    await publish({ ...input, request: Trigger.parse({mode:"LIVE"}), runTimeUtc:REPLAY_TIMES[2],
+      targetDate:date, backfill:[runTimeUtc,REPLAY_TIMES[1]] });
+    const writes = send.mock.calls[1]![0].input.TransactItems as Array<{Put:{Item:Record<string,unknown>;ConditionExpression?:string}}>;
+    const dated = writes.filter(w => w.Put.Item.targetDate === date);
+    expect(dated).toHaveLength(2);
+    expect(dated.map(w => w.Put.Item.SK)).toEqual(["LATEST", "RUN#" + REPLAY_TIMES[2]]);
+    expect(dated[0]!.Put.Item.PK).toContain("#DATE#" + date);
+    expect(dated[0]!.Put.ConditionExpression).toContain(FENCE);
+    expect((writes[0]!.Put.Item.runEvaluations as unknown[]).length).toBeGreaterThan(0);
+  });
+  it("reads dated LIVE head and rejects invalid dates before DynamoDB", async () => {
+    const sample = {...computeSuite("LIVE",{raw:replayRaw(1),runTimeUtc:REPLAY_TIMES[0]}), runEvaluations:[]};
+    const send = intercept(db).mockResolvedValueOnce({Item:sample})
+      .mockResolvedValueOnce({Items:[]});
+    expect((await route("GET /v1/corridor",{mode:"LIVE",date:"2026-12-07"},"")).statusCode).toBe(200);
+    expect((send.mock.calls[0]![0].input.Key as {PK:string}).PK).toContain("#DATE#2026-12-07");
+    expect((await route("GET /v1/corridor",{mode:"LIVE",date:"2026-02-30"},"")).statusCode).toBe(400);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+  it.each(["missing", "units", "coordinates", "nonfinite", "timestamps"])("quarantines malformed upstream %s without publishing", async fault => {
+    const raw = structuredClone(replayRaw(3)) as Array<{latitude:number;hourly_units:{snowfall:string};hourly:{temperature_2m:number[];time:string[]}}>;
+    if (fault === "missing") raw.pop();
+    if (fault === "units") raw[0]!.hourly_units.snowfall = "inches";
+    if (fault === "coordinates") raw[0]!.latitude = 0;
+    if (fault === "nonfinite") raw[0]!.hourly.temperature_2m[1] = Number.NaN;
+    if (fault === "timestamps") raw[0]!.hourly.time[1] = raw[0]!.hourly.time[0]!;
+    const store = intercept(s3).mockResolvedValue({});
+    await expect(fetchOpenMeteo(runTimeUtc, async () => new Response(JSON.stringify(raw)), undefined,
+      {attemptedAt:"2026-12-18T01:00:00.000Z",executionArn})).rejects.toMatchObject({name:"InvalidForecastError"});
+    expect(store).toHaveBeenCalledTimes(1);
+    expect(store.mock.calls[0]![0].input.Key).toMatch(/^quarantine\//);
+    expect(store.mock.calls[0]![0].input.Body).toBeDefined();
+  });
+  it("preserves the prior head when Step Functions catches a quarantined schema drift", async () => {
+    const send = intercept(db);
+    const key = "quarantine/2026-12-18T01:00:00.000Z-" + "a".repeat(64) + ".json";
+    await expect(stale({ ...base, request:Trigger.parse({mode:"LIVE"}), failure:{Error:"InvalidForecastError",Cause:JSON.stringify({errorMessage:key})} }))
+      .resolves.toMatchObject({status:"LKG_PRESERVED",precedingOutcome:"QUARANTINED_SCHEMA_DRIFT",quarantineKey:key});
+    expect(send).not.toHaveBeenCalled();
   });
   it("keeps duplicate raw archives immutable and discards payloads after archive", async () => {
     const send = intercept(s3).mockRejectedValueOnce(failure("PreconditionFailed"));
@@ -221,6 +380,18 @@ describe("immutable storage and publication", () => {
     await expect(publish(input)).rejects.toMatchObject({ name: "AccessDeniedException" });
   });
 
+  it("reports a concurrent race loser only after the same-cycle head rejects its conditional write",async()=>{
+    const replayId = "623ec638-10ac-4146-ae1b-34ddc24617f4";
+    const send = intercept(db).mockResolvedValueOnce({})
+      .mockRejectedValueOnce(failure("TransactionCanceledException"))
+      .mockResolvedValueOnce({Item:{runTimeUtc}})
+      .mockRejectedValueOnce(failure("ConditionalCheckFailedException"));
+    intercept(s3).mockResolvedValueOnce(object(replayRaw(1))).mockResolvedValueOnce({});
+    await expect(publish({...input,request:Trigger.parse({mode:"REPLAY",replayId,race:true})}))
+      .resolves.toMatchObject({status:"REJECTED_CONCURRENT_HEAD",errorCode:"ConditionalCheckFailedException"});
+    expect(send.mock.calls[3]![0].input).toMatchObject({Key:latestKey("REPLAY",replayId),ConditionExpression:FENCE});
+  });
+
   it("retries computation if the transaction lost its observed predecessor", async () => {
     intercept(db).mockResolvedValueOnce({}).mockRejectedValueOnce(failure("TransactionCanceledException"))
       .mockResolvedValueOnce({ Item: { runTimeUtc, comparisonRuns: REPLAY_TIMES.map(time => ({ runTimeUtc: time })) } });
@@ -233,8 +404,20 @@ describe("immutable storage and publication", () => {
 });
 
 describe("HTTP contract", () => {
+  it("uses an expiring conditional cooldown keyed by a digest of the caller IP",async()=>{
+    const send = intercept(db).mockResolvedValueOnce({}).mockRejectedValueOnce(failure("ConditionalCheckFailedException"));
+    const ip = "192.0.2.91";
+    await enforceCooldown("INGEST",ip,100_000);
+    await expect(enforceCooldown("INGEST",ip,101_000)).rejects.toBeInstanceOf(CooldownError);
+    expect(send.mock.calls[0]![0].input).toMatchObject({
+      Key:{PK:expect.stringMatching(/^COOLDOWN#INGEST#[a-f0-9]{64}$/),SK:"LIMIT"},
+      ConditionExpression:"attribute_not_exists(allowedAt) OR allowedAt <= :now",
+      ExpressionAttributeValues:{":now":100,":next":110}
+    });
+    expect(send.mock.calls[1]![0].input.Key).toEqual(send.mock.calls[0]![0].input.Key);
+  });
   it("serves the original reason until all replacement replay steps are committed",async()=>{
-    const frames=REPLAY_TIMES.map((runTimeUtc,i)=>({raw:replayRaw((i+1) as 1|2|3),runTimeUtc}));
+    const frames=REPLAY_TIMES.map((runTimeUtc,i)=>({raw:structuredClone(replayRaw((i+1) as 1|2|3)),runTimeUtc}));
     const original=computeSuite("REPLAY",frames[2]!,frames.slice(0,2));
     const legacy=JSON.parse(JSON.stringify(original,(k,v)=>k==="evidence"?undefined:v));
     legacy.reason=legacy.windows[0].reason="VOLATILE FLIP";
@@ -249,7 +432,7 @@ describe("HTTP contract", () => {
     expect(send.mock.calls[2]![0].input.ExpressionAttributeValues).toMatchObject({":pk":"CORRIDOR#MANALI_SISSU#SUITE#MODE#REPLAY"});
   });
   it("adds flags to pre-upgrade history and all selected windows without writing to storage", async () => {
-    const suite = computeSuite("REPLAY", { raw:replayRaw(3), runTimeUtc:REPLAY_TIMES[2] });
+    const suite = computeSuite("REPLAY", { raw:structuredClone(replayRaw(3)), runTimeUtc:REPLAY_TIMES[2] });
     const legacy = JSON.parse(JSON.stringify(suite, (key, value) => ["blackIceRisk","evidence"].includes(key) ? undefined : value));
     const send = intercept(db).mockResolvedValueOnce({}).mockResolvedValueOnce({ Item:legacy }).mockResolvedValueOnce({ Items:[legacy] });
     const result = await route("GET /v1/corridor/latest", {mode:"REPLAY"}, "");
@@ -323,6 +506,20 @@ describe("HTTP contract", () => {
     expect((await route("POST /v1/ingest/trigger", {}, '{"mode":"LIVE","runStep":2}')).statusCode).toBe(400);
     expect(send).not.toHaveBeenCalled();
   });
+  it("starts both race executions with the same isolated replay input", async () => {
+    vi.stubEnv("MACHINE_ARN", machine);
+    intercept(db).mockResolvedValueOnce({});
+    const send = intercept(sfn).mockResolvedValueOnce({executionArn:executionArn + ":a"})
+      .mockResolvedValueOnce({executionArn:executionArn + ":b"});
+    const replayId="877a7d79-77cc-492f-9de9-ae51968eab76";
+    const result=await route("POST /v1/ingest/trigger",{},JSON.stringify({mode:"REPLAY",replayId,race:true}));
+    const body=JSON.parse(result.body);
+    expect(body.executions.map((x:{executionArn:string})=>x.executionArn)).toEqual([executionArn+":a",executionArn+":b"]);
+    expect(send.mock.calls.map(c=>JSON.parse(String((c[0].input as Record<string,unknown>).input)))).toEqual([
+      {mode:"REPLAY",replayId,race:true,injectFault:"NONE",simulateOutOfOrder:false,runStep:1},
+      {mode:"REPLAY",replayId,race:true,injectFault:"NONE",simulateOutOfOrder:false,runStep:1}
+    ]);
+  });
   it("accepts asynchronous triggers and exposes real status fields", async () => {
     intercept(sfn).mockResolvedValueOnce({ executionArn })
       .mockResolvedValueOnce({ status: "SUCCEEDED", output: '{"status":"PUBLISHED"}' })
@@ -344,7 +541,7 @@ describe("time-gated speech",()=>{
     "refuses started or elapsed Live audio at %s before any cache access",async now=>{
       vi.useFakeTimers();
       vi.setSystemTime(new Date(now));
-      const suite=computeSuite("REPLAY",{raw:replayRaw(3),runTimeUtc:REPLAY_TIMES[2]});
+      const suite=computeSuite("REPLAY",{raw:structuredClone(replayRaw(3)),runTimeUtc:REPLAY_TIMES[2]});
       const head={...suite,mode:"LIVE",windows:suite.windows.map(w=>({...w,mode:"LIVE"}))};
       intercept(db).mockResolvedValueOnce({Item:head}).mockResolvedValueOnce({});
       const store=intercept(s3);

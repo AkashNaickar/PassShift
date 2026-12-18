@@ -1,12 +1,14 @@
 import { DescribeExecutionCommand, GetExecutionHistoryCommand, SFNClient,
   StartExecutionCommand } from "@aws-sdk/client-sfn";
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
-import { Mode, ReplayId, Trigger, windows, canPlan, withCheckpointFlags, type CorridorDiff } from "@passshift/shared";
+import { Mode, ReplayId, TargetDate, Trigger, replayTimes, windows, canPlan, withCheckpointFlags, type CorridorDiff } from "@passshift/shared";
 import { audioBrief } from "../lib/audio";
-import { history, servingHead, type Published } from "../lib/dynamo";
+import { history, latest, servingHead, type Published } from "../lib/dynamo";
 import { verifyWindow } from "../lib/evidence";
-import { env, log } from "../lib/logger";
+import { emitMetric, env, log } from "../lib/logger";
 import { readJson } from "../lib/s3";
+import { CooldownError, enforceCooldown } from "../lib/cooldown";
+import { createWatch, parseWatch } from "../lib/watches";
 
 export const sfn = new SFNClient({});
 type Query = Record<string, string | undefined>;
@@ -17,7 +19,23 @@ const response = (code: number, value: unknown) => ({
 });
 const problem = (code: number, error: string) => response(code, { error });
 
-async function status(query: Query) {
+async function status(query: Query): Promise<ReturnType<typeof response>> {
+  if (query.peerExecutionArn !== undefined) {
+    const executions = [];
+    const outcomes = await Promise.all([query.executionArn,query.peerExecutionArn].map(async executionArn => {
+      try {
+        return await status({executionArn});
+      } catch (error) {
+        if (!(error instanceof Error && error.name === "ExecutionDoesNotExist")) throw error;
+        return response(200,{executionArn,status:"NOT_FOUND",output:null});
+      }
+    }));
+    for (const outcome of outcomes) {
+      if (outcome.statusCode !== 200) return outcome;
+      executions.push(JSON.parse(outcome.body));
+    }
+    return response(200,{status:executions.some(e => e.status === "RUNNING") ? "RUNNING" : "COMPLETE",executions});
+  }
   const arn = query.executionArn ?? "";
   const prefix = env("MACHINE_ARN").replace(":stateMachine:", ":execution:") + ":";
   if (!arn.startsWith(prefix) || !/^[a-zA-Z0-9_-]{1,80}$/.test(arn.slice(prefix.length))) {
@@ -54,10 +72,10 @@ function displayRun(run: Published) {
   return { ...displayDiff(run), windows: run.windows.map(displayDiff) };
 }
 
-export async function route(routeKey: string, query: Query, body: string) {
+export async function route(routeKey: string, query: Query, body: string, caller?:{sourceIp?:string}) {
   if (routeKey === "GET /v1/artifact") {
     const key = query.key ?? "";
-    const match = /^(snapshots|diffs)\/(LIVE|REPLAY|WHIPSAW)\/suite\/\d{4}-\d\d-\d\dT\d\d:00:00Z(?:-[a-f0-9]{64})?\.json$/.exec(key);
+    const match = /^(?:(?:snapshots|diffs)\/(?:LIVE|REPLAY|WHIPSAW)\/suite|diffs\/LIVE\/date\/\d{4}-\d\d-\d\d)\/\d{4}-\d\d-\d\dT\d\d:00:00Z(?:-[a-f0-9]{64})?\.json$/.exec(key);
     if (!match || match[0] !== key) return problem(400,"Invalid forecast key");
     try {
       return response(200, await readJson(key));
@@ -67,6 +85,15 @@ export async function route(routeKey: string, query: Query, body: string) {
     }
   }
   if (routeKey === "GET /v1/ingest/status") return status(query);
+  if (routeKey === "POST /v1/watches") {
+    let value:unknown;
+    try { value = JSON.parse(body); } catch { return problem(400,"Invalid JSON"); }
+    const watch = parseWatch(value);
+    if (!watch.success) return problem(400,"Select a valid pre-departure watch while parked with signal.");
+    if (caller) await enforceCooldown("WATCH",caller.sourceIp);
+    const result = await createWatch(watch.data,Date.now());
+    return result ? response(202,result) : problem(409,"Select an upcoming crossing window.");
+  }
   if (routeKey === "POST /v1/ingest/trigger") {
     let value: unknown;
     try { value = JSON.parse(body); } catch { return problem(400, "Invalid JSON"); }
@@ -75,6 +102,30 @@ export async function route(routeKey: string, query: Query, body: string) {
     const isolatedReplay = request.data.mode === "REPLAY" && Boolean(request.data.replayId);
     if (request.data.injectFault !== "NONE" && !isolatedReplay) {
       return problem(400, "Inject faults in an isolated REPLAY session");
+    }
+    if (caller) await enforceCooldown(request.data.mode === "LIVE" ? "INGEST" : "REPLAY",caller.sourceIp);
+    if (request.data.race) {
+      const runStep = request.data.runStep ?? 1;
+      const replayHead = await latest("REPLAY",request.data.replayId);
+      if (replayHead?.runTimeUtc !== replayTimes("REPLAY")[runStep - 2])
+        return problem(409,"Race requires an unpublished replay step after its predecessor.");
+      const stateMachineArn = env("MACHINE_ARN");
+      const input = JSON.stringify({...request.data,runStep});
+      const raceId = request.data.replayId + "-" + runStep;
+      const prefix = stateMachineArn.replace(":stateMachine:", ":execution:") + ":";
+      const executions = await Promise.all(["a","b"].map(async leg => {
+        const name = "race-" + raceId + "-" + leg;
+        try {
+          const started = await sfn.send(new StartExecutionCommand({stateMachineArn,input,name}));
+          return {executionArn:started.executionArn,status:"RUNNING"};
+        } catch (error) {
+          const code = error instanceof Error ? error.name : "Error";
+          if (code === "ExecutionAlreadyExists") return {executionArn:prefix + name,status:"EXISTS"};
+          return {executionArn:prefix + name,status:"START_UNCONFIRMED",error:code};
+        }
+      }));
+      const started = executions.filter(e => e.status !== "START_UNCONFIRMED").length;
+      return response(started ? 202 : 502,{status:started === 2 ? "RUNNING" : "START_UNCONFIRMED",raceId,executions});
     }
     const started = await sfn.send(new StartExecutionCommand({
       stateMachineArn: env("MACHINE_ARN"), input: JSON.stringify(request.data)
@@ -86,6 +137,10 @@ export async function route(routeKey: string, query: Query, body: string) {
   if (!parsed.success) return problem(400, "Expected mode LIVE, REPLAY, or WHIPSAW");
   const mode = parsed.data;
   const replayId = query.replayId;
+  const date = query.date;
+  if (date !== undefined && (mode !== "LIVE" || !TargetDate.safeParse(date).success))
+    return problem(400,"Expected a LIVE target date in YYYY-MM-DD format");
+  const selectHead = async () => date ? {head:await latest(mode,undefined,date),legacy:false} : servingHead(mode,replayId);
   if (replayId !== undefined && (mode === "LIVE" || !ReplayId.safeParse(replayId).success)) {
     return problem(400, "Invalid replay session");
   }
@@ -95,7 +150,7 @@ export async function route(routeKey: string, query: Query, body: string) {
     const vehicle = query.vehicle;
     if (vehicle !== undefined && vehicle !== "2WD" && vehicle !== "4X4") return problem(400,"Invalid vehicle");
     if (index < 0 || (lang !== "hi" && lang !== "en")) return problem(400,"Invalid language or window");
-    const {head} = await servingHead(mode,replayId);
+    const {head} = await selectHead();
     if (!head) return problem(404,"No published forecast");
     if (head.isStale || (query.runTimeUtc && head.runTimeUtc !== query.runTimeUtc)) {
       return problem(409,"Check the latest verified forecast before playing audio");
@@ -104,12 +159,12 @@ export async function route(routeKey: string, query: Query, body: string) {
     if (!canPlan(selected,Date.now())) return problem(409,"Select an upcoming crossing window");
     if (query.decisionDigest && query.decisionDigest !== selected.decisionDigest)
       return problem(409,"Decision changed. Refresh before playback.");
-    return response(200,await audioBrief(selected,lang,vehicle));
+    return response(200,await audioBrief(selected,lang,vehicle,caller));
   }
   if (routeKey === "GET /v1/corridor/artifact") {
     const { kind, runTimeUtc } = query;
     if ((kind !== "snapshot" && kind !== "diff") || !runTimeUtc) return problem(400, "Select a published artifact");
-    const {head} = await servingHead(mode, replayId);
+    const {head} = await selectHead();
     if (!head) return problem(404, "No published run");
     if (head.runTimeUtc !== runTimeUtc) return problem(409, "Forecast changed. Refresh to inspect the new run.");
     // Only follow committed pointers from DynamoDB. Never use a caller-supplied S3 key.
@@ -128,16 +183,16 @@ export async function route(routeKey: string, query: Query, body: string) {
   if (routeKey === "GET /v1/corridor/history") {
     const limit = Number(query.limit ?? "10");
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) return problem(400, "Expected limit 1 to 50");
-    const {legacy} = await servingHead(mode,replayId);
-    return response(200, { mode, runs: (await history(mode, limit, undefined, replayId,legacy)).map(displayRun) });
+    const {legacy} = await selectHead();
+    return response(200, { mode, runs: (await history(mode, limit, undefined, replayId,legacy,date)).map(displayRun) });
   }
-  if (routeKey === "GET /v1/corridor/latest") {
-    const {head,legacy} = await servingHead(mode, replayId);
+  if (routeKey === "GET /v1/corridor/latest" || routeKey === "GET /v1/corridor") {
+    const {head,legacy} = await selectHead();
     if (!head) return response(200, { mode, status: "UNAVAILABLE", latest: null, runs: [] });
     return response(200, {
       mode, status: head.isStale ? "STALE_LKG" : head.signal,
       latest: displayRun(head),
-      runs: (await history(mode, 3, head.runTimeUtc, replayId,legacy)).map(displayRun)
+      runs: (await history(mode, 3, head.runTimeUtc, replayId,legacy,date)).map(displayRun)
     });
   }
   return problem(404, "Unknown route");
@@ -149,9 +204,10 @@ export async function handler(event: APIGatewayProxyEventV2) {
   const body = event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString() : event.body ?? "";
   let result;
   try {
-    result = await route(event.routeKey, query, body);
+    result = await route(event.routeKey, query, body, {sourceIp:event.requestContext.http?.sourceIp});
   } catch (e) {
-    result = e instanceof Error && e.name === "ExecutionDoesNotExist" ?
+    result = e instanceof CooldownError ? problem(429,"Wait briefly before trying again.") :
+      e instanceof Error && e.name === "ExecutionDoesNotExist" ?
       problem(404, "Execution not found") : problem(502, "AWS operation failed");
   }
   const data = JSON.parse(result.body);
@@ -166,5 +222,6 @@ export async function handler(event: APIGatewayProxyEventV2) {
     invariantResult: data.output?.status ?? data.status ?? String(result.statusCode),
     durationMs: Date.now() - start
   }, { routeKey: event.routeKey, statusCode: result.statusCode });
+  emitMetric("LambdaDuration", Date.now() - start, "Milliseconds", {function:"api"});
   return result;
 }

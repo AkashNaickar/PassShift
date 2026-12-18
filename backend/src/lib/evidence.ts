@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { canonicalBytes, rawKey, windows, type CorridorDiff, type Suite } from "@passshift/shared";
+import { canonicalBytes, computeCorridorDiff, rawKey, windows, type CorridorDiff, type Suite } from "@passshift/shared";
 
 export function digest(value:unknown) {
   return createHash("sha256").update(canonicalBytes(value)).digest("hex");
@@ -28,5 +28,15 @@ export function verifyWindow(stored:CorridorDiff & Partial<EvidenceIds>, publish
 
 export function sealSuite(suite:Suite) {
   const slots = suite.windows.map(sealWindow);
-  return {...slots[0]!,windows:slots};
+  const runEvaluations = suite.comparisonRuns.map((run,index) => ({
+    runTimeUtc:run.runTimeUtc,
+    windows:suite.windows.map(window => {
+      const {signal,reason,metrics,slot,verdictText} = computeCorridorDiff(
+        window.comparisonRuns[index]!, window.comparisonRuns.slice(0,index));
+      return {windowId:windows[slot]!.id,signal,reason,metrics,verdictText};
+    })
+  }));
+  return {...slots[0]!,windows:slots,runEvaluations};
 }
+
+export type RunEvaluation = ReturnType<typeof sealSuite>["runEvaluations"][number];

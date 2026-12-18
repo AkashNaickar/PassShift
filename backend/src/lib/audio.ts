@@ -4,7 +4,9 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { buildDriverBrief, windows, type CorridorDiff, type Lang, type VehicleProfile } from "@passshift/shared";
 import { s3 } from "./s3";
 import { env } from "./logger";
+import { emitMetric } from "./logger";
 import { digest, type EvidenceIds } from "./evidence";
+import { enforceCooldown } from "./cooldown";
 
 const polly = new PollyClient({});
 
@@ -18,13 +20,16 @@ export function audioKey(diff:CorridorDiff & Partial<EvidenceIds>,lang:Lang,scri
   return ["audio",diff.mode,diff.runTimeUtc,windows[diff.slot]!.id,lang,fingerprint+".mp3"].join("/");
 }
 
-export async function audioBrief(diff: CorridorDiff & Partial<EvidenceIds>, lang: Lang, vehicle?:VehicleProfile) {
+export async function audioBrief(diff: CorridorDiff & Partial<EvidenceIds>, lang: Lang, vehicle?:VehicleProfile,
+  caller?:{sourceIp?:string}) {
   const Bucket = env("BUCKET_NAME");
   const scriptText = buildDriverBrief(diff,lang,vehicle);
   const s3Key = audioKey(diff,lang,scriptText);
   const existing = await s3.send(new ListObjectsV2Command({ Bucket, Prefix:s3Key, MaxKeys:1 }));
   let cacheHit = existing.Contents?.[0]?.Key === s3Key;
+  emitMetric("PollyCacheHitRatio", cacheHit ? 1 : 0, "None", {language:lang});
   if (!cacheHit) {
+    if (caller) await enforceCooldown("POLLY",caller.sourceIp);
     const voice = await polly.send(new SynthesizeSpeechCommand({
       ...speechOptions(lang), Text:scriptText
     }));

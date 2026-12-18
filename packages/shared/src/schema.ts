@@ -6,15 +6,19 @@ export const Signal = z.enum(["GO", "CAUTION", "HOLD"]);
 export type Signal = z.infer<typeof Signal>;
 export const Fault = z.enum(["NONE", "429", "TIMEOUT"]);
 export const ReplayId = z.uuidv4();
+export const TargetDate = z.iso.date();
 export const Trigger = z.strictObject({
   mode: Mode,
   replayId: ReplayId.optional(),
   runStep: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   injectFault: Fault.default("NONE"),
+  race: z.boolean().optional(),
   simulateOutOfOrder: z.boolean().default(false)
 }).refine(t => t.mode !== "LIVE" || (t.runStep === undefined && t.replayId === undefined),
   "LIVE cannot select a replay step or session")
-  .refine(t => !(t.simulateOutOfOrder && t.injectFault !== "NONE"), "Choose one proof at a time");
+  .refine(t => !(t.simulateOutOfOrder && t.injectFault !== "NONE"), "Choose one proof at a time")
+  .refine(t => !t.race || (t.mode === "REPLAY" && !!t.replayId &&
+    t.injectFault === "NONE" && !t.simulateOutOfOrder), "Race requires an isolated REPLAY session");
 export type Trigger = z.infer<typeof Trigger>;
 
 export const CheckpointId = z.enum(["manali", "solang", "south", "north", "sissu"]);

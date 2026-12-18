@@ -1,12 +1,14 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { legacyPartition, partition, type CorridorDiff, type Suite, type Mode } from "@passshift/shared";
-import type { EvidenceIds } from "./evidence";
+import type { EvidenceIds, RunEvaluation } from "./evidence";
 import { env } from "./logger";
 
 export const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 export const table = () => env("TABLE_NAME");
-export const latestKey = (mode: Mode, replayId?: string) => ({ PK: partition(mode, replayId), SK: "LATEST" });
+export const latestKey = (mode: Mode, replayId?: string, targetDate?: string) => ({
+  PK: partition(mode, replayId) + (targetDate ? "#DATE#" + targetDate : ""), SK: "LATEST"
+});
 
 export type Published = CorridorDiff & Partial<EvidenceIds> & {
   windows: (CorridorDiff & Partial<EvidenceIds>)[];
@@ -19,14 +21,16 @@ export type Published = CorridorDiff & Partial<EvidenceIds> & {
   isStale: boolean;
   staleReason: string | null;
   lastErrorCode: string | null;
+  targetDate?: string;
+  runEvaluations?: RunEvaluation[];
 };
 
-export async function latest(mode: Mode, replayId?: string): Promise<Published | undefined> {
+export async function latest(mode: Mode, replayId?: string, targetDate?: string): Promise<Published | undefined> {
   const result = await db.send(new GetCommand({
-    TableName: table(), Key: latestKey(mode, replayId), ConsistentRead: true
+    TableName: table(), Key: latestKey(mode, replayId, targetDate), ConsistentRead: true
   }));
   const head = result.Item as Published | undefined;
-  if (mode !== "LIVE" || !head || head.comparisonRuns.length === 3) return head;
+  if (mode !== "LIVE" || targetDate || !head || head.comparisonRuns.length === 3) return head;
   // An already-published initialization can gain history without advancing LATEST.
   // Only read a supplement for this exact cycle. The head owns freshness metadata.
   const supplement = await db.send(new GetCommand({
@@ -41,14 +45,6 @@ export async function latest(mode: Mode, replayId?: string): Promise<Published |
 
 export const comparisonKey = (time: string) => ({ ...latestKey("LIVE"), SK: "COMPARISON#" + time });
 
-export async function hasLiveRun(time: string) {
-  const result = await db.send(new GetCommand({
-    TableName: table(), Key: { ...latestKey("LIVE"), SK: "RUN#" + time },
-    ProjectionExpression: "PK", ConsistentRead: true
-  }));
-  return !!result.Item;
-}
-
 // Readers stay on the previous dataset until the replacement has all three steps.
 // Writers read the versioned partition directly and never reset a time fence.
 export async function servingHead(mode:Mode, replayId?:string) {
@@ -60,12 +56,14 @@ export async function servingHead(mode:Mode, replayId?:string) {
   return old.Item ? {head:old.Item as Published,legacy:true} : {head,legacy:false};
 }
 
-export async function history(mode: Mode, limit: number, before?: string, replayId?: string, legacy=false): Promise<Published[]> {
+export async function history(mode: Mode, limit: number, before?: string, replayId?: string, legacy=false,
+  targetDate?: string): Promise<Published[]> {
   const result = await db.send(new QueryCommand({
     TableName: table(),
     KeyConditionExpression: "PK = :pk AND SK BETWEEN :start AND :end",
     ExpressionAttributeValues: {
-      ":pk": legacy ? legacyPartition(mode) : partition(mode, replayId), ":start": "RUN#", ":end": "RUN#" + (before ?? "~")
+      ":pk": legacy ? legacyPartition(mode) : latestKey(mode,replayId,targetDate).PK,
+      ":start": "RUN#", ":end": "RUN#" + (before ?? "~")
     },
     Limit: limit, ScanIndexForward: false, ConsistentRead: true
   }));

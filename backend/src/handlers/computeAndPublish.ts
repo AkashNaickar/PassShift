@@ -1,10 +1,10 @@
 import { TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import {
-  canPublish, computeSuite, diffKey, FENCE, isoTime, windowFor, rawKey, replayTimes, RUN_MS, RUN_ONCE,
+  canPublish, computeLiveHorizon, computeSuite, diffKey, FENCE, isoTime, windowFor, rawKey, replayTimes, RUN_MS, RUN_ONCE,
   type Frame
 } from "@passshift/shared";
 import { comparisonKey, db, history, latest, latestKey, table, type Published } from "../lib/dynamo";
-import { log, traced, type Archived } from "../lib/logger";
+import { emitMetric, log, traced, type Archived } from "../lib/logger";
 import { readJson, saveDiff } from "../lib/s3";
 import { sealSuite } from "../lib/evidence";
 
@@ -23,7 +23,8 @@ async function rejectOld(input: Archived, head: Published) {
     }));
   } catch (e) {
     if (!(e instanceof Error && e.name === "ConditionalCheckFailedException")) throw e;
-    const result = { status: "REJECTED_OUT_OF_ORDER", errorCode: e.name,
+    const result = { status: input.request.race && head.runTimeUtc === runTimeUtc ?
+      "REJECTED_CONCURRENT_HEAD" : "REJECTED_OUT_OF_ORDER", errorCode: e.name,
       attemptedRunTimeUtc: runTimeUtc, currentRunTimeUtc: head.runTimeUtc, runTimeUtc, mode };
     log("STALE_RUN_REJECTED", { correlationId: executionArn, mode, runTimeUtc,
       invariantResult: result.status, durationMs: Date.now() - start }, result);
@@ -32,7 +33,7 @@ async function rejectOld(input: Archived, head: Published) {
   throw new Error("Monotonic fence invariant violated");
 }
 
-export async function publish(input: Archived) {
+export async function publish(input: Archived & {targetDate?:string}) {
   const { request: { mode }, runTimeUtc, s3RawKey, executionArn, startedAt } = input;
   const { replayId } = input.request;
   const head = await latest(mode, replayId);
@@ -72,6 +73,26 @@ export async function publish(input: Archived) {
     ...(mode !== "LIVE" && s3DiffKey !== diffKey(mode,runTimeUtc) ? {originalDiffKey:diffKey(mode,runTimeUtc)} : {}),
     publishedAtUtc: new Date().toISOString(), isStale: false, staleReason: null, lastErrorCode: null
   };
+  const horizon = mode === "LIVE" && input.targetDate && !repair ?
+    computeLiveHorizon(current,previous,input.targetDate) : [];
+  const portalSwings = [...diff.windows,...horizon.flatMap(({suite}) => suite?.windows ?? [])]
+    .flatMap(window => window.checkpoints.filter(p => p.id === "south" || p.id === "north")
+      .map(p => Math.abs(p.snowfallDeltaCm ?? 0)));
+  emitMetric("MaxPortalSwingCm",Math.max(0,...portalSwings),"None",{mode});
+  const dated = await Promise.all(horizon.flatMap(({windowDate,suite}) => {
+    if (!suite) return [];
+    const sealed = sealSuite(suite);
+    const artifact = "diffs/LIVE/date/" + windowDate + "/" + runTimeUtc + ".json";
+    return [saveDiff(artifact,sealed).then(s3DiffKey => {
+      const key = latestKey("LIVE",undefined,windowDate);
+      const record = {...key,...item,...sealed,targetDate:windowDate,s3DiffKey};
+      return [
+        { Put:{ TableName:table(), Item:record, ConditionExpression:FENCE,
+          ExpressionAttributeValues:{":newRunTimeUtc":runTimeUtc} } },
+        { Put:{ TableName:table(), Item:{...record,SK:"RUN#" + runTimeUtc}, ConditionExpression:RUN_ONCE } }
+      ];
+    })];
+  }));
   const key = latestKey(mode, replayId);
   // Store missing history in the same transaction. Never move LATEST backwards to seed it.
   const seeded = await Promise.all(previous.flatMap((snapshot, index) => {
@@ -107,16 +128,20 @@ export async function publish(input: Archived) {
           TableName: table(), Item: { ...key, SK: "RUN#" + runTimeUtc, ...item, ...expiry },
           ConditionExpression: RUN_ONCE
         } },
-        ...seeded
+        ...seeded,
+        ...dated.flat()
       ]
     }));
   } catch (e) {
+    if (e instanceof Error && (e.name === "ConditionalCheckFailedException" || e.name === "TransactionCanceledException"))
+      emitMetric("ConditionalFenceRejects", 1, "Count", {mode});
     if (!(e instanceof Error && e.name === "TransactionCanceledException")) throw e;
     const winner = await latest(mode, replayId);
     if (winner && !canPublish(winner.runTimeUtc, runTimeUtc)) return rejectOld(input, winner);
     // Retry the whole read/compute/publish task with the actual winner as predecessor.
     throw Object.assign(new Error("Publication conflict"), { name: "PublicationConflict" });
   }
+  emitMetric("PublishOutcome", 1, "Count", {mode, outcome:repair ? "BACKFILLED" : "PUBLISHED"});
   return { status: repair ? "BACKFILLED" : "PUBLISHED", mode, signal: item.signal, runTimeUtc, s3RawKey, s3DiffKey,
     decisionDigests:diff.windows.map(w=>w.decisionDigest) };
 }

@@ -4,6 +4,7 @@ export interface Workflow {
   request: Trigger;
   executionArn: string;
   startedAt: string;
+  retryCount?: number;
 }
 
 export interface Run extends Workflow {
@@ -31,6 +32,30 @@ export function log(event: string, trace: {
   console.log(JSON.stringify({ event, ...trace, ...details }));
 }
 
+/** Emit one CloudWatch Embedded Metric Format event without changing ordinary logs. */
+export function emitMetric(
+  name: string,
+  value: number,
+  unit: "Count" | "Milliseconds" | "None",
+  dimensions: Record<string, string> = {},
+  fields: Record<string, unknown> = {}
+) {
+  if (!/^[A-Za-z][A-Za-z0-9_]{0,254}$/.test(name) || !Number.isFinite(value)) return;
+  const entries = Object.entries(dimensions).filter(([key, item]) =>
+    /^[A-Za-z][A-Za-z0-9_]{0,254}$/.test(key) && typeof item === "string" && item.length > 0 && item.length <= 256
+  ).slice(0, 9);
+  const dimensionNames = entries.map(([key]) => key);
+  const record: Record<string, unknown> = {
+    ...fields, ...Object.fromEntries(entries), [name]: value,
+    _aws: { Timestamp: Date.now(), CloudWatchMetrics: [{ Namespace: "PassShift", Dimensions: [dimensionNames], Metrics: [{ Name: name, Unit: unit }] }] }
+  };
+  console.log(JSON.stringify(record));
+}
+
+export function emitDuration(ms: number, operation: string) {
+  emitMetric("LambdaDuration", ms, "Milliseconds", {operation});
+}
+
 export function traced<T extends Workflow, R extends { status: string; runTimeUtc?: string }>(
   event: string, fn: (input: T) => Promise<R>
 ) {
@@ -42,10 +67,12 @@ export function traced<T extends Workflow, R extends { status: string; runTimeUt
     };
     try {
       const result = await fn(input);
+      emitDuration(Date.now() - start, event);
       log(event, { ...trace, runTimeUtc: result.runTimeUtc ?? trace.runTimeUtc,
         durationMs: Date.now() - start, invariantResult: result.status });
       return result;
     } catch (err) {
+      emitDuration(Date.now() - start, event);
       log(event, { ...trace, invariantResult: err instanceof Error ? err.name : "ERROR",
         durationMs: Date.now() - start });
       throw err;

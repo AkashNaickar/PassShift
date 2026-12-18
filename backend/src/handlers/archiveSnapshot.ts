@@ -3,9 +3,9 @@ import { traced, type Run } from "../lib/logger";
 import { writeOnce } from "../lib/s3";
 
 export const handler = traced("ARCHIVE_SNAPSHOT", async (input: Run & {
-  raw?: unknown; archive?: { time: string; raw: unknown }[]
+  raw?: unknown; archive?: { time: string; raw: unknown }[]; archivedCycles?:string[]
 }) => {
-  const { raw, archive = [], ...run } = input;
+  const { raw, archive = [], archivedCycles = [], ...run } = input;
   if (run.request.simulateOutOfOrder) return { ...run, s3RawKey: "", status: "FENCE_PROBE" };
   normalize(raw, run.request.mode, run.runTimeUtc);
   const s3RawKey = rawKey(run.request.mode, run.runTimeUtc);
@@ -15,5 +15,6 @@ export const handler = traced("ARCHIVE_SNAPSHOT", async (input: Run & {
     return entry.time;
   }));
   const created = await writeOnce(s3RawKey, raw);
-  return { ...run, s3RawKey, backfill, status: created ? "ARCHIVED" : "ALREADY_ARCHIVED" };
+  return { ...run, s3RawKey, backfill:[...backfill,...archivedCycles],
+    status: created ? "ARCHIVED" : "ALREADY_ARCHIVED" };
 });

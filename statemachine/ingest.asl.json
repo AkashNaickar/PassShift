@@ -15,6 +15,12 @@
     "FetchForecast": {
       "Type": "Task",
       "Resource": "${FetchForecastArn}",
+      "Parameters": {
+        "request.$": "$.request",
+        "executionArn.$": "$.executionArn",
+        "startedAt.$": "$.startedAt",
+        "retryCount.$": "$$.State.RetryCount"
+      },
       "TimeoutSeconds": 30,
       "Retry": [
         {
