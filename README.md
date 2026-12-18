@@ -35,7 +35,8 @@ For the 10 December replay, the latest-only simulation ignores revision triggers
 ```mermaid
 flowchart LR
   UI[React] --> HTTP[API Gateway HTTP API]
-  HTTP --> Site[Site Lambda] --> Assets[(Private S3 site prefix)]
+  CDN[CloudFront OAC] --> Assets[(Private S3 site prefix)]
+  CDN --> HTTP
   HTTP --> API[API Lambda]
   API -->|latest and history| DB[(DynamoDB)]
   API -->|cache miss| Polly[Polly Aditi] --> Audio[(Private S3 audio)]
@@ -115,7 +116,7 @@ The last command loads all six bundles, reads the fixtures and contacts Open-Met
 
 ### Deploy and verify
 
-The stack provisions AWS resources and exposes public, throttled HTTP routes. The schedule starts four workflows daily. Manual triggers, retries, logs, storage and traffic can consume credits. Check your plan before deploying. The template defaults to Node.js 24. When upgrading a stack that retains an older runtime parameter, pass `--parameter-overrides LambdaRuntime=nodejs24.x` to SAM deploy. See the [AWS runtime lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html).
+The stack provisions AWS resources and exposes public, throttled HTTP routes. The schedule starts four workflows daily. Manual triggers, retries, logs, storage and traffic can consume credits. Check your plan before deploying. The template defaults to Node.js 24. See the [AWS runtime lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html).
 
 ```powershell
 $env:AWS_PROFILE = "hackathon"
@@ -124,21 +125,21 @@ sam deploy --no-confirm-changeset --no-fail-on-empty-changeset
 $stack = (aws cloudformation describe-stacks --stack-name passshift --output json | ConvertFrom-Json).Stacks[0]
 $out = @{}
 $stack.Outputs | ForEach-Object { $out[$_.OutputKey] = $_.OutputValue }
-$url = $out.ApiBaseUrl
+$apiUrl = $out.ApiBaseUrl
+$siteUrl = $out.SiteUrl
 $dest = "s3://$($out.BucketName)/site"
-node scripts/verify-gate.mjs $url --proof
-node scripts/verify-suite.mjs $url
-$env:VITE_API_BASE_URL = $url
+$env:VITE_API_BASE_URL = ""
 npm run build
-aws s3 sync frontend/dist/assets "$dest/assets" --size-only
-aws s3 cp frontend/dist/pass.svg "$dest/pass.svg"
-aws s3 cp frontend/dist/index.html "$dest/index.html"
-Write-Output $url
+node scripts/verify-gate.mjs $apiUrl --proof
+node scripts/verify-suite.mjs $apiUrl
+aws s3 sync frontend/dist/assets "$dest/assets" --size-only --cache-control "public,max-age=31536000,immutable"
+aws s3 sync frontend/dist "$dest" --exclude "assets/*" --cache-control "no-cache,max-age=0,must-revalidate"
+Write-Output $siteUrl
 ```
 
-Only publish the site after the gate and build succeed. The gate initializes missing canonical replay steps, runs a live ingest and checks a disposable replay with a 429 after 18Z, recovery at 00Z and a rejected older write. Bash users can run `bash scripts/verify-gate.sh "$url" --proof`.
+Only publish the site after the gate and build succeed. The gate initializes missing canonical replay steps, runs a live ingest and checks a disposable replay with a 429 after 18Z, recovery at 00Z and a rejected older write. Bash users can run `bash scripts/verify-gate.sh "$apiUrl" --proof`.
 
-For local UI work set `VITE_API_BASE_URL` as above and run `npm run dev`. The default allowed origin is `http://localhost:5173`. The deployed site uses same-origin API Gateway routes and a read-only Lambda for the private `site/` prefix.
+For local UI work set `VITE_API_BASE_URL` to the API URL and run `npm run dev`. The default allowed origin is `http://localhost:5173`. The deployed CloudFront site uses same-origin `/v1/*` API routes and serves the private S3 `site/` prefix through origin access control. `ApiBaseUrl` remains the direct API endpoint for smoke checks. Upload immutable hashed assets before the no-cache HTML entry, then use the CloudFront `SiteUrl`.
 
 ### HTTP contract
 

@@ -9,6 +9,7 @@
 
 - [ECMWF](https://www.ecmwf.int/) IFS forecasts via [Open-Meteo Single Runs](https://open-meteo.com/en/docs/single-runs-api), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). PassShift sums hourly snowfall and compares temperatures and 10 m wind gusts for four fixed crossing windows. The [fixture manifest](packages/shared/src/fixtures/manifest.json) records the five archived requests and SHA-256 checksums.
 - [AWS SDK for JavaScript v3](https://github.com/aws/aws-sdk-js-v3) for DynamoDB, S3, Step Functions, [Amazon Polly](https://aws.amazon.com/polly/) and [Amazon SNS](https://aws.amazon.com/sns/). Aditi reads deterministic English and Hindi scripts. S3 presigned URLs expire after five minutes. [AWS SAM](https://github.com/aws/aws-sam-cli) for infrastructure and packaging.
+- Amazon CloudFront with private S3 Origin Access Control for static hosting, Amazon CloudWatch dashboards and alarms, AWS X-Ray tracing, and Amazon SQS as the EventBridge delivery dead-letter queue.
 - [TypeScript](https://www.typescriptlang.org/), [Zod](https://zod.dev/), [Vitest](https://vitest.dev/) and [esbuild](https://esbuild.github.io/) for strict types, input validation, automated tests and Lambda bundles.
 - [fast-check](https://fast-check.dev/) for property-based invariant testing of shared forecast and publication logic.
 - [React](https://react.dev/), [Vite](https://vite.dev/), [Tailwind CSS](https://tailwindcss.com/) and [Lucide](https://lucide.dev/) for the interface, styling and icons.

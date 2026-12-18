@@ -8,7 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 const require = createRequire(import.meta.url);
 const base = process.argv[2]?.replace(/\/$/, "");
 const handlers = {};
-for (const name of ["FetchForecast", "ArchiveSnapshot", "ComputeAndPublish", "MarkStaleLkg", "Api", "Site"]) {
+for (const name of ["FetchForecast", "ArchiveSnapshot", "ComputeAndPublish", "MarkStaleLkg", "Api", "AlertEvaluator"]) {
   const file = name[0].toLowerCase() + name.slice(1);
   const bundle = require("../.aws-sam/build/" + name + "Function/" + file + ".js");
   assert.equal(typeof bundle.handler, "function", file + " handler export");
@@ -155,6 +155,11 @@ async function replay(proof, mode = "REPLAY", isolated=proof) {
   }
   const final = await latest();
   await checkArtifacts(request, final);
+  if (isolated) {
+    assert.ok(final.s3DiffKey.startsWith(`diffs/replay-sessions/${request.replayId}/${mode}/`));
+    const diff = await api("artifact?" + new URLSearchParams({ key: final.s3DiffKey }));
+    assert.equal(diff.windows[0].decisionDigest, final.windows[0].decisionDigest);
+  }
   for (const w of final.windows) {
     assert.match(w.decisionDigest,/^[a-f0-9]{64}$/);
     const report = await api("corridor/artifact?"+new URLSearchParams({

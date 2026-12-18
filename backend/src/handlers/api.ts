@@ -76,7 +76,10 @@ export async function route(routeKey: string, query: Query, body: string, caller
   if (routeKey === "GET /v1/artifact") {
     const key = query.key ?? "";
     const match = /^(?:(?:snapshots|diffs)\/(?:LIVE|REPLAY|WHIPSAW)\/suite|diffs\/LIVE\/date\/\d{4}-\d\d-\d\d)\/\d{4}-\d\d-\d\dT\d\d:00:00Z(?:-[a-f0-9]{64})?\.json$/.exec(key);
-    if (!match || match[0] !== key) return problem(400,"Invalid forecast key");
+    const session = /^diffs\/replay-sessions\/([a-fA-F0-9-]+)\/(?:REPLAY|WHIPSAW)\/\d{4}-\d\d-\d\dT\d\d:00:00Z(?:-[a-f0-9]{64})?\.json$/.exec(key);
+    if (match?.[0] !== key && (session?.[0] !== key || !ReplayId.safeParse(session[1]).success)) {
+      return problem(400,"Invalid forecast key");
+    }
     try {
       return response(200, await readJson(key));
     } catch (e) {

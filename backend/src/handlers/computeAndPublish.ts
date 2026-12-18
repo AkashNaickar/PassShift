@@ -67,10 +67,13 @@ export async function publish(input: Archived & {targetDate?:string}) {
   }
   if (repair && !missing.size && head.comparisonRuns.length === 3) return rejectOld(input, head);
   const diff = sealSuite(computeSuite(mode, current, previous));
-  const s3DiffKey = await saveDiff(diffKey(mode, runTimeUtc), diff);
+  // Replay sessions share immutable captured inputs, but their publications expire separately.
+  const publicationKey = replayId ? `diffs/replay-sessions/${replayId}/${mode}/${runTimeUtc}.json` :
+    diffKey(mode, runTimeUtc);
+  const s3DiffKey = await saveDiff(publicationKey, diff);
   const item: Published = {
     ...diff, s3RawKey, s3DiffKey, executionArn, lastAttemptUtc: startedAt,
-    ...(mode !== "LIVE" && s3DiffKey !== diffKey(mode,runTimeUtc) ? {originalDiffKey:diffKey(mode,runTimeUtc)} : {}),
+    ...(!replayId && mode !== "LIVE" && s3DiffKey !== publicationKey ? {originalDiffKey:publicationKey} : {}),
     publishedAtUtc: new Date().toISOString(), isStale: false, staleReason: null, lastErrorCode: null
   };
   const horizon = mode === "LIVE" && input.targetDate && !repair ?

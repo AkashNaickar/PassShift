@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { checkComparison } from "./check-checkpoints.mjs";
 import { createHash } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 const base = process.argv[2]?.replace(/\/$/,"");
 assert.ok(base,"Supply the stack API URL");
 async function get(path) {
@@ -48,4 +49,6 @@ for (const lang of ["hi","en"]) {
     digest = checksum;
   }
   console.log(lang, "cacheHit",first.cacheHit,"→",second.cacheHit,"matching MP3 bytes",first.s3Key);
+  // A cold Hindi synthesis starts the shared per-IP Polly cooldown.
+  if (lang === "hi" && !first.cacheHit) await sleep(5000);
 }

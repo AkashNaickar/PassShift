@@ -469,6 +469,24 @@ describe("HTTP contract", () => {
     expect(JSON.parse(result.body).artifact).toEqual(replayRaw(1));
     expect(store.mock.calls[0]![0].input.Key).toBe(s3RawKey);
   });
+  it("stores isolated replay diffs under the session prefix and retrieves only the committed key", async () => {
+    const replayId = "123e4567-e89b-42d3-a456-426614174000";
+    const raw = replayRaw(1) as Array<unknown>;
+    const sendRaw = intercept(s3).mockResolvedValue({Body:{transformToString:async()=>JSON.stringify(raw)}});
+    const sendDb = intercept(db).mockResolvedValue({Item:undefined,Items:[]});
+    await publish({...input,request:{...request,replayId}} as never);
+    const expectedPrefix = `diffs/replay-sessions/${replayId}/REPLAY/`;
+    expect(sendRaw.mock.calls.at(-1)![0].input.Key).toMatch(new RegExp(`^${expectedPrefix.replaceAll("/","\\/")}.*\\.json$`));
+    const latestItem = sendDb.mock.calls.flatMap(call => (call[0].input.TransactItems as Array<{Put?:{Item?:Record<string,unknown>}}> | undefined) ?? [])
+      .map(item=>item.Put?.Item).find(item=>item?.SK === "LATEST");
+    expect(latestItem?.s3DiffKey).toEqual(expect.stringMatching(new RegExp(`^${expectedPrefix.replaceAll("/","\\/")}.*\\.json$`)));
+    sendDb.mockReset().mockResolvedValue({Item:{runTimeUtc,s3DiffKey:latestItem?.s3DiffKey,s3RawKey}});
+    sendRaw.mockReset().mockResolvedValueOnce(object({committed:true}));
+    const result=await route("GET /v1/corridor/artifact",{mode:"REPLAY",replayId,kind:"diff",runTimeUtc},"");
+    expect(result.statusCode).toBe(200);
+    expect(sendDb.mock.calls[0]![0].input.Key).toEqual(latestKey("REPLAY",replayId));
+    expect(sendRaw.mock.calls[0]![0].input.Key).toBe(latestItem?.s3DiffKey);
+  });
   it("lists all supported modes on an invalid latest request", async () => {
     const response = await route("GET /v1/corridor/latest", {mode:"BAD"}, "");
     expect(response.statusCode).toBe(400);

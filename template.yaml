@@ -7,15 +7,11 @@ Parameters:
     Type: String
     Default: 'http://localhost:5173'
     Description: Exact origin of the PassShift frontend
-  LambdaRuntime:
-    Type: String
-    Default: nodejs24.x
-    AllowedValues: [nodejs20.x, nodejs22.x, nodejs24.x]
-
 Globals:
   Function:
-    Runtime: !Ref LambdaRuntime
-    Architectures: [x86_64]
+    Runtime: nodejs24.x
+    Architectures: [arm64]
+    Tracing: Active
     MemorySize: 256
     Timeout: 30
     CodeUri: backend/src/
@@ -55,6 +51,150 @@ Resources:
         RestrictPublicBuckets: true
       VersioningConfiguration:
         Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: ReplaySessions
+            Prefix: diffs/replay-sessions/
+            Status: Enabled
+            ExpirationInDays: 14
+            NoncurrentVersionExpiration: { NoncurrentDays: 14 }
+          - Id: Quarantine
+            Prefix: quarantine/
+            Status: Enabled
+            ExpirationInDays: 14
+            NoncurrentVersionExpiration: { NoncurrentDays: 14 }
+          - Id: PollyCache
+            Prefix: audio/
+            Status: Enabled
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration: { NoncurrentDays: 14 }
+          - Id: RemoveExpiredDeleteMarkers
+            Status: Enabled
+            ExpiredObjectDeleteMarker: true
+
+  SiteOriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-${AWS::Region}-site'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SiteFallback:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub '${AWS::StackName}-${AWS::Region}-spa'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Route SPA navigation to index without rewriting failed asset or API requests
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var path = request.uri;
+          var isAsset = path === '/assets' || path.startsWith('/assets/') ||
+            path === '/index.html' || path === '/pass.svg' || path === '/sw.js';
+          var isApi = path === '/v1' || path.startsWith('/v1/');
+          var lastSegment = path.replace(/\/+$/, '').split('/').pop();
+          var accept = request.headers.accept;
+          var isNavigation = accept && accept.value.includes('text/html');
+          if (!isAsset && !isApi && (isNavigation || !lastSegment.includes('.'))) {
+            request.uri = '/index.html';
+          }
+          return request;
+        }
+
+  SiteHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-${AWS::Region}-site'
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: !Sub >-
+              default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+              img-src 'self' data:; media-src 'self' https://${ForecastBucket.RegionalDomainName};
+              object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            Override: true
+          ContentTypeOptions: { Override: true }
+          ReferrerPolicy: { ReferrerPolicy: no-referrer, Override: true }
+        CustomHeadersConfig:
+          Items:
+            - Header: Permissions-Policy
+              Value: 'camera=(), geolocation=(), microphone=(), payment=(), usb=()'
+              Override: true
+
+  SiteCache:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub '${AWS::StackName}-${AWS::Region}-site'
+        MinTTL: 0
+        DefaultTTL: 300
+        MaxTTL: 31536000
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig: { CookieBehavior: none }
+          HeadersConfig: { HeaderBehavior: none }
+          QueryStringsConfig: { QueryStringBehavior: none }
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_200
+        Origins:
+          - Id: Site
+            DomainName: !GetAtt ForecastBucket.RegionalDomainName
+            OriginPath: /site
+            S3OriginConfig: { OriginAccessIdentity: '' }
+            OriginAccessControlId: !GetAtt SiteOriginAccess.Id
+          - Id: Api
+            DomainName: !Sub '${ForecastApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+        DefaultCacheBehavior:
+          TargetOriginId: Site
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: !Ref SiteCache
+          ResponseHeadersPolicyId: !Ref SiteHeaders
+          Compress: true
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SiteFallback.FunctionARN
+        CacheBehaviors:
+          - PathPattern: '/v1/*'
+            TargetOriginId: Api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT]
+            # AWS managed CachingDisabled and AllViewerExceptHostHeader.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: !Ref SiteHeaders
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ForecastBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub '${ForecastBucket.Arn}/site/*'
+            Condition:
+              StringEquals:
+                'AWS:SourceArn': !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
 
   WatchTopic:
     Type: AWS::SNS::Topic
@@ -73,6 +213,12 @@ Resources:
         ThrottlingRateLimit: 5
       RouteSettings:
         'POST /v1/ingest/trigger':
+          ThrottlingBurstLimit: 3
+          ThrottlingRateLimit: 1
+        'POST /v1/watches':
+          ThrottlingBurstLimit: 3
+          ThrottlingRateLimit: 1
+        'GET /v1/brief/audio':
           ThrottlingBurstLimit: 3
           ThrottlingRateLimit: 1
 
@@ -126,7 +272,7 @@ Resources:
         - Statement:
             - Effect: Allow
               Action: [s3:PutObject]
-              Resource: !Sub '${ForecastBucket.Arn}/snapshots/*'
+              Resource: !Sub '${ForecastBucket.Arn}/snapshots/*/suite/*'
 
   ComputeAndPublishFunction:
     Type: AWS::Serverless::Function
@@ -149,10 +295,13 @@ Resources:
               Resource: !GetAtt PassShiftTable.Arn
             - Effect: Allow
               Action: [s3:GetObject]
-              Resource: !Sub '${ForecastBucket.Arn}/snapshots/*'
+              Resource: !Sub '${ForecastBucket.Arn}/snapshots/*/suite/*'
             - Effect: Allow
               Action: [s3:PutObject, s3:GetObject]
-              Resource: !Sub '${ForecastBucket.Arn}/diffs/*'
+              Resource:
+                - !Sub '${ForecastBucket.Arn}/diffs/*/suite/*'
+                - !Sub '${ForecastBucket.Arn}/diffs/LIVE/date/*'
+                - !Sub '${ForecastBucket.Arn}/diffs/replay-sessions/*'
 
   MarkStaleLkgFunction:
     Type: AWS::Serverless::Function
@@ -172,35 +321,6 @@ Resources:
             - Effect: Allow
               Action: [dynamodb:UpdateItem]
               Resource: !GetAtt PassShiftTable.Arn
-
-  SiteFunction:
-    Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Target: es2022
-        Minify: true
-        EntryPoints: [handlers/site.ts]
-    Properties:
-      Handler: site.handler
-      Environment:
-        Variables:
-          BUCKET_NAME: !Ref ForecastBucket
-      Policies:
-        - Statement:
-            - Effect: Allow
-              Action: [s3:GetObject]
-              Resource: !Sub '${ForecastBucket.Arn}/site/*'
-      Events:
-        Index:
-          Type: HttpApi
-          Properties: { ApiId: !Ref ForecastApi, Path: /, Method: GET }
-        Icon:
-          Type: HttpApi
-          Properties: { ApiId: !Ref ForecastApi, Path: /pass.svg, Method: GET }
-        Assets:
-          Type: HttpApi
-          Properties: { ApiId: !Ref ForecastApi, Path: '/assets/{file}', Method: GET }
 
   AlertEvaluatorFunction:
     Type: AWS::Serverless::Function
@@ -267,6 +387,7 @@ Resources:
                 - !Sub '${ForecastBucket.Arn}/snapshots/*/suite/*'
                 - !Sub '${ForecastBucket.Arn}/diffs/*/suite/*'
                 - !Sub '${ForecastBucket.Arn}/diffs/LIVE/date/*'
+                - !Sub '${ForecastBucket.Arn}/diffs/replay-sessions/*'
             - Effect: Allow
               Action: polly:SynthesizeSpeech
               Resource: '*'
@@ -345,6 +466,7 @@ Resources:
     Type: AWS::Serverless::StateMachine
     Properties:
       Type: STANDARD
+      Tracing: { Enabled: true }
       DefinitionUri: statemachine/ingest.asl.json
       DefinitionSubstitutions:
         FetchForecastArn: !GetAtt FetchForecastFunction.Arn
@@ -360,13 +482,206 @@ Resources:
                 - !GetAtt ArchiveSnapshotFunction.Arn
                 - !GetAtt ComputeAndPublishFunction.Arn
                 - !GetAtt MarkStaleLkgFunction.Arn
-      Events:
-        ScheduledIngest:
-          Type: Schedule
-          Properties:
-            Schedule: rate(6 hours)
-            Enabled: true
-            Input: '{"mode":"LIVE"}'
+  # Keep the logical IDs generated by the previous SAM Schedule event.
+  PassShiftIngestStateMachineScheduledIngest:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(6 hours)
+      State: ENABLED
+      Targets:
+        - Id: PassShiftIngestStateMachineScheduledIngestStepFunctionsTarget
+          Arn: !Ref PassShiftIngestStateMachine
+          RoleArn: !GetAtt PassShiftIngestStateMachineScheduledIngestRole.Arn
+          Input: '{"mode":"LIVE"}'
+          RetryPolicy:
+            MaximumEventAgeInSeconds: 3600
+            MaximumRetryAttempts: 3
+          DeadLetterConfig: { Arn: !GetAtt IngestDeliveryDLQ.Arn }
+
+  PassShiftIngestStateMachineScheduledIngestRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { 'aws:SourceAccount': !Ref 'AWS::AccountId' }
+      Policies:
+        - PolicyName: StartPassShiftIngest
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref PassShiftIngestStateMachine
+
+  IngestDeliveryDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 345600
+
+  IngestDeliveryDLQPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref IngestDeliveryDLQ]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt IngestDeliveryDLQ.Arn
+            Condition:
+              ArnEquals:
+                'aws:SourceArn': !GetAtt PassShiftIngestStateMachineScheduledIngest.Arn
+
+  IngestFailuresAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A PassShift ingestion execution failed
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions:
+        - Name: StateMachineArn
+          Value: !Ref PassShiftIngestStateMachine
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  LambdaErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A PassShift Lambda invocation returned an error
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: total
+          Expression: SUM(METRICS())
+          ReturnData: true
+        - Id: api
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref ApiFunction }]
+            Period: 300
+            Stat: Sum
+        - Id: fetch
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref FetchForecastFunction }]
+            Period: 300
+            Stat: Sum
+        - Id: archive
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref ArchiveSnapshotFunction }]
+            Period: 300
+            Stat: Sum
+        - Id: publish
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref ComputeAndPublishFunction }]
+            Period: 300
+            Stat: Sum
+        - Id: stale
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref MarkStaleLkgFunction }]
+            Period: 300
+            Stat: Sum
+        - Id: alert
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{ Name: FunctionName, Value: !Ref AlertEvaluatorFunction }]
+            Period: 300
+            Stat: Sum
+
+  IngestDeliveryAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: An undelivered scheduled ingestion is in the EventBridge DLQ
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt IngestDeliveryDLQ.QueueName
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  PassShiftDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub '${AWS::StackName}-${AWS::Region}'
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {"type":"alarm","x":0,"y":0,"width":24,"height":3,"properties":{
+              "title":"PassShift alarms","alarms":["${IngestFailuresAlarm.Arn}","${LambdaErrorsAlarm.Arn}","${IngestDeliveryAlarm.Arn}"]
+            }},
+            {"type":"metric","x":0,"y":3,"width":12,"height":6,"properties":{
+              "title":"Ingestion executions","region":"${AWS::Region}","stat":"Sum","period":300,
+              "metrics":[
+                ["AWS/States","ExecutionsSucceeded","StateMachineArn","${PassShiftIngestStateMachine}"],
+                [".","ExecutionsFailed",".","."],
+                [".","ExecutionsTimedOut",".","."]
+              ]
+            }},
+            {"type":"metric","x":12,"y":3,"width":12,"height":6,"properties":{
+              "title":"HTTP API errors and traffic","region":"${AWS::Region}","stat":"Sum","period":300,
+              "metrics":[
+                ["AWS/ApiGateway","Count","ApiId","${ForecastApi}"],
+                [".","4xx",".","."],
+                [".","5xx",".","."]
+              ]
+            }},
+            {"type":"metric","x":0,"y":9,"width":12,"height":6,"properties":{
+              "title":"Upstream retries and publication fences","region":"${AWS::Region}","stat":"Sum","period":300,
+              "metrics":[
+                ["PassShift","Upstream429Retries","service","open_meteo"],
+                ["PassShift","ConditionalFenceRejects","mode","LIVE"],
+                ["PassShift","ConditionalFenceRejects","mode","REPLAY"],
+                ["PassShift","PublishOutcome","mode","LIVE","outcome","PUBLISHED"]
+              ]
+            }},
+            {"type":"metric","x":12,"y":9,"width":12,"height":6,"properties":{
+              "title":"Polly cache hit ratio by language","region":"${AWS::Region}","stat":"Average","period":300,
+              "metrics":[
+                ["PassShift","PollyCacheHitRatio","language","en"],
+                [".",".",".","hi"]
+              ]
+            }}
+          ]
+        }
 
 Outputs:
   ApiBaseUrl:
@@ -377,3 +692,7 @@ Outputs:
     Value: !Ref PassShiftTable
   BucketName:
     Value: !Ref ForecastBucket
+  SiteUrl:
+    Value: !Sub 'https://${SiteDistribution.DomainName}'
+  SiteDistributionId:
+    Value: !Ref SiteDistribution
