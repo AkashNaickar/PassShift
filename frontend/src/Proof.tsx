@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { windows } from "@passshift/shared/driver";
 import { displaySignalReason } from "@passshift/shared";
 import { verifyArchive } from "./api";
-import { Check, Copy, Cloud, CloudDownload, ShieldCheck, ShieldX, TimerReset, Zap } from "lucide-react";
-import { formatRunIST } from "@passshift/shared/traveler";
+import { Check, ChevronDown, ChevronRight, Copy, Cloud, CloudDownload, ShieldCheck, ShieldX, TimerReset, Zap } from "lucide-react";
+import { formatFreshness, formatRunIST } from "@passshift/shared/traveler";
 import type { Corridor } from "./useCorridor";
+import { isAwsExecutionArn, receiptState } from "./receipt";
 import { JsonViewer, type Kind } from "./Details";
 import { RunReading } from "./Evidence";
 import { returnTrap } from "@passshift/shared/driver";
@@ -13,12 +14,23 @@ export function ProofReceipt({model,openProof}:{model:Corridor;openProof:()=>voi
   return <Receipt key={model.head?.s3DiffKey+":"+model.slot+":"+model.baseline?.decisionDigest} model={model} openProof={openProof}/>;
 }
 function Receipt({model,openProof}:{model:Corridor;openProof:()=>void}) {
-  const {head,baseline,execution,minutes,session,dated} = model;
+  const {head,baseline,execution,minutes,session,dated,mode,outcome,busy,error,now} = model;
+  const [open,setOpen] = useState(false);
   const [check,setCheck] = useState("");
-  const publicationConfirmed=execution?.executionArn===head?.executionArn && execution?.status==="SUCCEEDED" &&
-    execution?.output?.status==="PUBLISHED";
+  const detailsId = useId();
+  const state = receiptState({mode,head,execution,outcome,busy,error});
+  const run = head ? formatRunIST(head.runTimeUtc) : undefined;
+  const live = mode==="LIVE";
+  const headline = state.confirmed ? (live ? "Forecast verified" : "Recorded replay")
+    : state.key==="STALE" ? "Stale forecast" : state.key==="FENCE" ? "Fence held"
+    : state.key==="LOADING" ? "Loading forecast" : "Forecast receipt";
+  const freshness = head ? (live ? formatFreshness(head.publishedAtUtc, now, "Published") : run!.date+" · "+run!.time+" IST") : "";
   async function verify() {
     if (!head || !baseline) return;
+    if (state.local) {
+      setCheck("Local fixture preview · AWS S3 verification unavailable");
+      return;
+    }
     setCheck("Checking S3…");
     try {
       const result=await verifyArchive(head,baseline,session,dated);
@@ -27,14 +39,40 @@ function Receipt({model,openProof}:{model:Corridor;openProof:()=>void}) {
       setCheck("S3 verification unavailable");
     }
   }
-  return <div className="evidenceReceipt" aria-label="Published decision evidence">
-    <ShieldCheck size={15} aria-hidden="true"/>
-    <span className="receiptState">{head ? publicationConfirmed ? "AWS publication confirmed" : "AWS publication status unconfirmed" : "Publication unavailable"}</span>
-    {head && <><span>{minutes} min since publication{head.isStale && " · Stale"}</span>
-      <span role="status">{check || (baseline?.decisionDigest ? "S3 match not yet checked" : "Sealed evidence unavailable")}</span>
-      <button disabled={!baseline?.decisionDigest || !!model.busy || check==="Checking S3…"} onClick={()=>void verify()}>Check receipt</button></>}
-    <button onClick={openProof}>View AWS proof</button>
-  </div>;
+  const publishedAt = head ? new Date(head.publishedAtUtc).toLocaleString("en-GB",{timeZone:"Asia/Kolkata"})+" IST" : "";
+  return <section className="trustReceipt" aria-label="Forecast receipt" data-state={state.key}>
+    <div className="receiptSummary">
+      <span className="receiptMark" aria-hidden="true"><ShieldCheck size={16}/></span>
+      <span className="receiptHeadline">
+        <b>{headline}</b>
+        {head && <span>{run!.utc.slice(0,3)} run · {freshness}</span>}
+      </span>
+      <span className="receiptState" data-state={state.key}><i aria-hidden="true"/>{state.label}</span>
+      <button type="button" className="receiptDisclosure" aria-expanded={open} aria-controls={detailsId} onClick={()=>setOpen(!open)}>
+        {open ? "Hide receipt" : "View receipt"}<ChevronDown size={15} aria-hidden="true"/>
+      </button>
+    </div>
+    {open && <div className="receiptDetails" id={detailsId}>
+      {head ? <>
+        <dl className="receiptFacts">
+          <div><dt>Publication time</dt><dd>{publishedAt}{head.isStale && " · Stale"}</dd></div>
+          <div><dt>Model run</dt><dd>{run!.date} · {run!.time} IST <small>{run!.utc.slice(0,3)}</small></dd></div>
+          <div><dt>Freshness</dt><dd>{live ? minutes+" min since publication" : "Recorded replay · processed on AWS"}</dd></div>
+          <div className="receiptWide"><dt>Publication ARN</dt><dd><Identifier label="publication ARN" value={head.executionArn}/></dd></div>
+          <div className="receiptWide"><dt>S3 snapshot key</dt><dd><Identifier label="S3 snapshot key" value={head.s3RawKey}/></dd></div>
+          <div className="receiptWide"><dt>S3 diff key</dt><dd><Identifier label="S3 diff key" value={head.s3DiffKey}/></dd></div>
+        </dl>
+        {head.isStale && <p className="receiptWarning" role="status">Stale warning: {head.staleReason ?? "updates are delayed"}. The last verified forecast is retained.</p>}
+        {!live && <p className="receiptNote">Recorded replay · historical model runs re-evaluated for planning, not live weather.</p>}
+        {!state.confirmed && <p className="receiptNote">{state.local ? "Local fixture preview — publication is not confirmed on AWS." : "Publication has not been confirmed against an AWS execution."}</p>}
+        <div className="receiptActions">
+          <button type="button" className="receiptAction" disabled={!baseline?.decisionDigest || !!busy || check.startsWith("Checking")} onClick={()=>void verify()}>Check receipt</button>
+          <span role="status" className="receiptCheck">{check || (baseline?.decisionDigest ? "Sealed evidence ready to verify" : "Sealed evidence unavailable")}</span>
+          <button type="button" className="receiptAction receiptOpenLog" onClick={openProof}>Open Expedition Log <ChevronRight size={15} aria-hidden="true"/></button>
+        </div>
+      </> : <p className="receiptNote">{busy ? "Waiting for a verified forecast…" : "No verified forecast is available to inspect."}</p>}
+    </div>}
+  </section>;
 }
 
 function DemoWalkthrough({model}:{model:Corridor}) {
@@ -199,14 +237,16 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
   const raceWinner = model.raceStates.find(lane=>lane.output?.status==="PUBLISHED");
   const raceLoser = model.raceStates.find(lane=>lane.output?.status==="REJECTED_CONCURRENT_HEAD");
   const verifiedRace = raceWinner && raceLoser && raceWinner.executionArn===head?.executionArn;
-  const banner = busy || notice || (outcome==="PUBLISHED" ? "The verified forecast was published to DynamoDB." :
+  const local = !!head && !isAwsExecutionArn(head.executionArn);
+  const banner = busy || notice || (local ? "Local fixture preview · execution steps are simulated, not an AWS run." :
+    outcome==="PUBLISHED" ? "The verified forecast was published to DynamoDB." :
     outcome==="STALE_LKG" ? "The last verified forecast is still available for review." :
     outcome==="UNAVAILABLE" ? "No published forecast is available." : "Inspect the stored forecast and workflow outcome.");
   return <section className="panel proof" ref={panel}>
     <div className="proofToggle flex items-center w-full">
-      <Cloud size={22}/> <h2>AWS execution proof</h2>
+      <Cloud size={22}/> <h2>Expedition Log</h2>
       {session && <span className="sessionPill">Isolated test session · {session.slice(0,8)}</span>}
-      <span className={"outcome " + outcome} role="status">{outcome}</span>
+      <span className={"outcome " + (local ? "UNCONFIRMED" : outcome)} role="status">{local ? "LOCAL FIXTURE" : outcome}</span>
     </div>
     <div className="workflowSummary">
       <p className="outcomeBanner" role="status">{banner}</p>
@@ -230,7 +270,7 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
           </div>)}
           <div><dt>Polly S3 cache</dt><dd>{cache || "Play a brief to check the cache"}</dd></div>
           <div><dt>AWS publication</dt><dd>{head ? new Date(head.publishedAtUtc).toLocaleString("en-GB",{timeZone:"Asia/Kolkata"}) +
-            " IST · " + (mode==="LIVE" ? minutes+" min ago" : "Replay processed on AWS") +
+            " IST · " + (mode==="LIVE" ? minutes+" min ago" : local ? "Local fixture replay" : "Replay processed on AWS") +
             (head.isStale ? " · STALE_LKG · " + head.staleReason : "") : "—"}</dd></div>
         </dl>
         <p className="architecturePills" aria-label="Planned AWS architecture">Planned · CloudFront OAC · Graviton2 arm64 · X-Ray · API Throttling</p>

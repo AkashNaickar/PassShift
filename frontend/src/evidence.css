@@ -9,9 +9,6 @@
 .evidenceTrend li {display:grid;grid-template-columns:minmax(110px,1fr) minmax(20px,1fr) auto;gap:6px;align-items:center}
 .trendTrack {height:8px;border-radius:4px;background:#e0e8ef;overflow:hidden}
 .trendTrack i {display:block;background:#28678b;height:100%}
-.evidenceReceipt {display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:#314659;padding:8px 12px;border:1px solid #dbe5ed;background:#f8fafc;border-radius:8px;font-size:12px}
-.evidenceReceipt button {padding:4px 8px;white-space:normal}
-.evidenceReceipt .receiptState {font-weight:700}
 .evidenceDemo {margin:16px 0;padding:12px;border:1px solid #dbe5ed;border-radius:8px;font-size:13px}
 .evidenceDemo summary {font-weight:700;cursor:pointer}
 .evidenceDemo p {margin:8px 0;line-height:1.5}

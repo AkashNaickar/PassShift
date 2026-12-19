@@ -89,7 +89,7 @@ export function AccountPanel({context,close}:AccountPanelProps) {
     <div className="accountBody">
       {profile.error && <div className="accountStatus accountError" role="alert">{profile.error} {profile.configured && <button className="accountButton" onClick={()=>void profile.retrySync()}>{t("Retry","फिर कोशिश करें")}</button>}</div>}
       {!profile.storageAvailable && <p className="accountStatus accountError" role="alert">{t("Device storage is unavailable. Changes may be lost when you close this page.","डिवाइस संग्रहण उपलब्ध नहीं है। पृष्ठ बंद करने पर बदलाव मिट सकते हैं।")}</p>}
-      {!profile.signedIn ? <section className="accountCard">
+      {!profile.signedIn ? (profile.configured ? <section className="accountCard">
         <h3>{t("Travel your way","अपनी तरह यात्रा करें")}</h3>
         <p>{t("Plan, save and manage crossings as a guest. Sign in when available to sync on another device.","अतिथि के रूप में यात्रा की योजना बनाएं और सहेजें। दूसरे डिवाइस पर सिंक के लिए साइन इन करें।")}</p>
         <button className="accountButton accountPrimary accountButtonFull" onClick={close}>{t("Continue as guest","अतिथि के रूप में जारी रखें")} <ChevronRight size={16}/></button>
@@ -97,8 +97,8 @@ export function AccountPanel({context,close}:AccountPanelProps) {
           <button className="accountButton" disabled={!profile.googleConfigured || profile.status==='loading'} onClick={()=>void profile.signIn("google")}><b aria-hidden="true">G</b>{t("Continue with Google","Google से जारी रखें")}</button>
           <button className="accountButton" disabled={!profile.configured || profile.status==='loading'} onClick={()=>void profile.signIn("email")}><Mail size={15}/>{t("Continue with email","ईमेल से जारी रखें")}</button>
         </div>
-        {!profile.configured ? <p className="accountStatus">{t("Account sign-in is unavailable on this installation. Guest features are ready.","इस इंस्टॉलेशन में साइन इन उपलब्ध नहीं है। अतिथि सुविधाएँ उपलब्ध हैं।")}</p> : !profile.googleConfigured && <p>{t("Google sign-in is currently unavailable.","Google साइन इन अभी उपलब्ध नहीं है।")}</p>}
-      </section> : <section className="accountCard">
+        {!profile.googleConfigured && <p>{t("Google sign-in is currently unavailable.","Google साइन इन अभी उपलब्ध नहीं है।")}</p>}
+      </section> : <p className="accountLocalNote">{t("Sign-in isn't configured on this build. Guest trips, garage and alerts stay on this device.","इस बिल्ड पर साइन इन कॉन्फ़िगर नहीं है। अतिथि यात्राएँ, गैराज और अलर्ट इसी डिवाइस पर रहते हैं।")}</p>) : <section className="accountCard">
         <h3><ShieldCheck size={18}/>{t("Account and sync","खाता और सिंक")}</h3>
         <div className="accountGroup"><span className="accountRowMeta">{profile.status==='synced' ? t("Synced","सिंक हो गया") : profile.status==='saving' ? t("Syncing changes…","बदलाव सिंक हो रहे हैं…") : profile.status==='loading' ? t("Loading profile…","प्रोफ़ाइल लोड हो रही है…") : t("Sync unavailable","सिंक उपलब्ध नहीं")}</span><button className="accountButton" onClick={()=>{profile.signOut();close();}}>{t("Sign out","साइन आउट")}</button></div>
         {profile.importAvailable && <div className="accountRow"><strong className="accountRowTitle">{t("Bring your guest data?","अतिथि डेटा आयात करें?")}</strong><p>{profile.guest.trips.length} {t("trips","यात्राएँ")} · {profile.guest.garage.length} {t("vehicles","वाहन")} · {t("preferences","प्राथमिकताएँ")}. {t("Import saved plans and preferences. Email alert consent stays separate.","सहेजी योजनाएँ और प्राथमिकताएँ आयात करें। ईमेल अलर्ट की सहमति अलग रहती है।")}</p><div className="accountActions"><button className="accountButton accountPrimary" disabled={profile.status!=='synced'} onClick={profile.acceptImport}>{t("Import guest data","अतिथि डेटा आयात करें")}</button><button className="accountButton" onClick={profile.declineImport}>{t("Keep on device","डिवाइस पर रखें")}</button></div></div>}

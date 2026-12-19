@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowRight, ArrowRightLeft, ChevronDown, Clock3, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, Cloud, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowRightLeft, Check, ChevronDown, Clock3, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, Cloud, UserRound } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/noto-sans-devanagari";
@@ -15,7 +15,8 @@ import type { WindowDecision } from "./api";
 import { Rules } from "./Rules";
 import { Range } from "./Range";
 import { Matrix } from "./Matrix";
-import { Proof } from "./Proof";
+import { Proof, ProofReceipt } from "./Proof";
+import { receiptState } from "./receipt";
 import { Planner } from "./Planner";
 import { AudioPanel, Controls, Driver, useBrief } from "./Driver";
 import { useCorridor, type Corridor } from "./useCorridor";
@@ -59,8 +60,52 @@ function Snowfield() {
 
 const modes = [["LIVE","Live"],["REPLAY","Dec 10 replay"],["WHIPSAW","Dec 7-9 replay"]] as const;
 const tabs = [
-  ["Overview",ChartSpline],["Windows",CalendarClock],["Driver Brief",AudioLines],["AWS Proof",Cloud]
+  ["Overview",ChartSpline],["Windows",CalendarClock],["Driver Brief",AudioLines]
 ] as const;
+
+function ScenarioMenu({mode,busy,choose}:{mode:Mode;busy?:string;choose:(mode:Mode)=>void}) {
+  const [open,setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if (!open) return;
+    const onPointer = (event:PointerEvent) => { if (root.current && !root.current.contains(event.target as Node)) setOpen(false); };
+    const onKey = (event:KeyboardEvent) => {
+      if (event.key==="Escape") { event.preventDefault(); setOpen(false); trigger.current?.focus(); }
+    };
+    document.addEventListener("pointerdown",onPointer);
+    document.addEventListener("keydown",onKey);
+    return ()=>{ document.removeEventListener("pointerdown",onPointer); document.removeEventListener("keydown",onKey); };
+  },[open]);
+  useEffect(()=>{
+    if (open) menu.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]')?.focus();
+  },[open]);
+  function pick(next:Mode) {
+    setOpen(false);
+    trigger.current?.focus();
+    if (next!==mode) choose(next);
+  }
+  function move(event:ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key!=="ArrowDown" && event.key!=="ArrowUp") return;
+    event.preventDefault();
+    const items = [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])];
+    if (!items.length) return;
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(event.key==="ArrowDown" ? index+1 : index-1+items.length)%items.length]?.focus();
+  }
+  return <div className="scenarioMenu" ref={root}>
+    <button ref={trigger} type="button" className="scenarioTrigger" aria-haspopup="menu" aria-expanded={open} aria-controls="scenario-options" disabled={!!busy} onClick={()=>setOpen(!open)}>
+      <History size={14} aria-hidden="true"/>Scenarios<ChevronDown size={14} aria-hidden="true"/>
+    </button>
+    {open && <div ref={menu} id="scenario-options" className="scenarioOptions" role="menu" aria-label="Scenarios" onKeyDown={move}>
+      {modes.map(([key,label])=><button key={key} type="button" role="menuitemradio" aria-checked={mode===key} className="scenarioOption" onClick={()=>pick(key)}>
+        <span className="scenarioOptionMain">{key==="LIVE" ? "Live forecast" : label}{mode===key && <Check size={15} aria-hidden="true"/>}</span>
+        <small>{key==="LIVE" ? "Current published forecast" : "Historical replay · recorded data"}</small>
+      </button>)}
+    </div>}
+  </div>;
+}
 
 function ForecastContext({model}:{model:Corridor}) {
   const {head,mode,now} = model;
@@ -112,12 +157,11 @@ function cause(model:Corridor, trip:Journey, head:WindowDecision|null, adjusted:
 }
 
 function Publication({model}:{model:Corridor}) {
-  const {head,outcome} = model;
-  const held=outcome==="REJECTED_OUT_OF_ORDER";
-  const label=held ? "Fence held" : head?.isStale ? "Stale" :
-    outcome==="PUBLISHED" ? "Published" : outcome==="RUNNING" ? "Running" : outcome==="BACKFILLED" ? "Restored" : "Check";
-  return <small className={"outcome "+outcome} title={label+" · "+(head?.executionArn.split(":").at(-1) ?? outcome)}>
-    {held ? <ShieldCheck size={14}/> : <i/>}<span>{label}</span>
+  const {head,outcome,mode,execution,busy,error} = model;
+  const state = receiptState({mode,head,execution,outcome,busy,error});
+  const label = state.key==="LOADING" ? "Running" : state.key==="UNAVAILABLE" ? "Unavailable" : state.label;
+  return <small className={"outcome "+state.key} title={label+" · "+(head?.executionArn.split(":").at(-1) ?? outcome)}>
+    {state.key==="FENCE" ? <ShieldCheck size={14}/> : <i/>}<span>{label}</span>
   </small>;
 }
 
@@ -212,6 +256,8 @@ function App() {
   const adjusted=preview?.adjusted ?? model.adjusted;
   useEffect(()=>setStop(undefined),[mode,slot,vehicle,direction,head?.runTimeUtc,head?.windowDate,model.session]);
   const [tab,setTab] = useState(0);
+  const lastTravelerTab = useRef(0);
+  useEffect(()=>{ if (tab<3) lastTravelerTab.current = tab; },[tab]);
   const [peek, setPeek] = useState(false);
   const [hover, setHover] = useState<number>();
   const [drawer, setDrawer] = useState<number>();
@@ -313,14 +359,19 @@ function App() {
   });
   return <>
     <Snowfield/>
-    <header data-scrolled={scrolled}><div className="wrap relative flex items-center justify-between">
+    <header data-scrolled={scrolled}><div className="wrap headerGrid">
       <div className="brand flex items-center gap-2"><img src="/pass.svg" width="40" height="34" alt=""/>PassShift</div>
       <div className="switch" data-mode={mode} role="group" aria-label="Forecast mode">
-        {modes.map(([key,label])=><button key={key} disabled={!!busy} aria-pressed={mode===key}
-          onClick={()=>{setComparison(undefined);select(key);}}>{key==="LIVE"? <i className="liveDot" aria-hidden="true"/>: <History size={14}/>}{label}</button>)}
+        <button type="button" className="modeLive" disabled={!!busy} aria-pressed={mode==="LIVE"}
+          onClick={()=>{setComparison(undefined);select("LIVE");}}><i className="liveDot" aria-hidden="true"/>Live</button>
+        <ScenarioMenu mode={mode} busy={busy} choose={next=>{setComparison(undefined);select(next);}}/>
+        {mode!=="LIVE" && <span className="replayChip" role="status">
+          <History size={13} aria-hidden="true"/><span>Replay · {mode==="WHIPSAW" ? "Dec 7–9" : "Dec 10"}</span>
+          <button type="button" disabled={!!busy} onClick={()=>{setComparison(undefined);select("LIVE");}}>Back to live</button>
+        </span>}
       </div>
-      <button className="accountEntry flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold max-sm:absolute max-sm:right-0 max-sm:top-2" type="button" aria-haspopup="dialog" onClick={()=>setAccount(true)}>
-        <UserRound size={18} aria-hidden="true"/>{profile.signedIn ? "My account" : "Sign in"}</button>
+      <button className="accountEntry" type="button" aria-haspopup="dialog" onClick={()=>setAccount(true)}>
+        <UserRound size={17} aria-hidden="true"/>{profile.signedIn ? "My account" : profile.configured ? "Sign in" : "Saved trips"}</button>
     </div></header>
     {model.initializing ? <main className="wrap" key="loading"><p className="panel placeholder" role="status">Loading forecast…</p></main> :
     <main className="wrap" key="forecast">
@@ -403,6 +454,7 @@ function App() {
         <div className="historySlot">{head && <ForecastHistory forecast={head} index={preview ? stop! : last} choose={showStop}
           disabled={!!busy || head.isStale || model.elapsed}/>}</div>
       </section>
+      <ProofReceipt model={model} openProof={()=>openTab(3)}/>
       <TripTools context={context}/>
       <AudioPanel brief={brief} inDriver={tab===2}/>
       {rules && <Rules model={model} close={()=>setRules(false)}/>}
@@ -413,15 +465,27 @@ function App() {
           openTab(i);
           event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});
         }}>
-          <Icon className="tabIcon" size={17} aria-hidden="true"/>{label}{i===3 && <Publication model={model}/>}
+          <Icon className="tabIcon" size={17} aria-hidden="true"/>{label}
         </button>)}
+        <button type="button" className="expeditionLogTrigger" aria-pressed={tab===3} onClick={event=>{
+          openTab(3);
+          event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});
+        }}>
+          <Cloud className="tabIcon" size={16} aria-hidden="true"/>Expedition Log<Publication model={model}/>
+        </button>
       </nav>
       {preview && <p className="latestContext">Latest published forecast below · Preview applies to the hero only</p>}
       {tab===0 && <Matrix order={trip.order} model={{...context.model,setSlot:choose}} peek={peek && canPeek} setPeek={setPeek} hover={setHover} index={drawer}
         inspect={setDrawer}/>}
       {tab===1 && <Planner trip={trip} back={returnLeg?.slot ?? 3} setBack={next=>setReturn(date,next)} model={{...context.model,setSlot:choose}} context={context}/>}
       {tab===2 && head && <Driver head={head} brief={brief}/>}
-      {tab===3 && <Proof model={model} cache={brief.cache}/>}
+      {tab===3 && <div className="expeditionLog">
+        <div className="expeditionBar">
+          <button type="button" className="backToTools" onClick={()=>openTab(lastTravelerTab.current)}><ArrowLeft size={16} aria-hidden="true"/>Back to crossing tools</button>
+          <span>Proof trail · Step Functions &amp; S3</span>
+        </div>
+        <Proof model={model} cache={brief.cache}/>
+      </div>}
       <footer>
         <div><a href="https://hplahaulspiti.nic.in/road-status/" target="_blank" rel="noopener noreferrer">District road status ↗</a>
           <span>·</span><a href="https://hplahaulspiti.nic.in/lahaul-spiti-police/" target="_blank" rel="noopener noreferrer">Himachal Police ↗</a>

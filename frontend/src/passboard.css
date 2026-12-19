@@ -590,3 +590,486 @@
     transform: none;
   }
 }
+
+/* Part 3 — trust receipt, scenarios, Expedition Log access and header grid. */
+
+.headerGrid {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.headerGrid .brand { justify-self: start; }
+
+.headerGrid .switch {
+  justify-self: end;
+  width: auto;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  isolation: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.headerGrid .switch::before { display: none; }
+
+.headerGrid .switch > button,
+.headerGrid .switch .scenarioTrigger,
+.headerGrid .switch .replayChip button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 35, 58, .09);
+  background: rgba(255, 255, 255, .58);
+  color: #17324d;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: -.01em;
+  box-shadow: 0 8px 20px -16px rgba(16, 45, 72, .5);
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+.headerGrid .switch > button:hover:not(:disabled),
+.headerGrid .switch .scenarioTrigger:hover:not(:disabled),
+.headerGrid .switch .replayChip button:hover:not(:disabled) {
+  background: #fff;
+  color: var(--ink);
+}
+
+.headerGrid .switch .modeLive[aria-pressed="true"] {
+  background: #10233a;
+  border-color: #10233a;
+  color: #fff;
+  box-shadow: 0 10px 22px -14px rgba(9, 24, 42, .85);
+}
+
+.headerGrid .switch .modeLive[aria-pressed="true"]:hover { background: #10233a; color: #fff; }
+.headerGrid .switch .modeLive[disabled] { opacity: .65; }
+.headerGrid .switch .modeLive .liveDot { flex: none; }
+
+.scenarioMenu { position: relative; }
+
+.headerGrid .switch .scenarioTrigger[aria-expanded="true"] {
+  background: #fff;
+  color: var(--ink);
+  border-color: rgba(16, 35, 58, .16);
+}
+
+.scenarioTrigger svg:last-child { transition: transform .18s ease; }
+.scenarioTrigger[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+
+.scenarioOptions {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 8;
+  display: grid;
+  gap: 3px;
+  width: min(304px, calc(100vw - 24px));
+  padding: 7px;
+  border-radius: 16px;
+  border: 1px solid rgba(16, 35, 58, .1);
+  background: rgba(250, 253, 255, .97);
+  backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 22px 48px -24px rgba(8, 24, 42, .55), inset 0 1px 0 #fff;
+  animation: receiptIn .14s ease-out;
+}
+
+.headerGrid .switch .scenarioOptions .scenarioOption {
+  flex: none;
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 2px;
+  width: 100%;
+  min-height: 0;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: #14283d;
+  text-align: left;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.headerGrid .switch .scenarioOptions .scenarioOption:hover {
+  background: #eef5fb;
+  border-color: rgba(16, 35, 58, .07);
+  color: var(--ink);
+}
+
+.headerGrid .switch .scenarioOptions .scenarioOption[aria-checked="true"] {
+  background: #e6f0f8;
+  border-color: rgba(16, 35, 58, .1);
+}
+
+.scenarioOptionMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  font: 700 13px/1.3 var(--body);
+  color: inherit;
+}
+
+.scenarioOptionMain svg { color: #14524c; flex: none; }
+.scenarioOption small { font: 600 11.5px/1.35 var(--body); color: #5c7288; }
+
+.headerGrid .switch .replayChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 5px 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(185, 106, 22, .28);
+  background: #fff3d6;
+  color: #6d3f0a;
+  font-size: 12.5px;
+  font-weight: 750;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px -16px rgba(185, 106, 22, .55);
+}
+
+.headerGrid .switch .replayChip button {
+  min-height: 30px;
+  padding: 0 11px;
+  border-color: #10233a;
+  background: #10233a;
+  color: #fff;
+  font-size: 11.5px;
+  box-shadow: none;
+}
+
+.headerGrid .switch .replayChip button:hover:not(:disabled) { background: #1b3a57; color: #fff; }
+
+.accountEntry {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 35, 58, .11);
+  background: rgba(255, 255, 255, .72);
+  color: #10233a;
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px -16px rgba(16, 45, 72, .5);
+  transition: background-color .18s ease, box-shadow .18s ease;
+}
+
+.accountEntry:hover {
+  background: #fff;
+  box-shadow: 0 12px 24px -16px rgba(16, 45, 72, .6);
+}
+
+.accountEntry svg { color: #1c4868; }
+
+.trustReceipt {
+  margin-top: 12px;
+  border: 1px solid rgba(16, 35, 58, .08);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(246, 251, 255, .62));
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 28px -22px rgba(16, 45, 72, .5), inset 0 1px 0 rgba(255, 255, 255, .85);
+  color: #17324d;
+}
+
+.receiptSummary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 7px 12px;
+}
+
+.receiptMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: rgba(16, 35, 58, .08);
+  color: #395a78;
+}
+
+.trustReceipt[data-state="PUBLISHED"] .receiptMark,
+.trustReceipt[data-state="RESTORED"] .receiptMark { background: rgba(16, 138, 96, .12); color: #0d7a54; }
+.trustReceipt[data-state="STALE"] .receiptMark { background: rgba(185, 106, 22, .14); color: #8a5210; }
+.trustReceipt[data-state="FENCE"] .receiptMark { background: rgba(170, 52, 44, .12); color: #a12b25; }
+
+.receiptHeadline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.receiptHeadline b {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 780;
+  letter-spacing: -.015em;
+  color: #10233a;
+  white-space: nowrap;
+}
+
+.receiptHeadline span {
+  font-size: 12px;
+  font-weight: 650;
+  color: #526b81;
+  white-space: nowrap;
+}
+
+.receiptState {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(16, 35, 58, .06);
+  color: #395a78;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.receiptState i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .85; }
+.receiptState[data-state="PUBLISHED"],
+.receiptState[data-state="RESTORED"] { background: #e3f5ec; color: #0d6f4c; }
+.receiptState[data-state="STALE"] { background: #fdf0d8; color: #8a5210; }
+.receiptState[data-state="FENCE"] { background: #fde8e6; color: #a12b25; }
+
+.receiptDisclosure {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 35, 58, .09);
+  background: rgba(255, 255, 255, .7);
+  color: #17324d;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.receiptDisclosure:hover { background: #fff; color: var(--ink); }
+.receiptDisclosure svg { transition: transform .18s ease; }
+.receiptDisclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.receiptDetails {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid rgba(16, 35, 58, .08);
+  animation: receiptIn .16s ease-out;
+}
+
+@keyframes receiptIn {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.receiptFacts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+.receiptFacts > div { min-width: 0; display: grid; gap: 3px; }
+.receiptFacts .receiptWide { grid-column: 1 / -1; }
+.receiptFacts dt {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #5c7288;
+}
+.receiptFacts dd { margin: 0; font-size: 13px; font-weight: 650; color: #17324d; overflow-wrap: anywhere; }
+.receiptFacts dd small { margin-left: 4px; font-family: var(--mono); font-size: 10.5px; color: #61788e; }
+
+.receiptNote,
+.receiptWarning { margin: 0; font-size: 12.5px; line-height: 1.5; color: #526b81; }
+.receiptWarning {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fdf0d8;
+  color: #7a470c;
+  font-weight: 650;
+}
+
+.receiptActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+
+.receiptAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: #10233a;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+.receiptAction:disabled { opacity: .45; }
+.receiptAction.receiptOpenLog {
+  margin-left: auto;
+  border: 1px solid rgba(16, 35, 58, .11);
+  background: rgba(255, 255, 255, .75);
+  color: #10233a;
+}
+.receiptCheck { font-size: 12px; font-weight: 650; color: #526b81; }
+
+.tabs button.expeditionLogTrigger {
+  flex: 0 0 auto;
+  align-self: center;
+  gap: 6px;
+  min-height: 38px;
+  margin: 0 0 5px auto;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 35, 58, .1);
+  background: rgba(255, 255, 255, .55);
+  box-shadow: 0 8px 20px -16px rgba(16, 45, 72, .45);
+  color: #17324d;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+
+.tabs button.expeditionLogTrigger::after { display: none; }
+.tabs button.expeditionLogTrigger:hover { background: #fff; color: var(--ink); }
+.tabs button.expeditionLogTrigger[aria-pressed="true"] {
+  background: #10233a;
+  border-color: #10233a;
+  color: #fff;
+}
+.tabs button.expeditionLogTrigger .outcome {
+  min-width: 0;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: inherit;
+}
+.tabs button.expeditionLogTrigger[aria-pressed="true"] .outcome { color: rgba(255, 255, 255, .86); }
+.tabs button.expeditionLogTrigger .outcome.PUBLISHED i,
+.tabs button.expeditionLogTrigger .outcome.RESTORED i { background: #25c08a; }
+.tabs button.expeditionLogTrigger .outcome.STALE i { background: #e2962c; }
+.tabs button.expeditionLogTrigger .outcome.FENCE i { background: #e2574d; color: #fff; }
+
+.expeditionLog { display: grid; gap: 12px; margin-top: var(--gap); }
+.expeditionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.backToTools {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 35, 58, .1);
+  background: rgba(255, 255, 255, .72);
+  color: #17324d;
+  font-size: 12.5px;
+  font-weight: 750;
+  box-shadow: 0 8px 20px -16px rgba(16, 45, 72, .5);
+}
+.backToTools:hover { background: #fff; color: var(--ink); }
+.expeditionBar > span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #5c7288;
+}
+.expeditionLog .proof { margin-top: 0; }
+
+@media (max-width: 800px) {
+  .receiptFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  header .wrap.headerGrid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand account" "switch switch";
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 0;
+  }
+  .headerGrid .brand { grid-area: brand; }
+  .headerGrid .accountEntry { grid-area: account; justify-self: end; min-height: 40px; padding: 0 12px; }
+  .headerGrid .switch {
+    grid-area: switch;
+    justify-self: stretch;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 5px;
+  }
+  .headerGrid .switch > button,
+  .headerGrid .switch .scenarioTrigger { padding: 0 10px; gap: 4px; font-size: 12px; }
+  .headerGrid .switch .replayChip { padding: 0 4px 0 8px; gap: 4px; font-size: 11px; }
+  .headerGrid .switch .replayChip > svg { display: none; }
+  .headerGrid .switch .replayChip button { min-height: 30px; padding: 0 8px; font-size: 11px; }
+  .headerGrid .switch .scenarioOptions { left: 0; right: auto; }
+  .trustReceipt { margin-top: 10px; border-radius: 14px; }
+  .receiptSummary { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; }
+  .receiptMark { display: none; }
+  .receiptHeadline { flex: 1 1 auto; gap: 1px 6px; }
+  .receiptHeadline b { font-size: 14px; }
+  .receiptHeadline span { font-size: 11px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .receiptState { order: 3; }
+  .receiptDisclosure { order: 2; margin-left: auto; min-height: 40px; }
+  .receiptDetails { padding: 10px 12px 12px; }
+  .receiptFacts { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .receiptAction { min-height: 42px; }
+  .receiptAction.receiptOpenLog { margin-left: 0; }
+  .tabs button.expeditionLogTrigger { padding: 0 9px; min-height: 36px; margin-bottom: 5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receiptDetails,
+  .scenarioOptions { animation: none; }
+  .receiptDisclosure svg,
+  .scenarioTrigger svg:last-child,
+  .headerGrid .switch > button,
+  .headerGrid .switch .scenarioTrigger,
+  .headerGrid .switch .replayChip button,
+  .accountEntry { transition: none; }
+}
