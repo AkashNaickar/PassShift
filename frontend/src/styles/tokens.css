@@ -1,0 +1,273 @@
+/* PassShift design tokens — single locked system for the whole product.
+   Cool alpine slate only. Saturated colour is reserved for real weather/safety signals. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces & ink */
+  --ps-canvas: #f4f6f8;
+  --ps-surface: #ffffff;
+  --ps-inset: #f8fafc;
+  --ps-ink: #0b121e;          /* obsidian slate */
+  --ps-ink-soft: #1e293b;     /* slate-800 */
+  --ps-secondary: #334155;    /* slate-700 */
+  --ps-muted: #64748b;        /* slate-500 */
+  --ps-label: #64748b;        /* micro-label slate */
+  --ps-line: rgba(11, 18, 30, 0.08);
+  --ps-line-strong: rgba(11, 18, 30, 0.14);
+  --ps-border: 1px solid var(--ps-line);
+
+  /* Semantic weather / safety signals only */
+  --ps-go: #067647;
+  --ps-go-soft: #ecfdf3;
+  --ps-caution: #b54708;
+  --ps-caution-soft: #fffaeb;
+  --ps-hold: #b42318;
+  --ps-hold-soft: #fef3f2;
+  --ps-nogo: #b42318;
+  --ps-nogo-soft: #fef3f2;
+  --ps-closed: #912018;
+  --ps-closed-soft: #fef3f2;
+  --ps-four-by-four: #1d4ed8;
+
+  /* Type: Manrope for UI/headings, JetBrains Mono for tabular telemetry */
+  --ps-font-ui: "Manrope Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+  --ps-font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Linear spacing scale: 4 / 8 / 12 / 16 / 24 / 32 / 48 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* Motion: snappy ease-out, 150–240ms, transform/opacity only */
+  --ps-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ps-fast: 150ms;
+  --ps-base: 180ms;
+  --ps-slow: 240ms;
+
+  /* Legacy aliases locked to the same slate temperature */
+  --ink: var(--ps-ink);
+  --glacier: var(--ps-ink);
+  --secondary: var(--ps-secondary);
+  --muted: var(--ps-muted);
+  --meta: var(--ps-muted);
+  --line: var(--ps-line);
+  --lake: var(--ps-canvas);
+  --tonal: var(--ps-inset);
+  --ice: var(--ps-four-by-four);
+  --winter-ink: var(--ps-ink);
+  --winter-navy: var(--ps-ink);
+  --winter-spruce: var(--ps-ink);
+  --winter-frost: #e2e8f0;
+  --winter-snow: var(--ps-inset);
+  --winter-ice: var(--ps-muted);
+  --winter-lantern: var(--ps-caution);
+  --winter-lantern-deep: var(--ps-caution);
+  --winter-berry: var(--ps-hold);
+  --forecast-go: var(--ps-go);
+  --forecast-review: var(--ps-caution);
+  --forecast-hold: var(--ps-hold);
+  --x-go: var(--ps-go);
+  --x-go-soft: var(--ps-go-soft);
+  --x-caution: var(--ps-caution);
+  --x-caution-soft: var(--ps-caution-soft);
+  --x-nogo: var(--ps-nogo);
+  --x-nogo-soft: var(--ps-nogo-soft);
+  --x-closed: var(--ps-closed);
+  --x-closed-soft: var(--ps-closed-soft);
+  --x-replay: var(--ps-secondary);
+  --x-replay-soft: #f1f5f9;
+  --display: var(--ps-font-ui);
+  --body: var(--ps-font-ui);
+  --mono: var(--ps-font-mono);
+  --policy: 180ms;
+  --history: 220ms;
+  --skyTime: 220ms;
+  --elevation: 0 1px 2px rgba(11, 18, 30, 0.04);
+  --gap: 16px;
+  --pad: 24px;
+  --pill: 999px;
+  --track: 3px;
+  accent-color: var(--ps-ink);
+}
+
+html {
+  background: var(--ps-canvas);
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ps-canvas);
+  background-image: none;
+  color: var(--ps-ink);
+  font-family: var(--ps-font-ui);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body, body * { font-variant-numeric: tabular-nums; }
+button, input, select, textarea, time, output, progress, svg text, code, kbd, pre, samp { font-variant-numeric: tabular-nums; }
+code, kbd, pre, samp, time, output { font-family: var(--ps-font-mono); }
+
+h1, h2, h3, h4, .brand, .signal strong, .figure, .scenarioSignal strong {
+  font-family: var(--ps-font-ui);
+}
+
+/* Crisp white surfaces with a single hairline border — no tinted card fills. */
+.panel {
+  background: var(--ps-surface);
+  border: var(--ps-border);
+  border-radius: 16px;
+  box-shadow: var(--elevation);
+}
+
+/* Body copy is constrained to a readable measure. */
+.story p:not(.sectionCaption),
+.sectionCaption,
+.simulationGateHead p,
+.mapHead p,
+.lensHead p,
+.sensorHead p,
+.simulatorHead p,
+.archHead p,
+.scenarioHourHead p,
+.scenarioDescription,
+.bestWindowCard p {
+  max-width: 60ch;
+}
+
+/* Shared calm caption — replaces verbose simulation disclaimers. */
+.sectionCaption {
+  margin: 0;
+  color: var(--ps-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+}
+.sectionCaption b { color: var(--ps-ink); font-weight: 600; }
+.sectionCaption code { font-size: 11px; color: var(--ps-secondary); }
+
+/* De-emphasised metadata labels / table headers / captions carry no large+bold+dark weight. */
+.eyebrow,
+.metaLabel,
+.sectionLabel,
+th,
+caption,
+dt,
+.replayBadge,
+.hudCell small,
+.sensorReadout small,
+.exposureCard small,
+.bestWindowCard small,
+.healthCell small,
+.archKicker,
+.modeMenuHeading,
+.scenarioHourSlider > span,
+.lensScrubber span,
+.itineraryTop,
+.dayCardStatus,
+.timelineRowHead b,
+.scenarioControlLabel,
+.axisLabel {
+  color: var(--ps-label);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+/* Values carry the visual weight; telemetry uses the mono face. */
+.hudCell b,
+.sensorReadout b,
+.exposureCard b,
+.trendNow b,
+.scenarioHourReadout b,
+.bestWindowMeta b,
+.clearanceMeta b,
+.nodeTime,
+.timelineNode small,
+.timelineNode b,
+.simSliderHead output,
+.healthCell b,
+.costAmount,
+.scenarioSignal small,
+.bestWindowCard b,
+.row .value b,
+.riskRow td,
+.elevationReading b,
+.trendChart text,
+.sensorChart text {
+  font-family: var(--ps-font-mono);
+}
+
+/* Focus: crisp slate ring with 2px offset on every interactive element. */
+:focus-visible {
+  outline: 2px solid rgba(11, 18, 30, 0.32);
+  outline-offset: 2px;
+}
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid rgba(11, 18, 30, 0.32);
+  outline-offset: 2px;
+}
+
+/* Decorative artwork, icons, maps, toggles and scrubbers never select text. */
+svg,
+button,
+summary,
+[role="group"],
+.routePins,
+.scenarioRange,
+.mapCheckpointPin,
+.elevationPin,
+.hazardPin,
+.pin,
+.segmented,
+.vehicleClassSelector,
+.localToolTabs,
+.simDirection,
+.lensSpeed,
+.lensCheckpoints,
+.sensorCheckpoints,
+.archStepDots,
+.copilotLang,
+.heroLangToggle,
+.threeDayStrip,
+.modeSwitcher,
+.swap,
+input[type="range"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Motion: snappy ease-out, transform/opacity only. */
+button, a, select, summary, input, [role="button"] {
+  transition-property: transform, opacity;
+  transition-duration: var(--ps-fast);
+  transition-timing-function: var(--ps-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-property: opacity !important;
+    scroll-behavior: auto !important;
+  }
+  .snowfield, .snowfall i { display: none; }
+}

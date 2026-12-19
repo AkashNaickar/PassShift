@@ -1,31 +1,45 @@
-/* Alpine Winter Carnival — design foundation
-   Winter Hacks edition: cold Himalayan air, warm lantern accents, frosted glass. */
+/* Shared surfaces and typography for the pass forecast. */
 
 :root {
-  --winter-ink: #0b1220;
-  --winter-navy: #10233a;
-  --winter-spruce: #14524c;
-  --winter-frost: #dceff7;
-  --winter-snow: #f7fbfe;
-  --winter-ice: #7dd3e8;
-  --winter-lantern: #ffb65c;
-  --winter-lantern-deep: #b96a16;
-  --winter-berry: #c2415a;
+  --winter-ink: #0b121e;
+  --ink: var(--winter-ink);
+  --glacier: var(--winter-ink);
+  --muted: #64748b;
+  --line: rgba(11, 18, 30, 0.08);
+  --forecast-go: #067647;
+  --forecast-review: #b54708;
+  --forecast-hold: #b42318;
+  --winter-navy: #0b121e;
+  --winter-spruce: #0b121e;
+  --winter-frost: #e2e8f0;
+  --winter-snow: #f8fafc;
+  --winter-ice: #64748b;
+  --winter-lantern: #b54708;
+  --winter-lantern-deep: #92400e;
+  --winter-berry: #b42318;
 
-  --display: "Bricolage Grotesque Variable", "Manrope Variable", "Noto Sans Devanagari Variable", sans-serif;
-  --body: "Manrope Variable", "Noto Sans Devanagari Variable", sans-serif;
+  --display: var(--ps-font-ui, "Manrope Variable", "Noto Sans Devanagari Variable", sans-serif);
+  --body: var(--ps-font-ui, "Manrope Variable", "Noto Sans Devanagari Variable", sans-serif);
 
-  --elevation: 0 1px 2px rgba(11, 18, 30, .05), 0 18px 42px -20px rgba(16, 45, 72, .28);
+  --elevation: 0 1px 2px rgb(11 18 30 / 4%);
   --policy: 180ms;
 }
 
 body {
   font-family: var(--body);
-  background-color: #f2f6fa;
-  background-image:
-    radial-gradient(900px 460px at 78% -120px, rgba(255, 184, 107, .26), transparent 62%),
-    radial-gradient(820px 480px at 8% 0px, rgba(151, 219, 240, .45), transparent 66%),
-    linear-gradient(178deg, #dceef7 0, #edf5fa 480px, #f4f7fa 880px);
+  background: #f4f6f8;
+  font-variant-numeric: tabular-nums;
+}
+
+button, input, select, textarea, time, svg text { font-variant-numeric: tabular-nums; }
+button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visible {
+  outline: 2px solid rgba(11, 18, 30, 0.32);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tabs button, .vehicleSwitch button, .viewSwitch button, .scenarioOption {
+    transition: background-color var(--policy), color var(--policy), box-shadow var(--policy);
+  }
 }
 
 h1, h2, .brand, .signal strong, .figure, .matrixTitle h2, .tabs button {
@@ -33,64 +47,21 @@ h1, h2, .brand, .signal strong, .figure, .matrixTitle h2, .tabs button {
 }
 
 header {
-  background: rgba(240, 247, 252, .84);
-  backdrop-filter: blur(16px) saturate(1.12);
+  background: #f4f6f8;
 }
 
 header[data-scrolled=true] {
-  border-color: rgba(16, 35, 58, .1);
-  box-shadow: 0 10px 30px -24px rgba(11, 18, 30, .5);
+  border-color: rgba(11, 18, 30, 0.08);
+  box-shadow: none;
 }
 
 .brand {
-  color: var(--winter-navy);
-  letter-spacing: -.045em;
+  color: #0b121e;
+  letter-spacing: -0.035em;
 }
 
 .panel {
-  border-color: rgba(16, 35, 58, .08);
-  border-radius: 18px;
+  border-color: var(--line);
+  border-radius: 16px;
   box-shadow: var(--elevation);
-}
-
-/* Gentle, pointer-transparent snowfall over the whole app. */
-.snowfield {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  overflow: hidden;
-  contain: strict;
-  pointer-events: none;
-}
-
-.snowfield i {
-  position: absolute;
-  top: -8vh;
-  left: var(--x);
-  width: var(--s);
-  height: var(--s);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .92);
-  box-shadow: 0 0 6px rgba(125, 211, 232, .8);
-  opacity: var(--o);
-  animation: winterSnow var(--d) linear infinite;
-  animation-delay: var(--delay);
-  will-change: transform;
-}
-
-@keyframes winterSnow {
-  from { transform: translate3d(0, -10vh, 0); }
-  to { transform: translate3d(var(--drift), 112vh, 0); }
-}
-
-@media (max-width: 800px) {
-  .snowfield i:nth-child(n+11) { display: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .snowfield { display: none; }
-}
-
-@media print {
-  .snowfield { display: none; }
 }

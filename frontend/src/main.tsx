@@ -1,69 +1,73 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
+import "./zodConfig";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowLeft, ArrowRight, ArrowRightLeft, Check, ChevronDown, Clock3, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, Cloud, UserRound } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, Bookmark, Check, ChevronDown, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, UserRound, Play, Pause, Share2, Route, MapPin, Snowflake, Bluetooth, Server, type LucideIcon } from "lucide-react";
 import "@fontsource-variable/manrope";
-import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/noto-sans-devanagari";
-import "@fontsource/ibm-plex-mono/latin-500.css";
 import { windows, worstCheckpointIndex, revisionPath, names, canPlan } from "@passshift/shared/driver";
 import { displaySignalReason, REPLAY_DATE, type Mode, type VehicleProfile } from "@passshift/shared";
+import { SCENARIOS, VEHICLE_PROFILE_IDS, VEHICLE_PROFILES, getScenario, getScenarioSummary, vehicleProfileForLegacy, type CorridorCheckpointId, type ScenarioId, type VehicleClassId } from "@passshift/shared";
 import { evaluateCorridorForVehicle, formatFreshness, formatRunIST } from "@passshift/shared/traveler";
+import { ScenarioHero, ScenarioOverview, VehicleClassSelector, type ScenarioViewId } from "./ScenarioExperience";
+import { TripSimulator } from "./TripSimulator";
+import { CorridorMap } from "./CorridorMap";
+import { SnowLens } from "./SnowLens";
+import { CopilotDrawer, type CopilotForecastContext } from "./CopilotDrawer";
+import { FieldSensor } from "./FieldSensor";
+import { ArchitectureFinOps } from "./ArchitectureFinOps";
 import { History as ForecastHistory } from "./ForecastHistory";
 import { Horizon, ShortcutHelp, Watch, WindowPicker } from "./CrossingControls";
 import { retrospective, historyPoint } from "./history";
+import { dayLabel } from "./corridorPresentation";
 import type { WindowDecision } from "./api";
 import { Rules } from "./Rules";
 import { Range } from "./Range";
 import { Matrix } from "./Matrix";
-import { Proof, ProofReceipt } from "./Proof";
+import { ThresholdGauge } from "./InstrumentViews";
 import { receiptState } from "./receipt";
 import { Planner } from "./Planner";
-import { AudioPanel, Controls, Driver, useBrief } from "./Driver";
+import { AudioPanel, Driver, useBrief } from "./Driver";
 import { useCorridor, type Corridor } from "./useCorridor";
 import { journey, surge, type Direction, type Journey } from "./journey";
 import { useProfile } from "./useProfile";
 import { initialTrip } from "./useTripSession";
 import { tripParams, type TripContext, type TripSelection } from "./tripContext";
 import { AccountPanel } from "./AccountPanel";
-import { TripTools } from "./TripTools";
+import { AuditProofDrawer, RoadAccessDialog, ShareBriefDialog } from "./Overlays";
+import { tripId } from "./profileStore";
+import { legSnapshot, tripLink } from "./tripToolsHelpers";
 import "./style.css";
 import "./landscape.css";
 import "./suite.css";
 import "./planner.css";
 import "./winter-theme.css";
 import "./passboard.css";
+import "./instruments.css";
+import "./declutter.css";
+import "./hundredx.css";
+import "./unified.css";
+import "./styles/tokens.css";
+import "./human-craft.css";
+import "./obsidian.css";
 
-const snowflakes = [
-  {x:"4%",s:"4px",d:"21s",delay:"-3s",o:".5",drift:"22px"},
-  {x:"11%",s:"2px",d:"16s",delay:"-11s",o:".62",drift:"-16px"},
-  {x:"19%",s:"5px",d:"25s",delay:"-17s",o:".4",drift:"30px"},
-  {x:"27%",s:"3px",d:"18s",delay:"-7s",o:".55",drift:"-22px"},
-  {x:"35%",s:"2px",d:"14s",delay:"-12s",o:".5",drift:"14px"},
-  {x:"43%",s:"4px",d:"22s",delay:"-2s",o:".45",drift:"-26px"},
-  {x:"51%",s:"3px",d:"17s",delay:"-14s",o:".6",drift:"18px"},
-  {x:"59%",s:"5px",d:"26s",delay:"-8s",o:".38",drift:"-30px"},
-  {x:"67%",s:"2px",d:"15s",delay:"-5s",o:".55",drift:"20px"},
-  {x:"74%",s:"4px",d:"23s",delay:"-19s",o:".42",drift:"-14px"},
-  {x:"81%",s:"3px",d:"18s",delay:"-9s",o:".55",drift:"24px"},
-  {x:"88%",s:"2px",d:"14s",delay:"-4s",o:".6",drift:"-18px"},
-  {x:"94%",s:"4px",d:"24s",delay:"-15s",o:".42",drift:"16px"},
-  {x:"98%",s:"3px",d:"19s",delay:"-6s",o:".5",drift:"-22px"},
+const modes = [["LIVE","Live"],["REPLAY","Dec 10 replay"],["WHIPSAW","Dec 7–9 replay"]] as const;
+const SHORT_SCENARIO_LABELS: Record<ScenarioId, string> = {
+  BLUEBIRD_CLEAR: "Bluebird",
+  FORECAST_WHIPSAW: "Whipsaw",
+  ATAL_TUNNEL_BLIZZARD: "Blizzard",
+  BLACK_ICE_MORNING: "Black Ice",
+  NORTH_SOUTH_SPLIT: "N/S Split"
+};
+const NAV_TABS = [
+  ["Overview",ChartSpline],["Trip & Map",Route],["Snow Lens",Snowflake],["Field Sensor",Bluetooth],["System & Proof",Server]
 ] as const;
+type TripTool = "trip" | "map" | "brief";
 
-function Snowfield() {
-  return <div className="snowfield" aria-hidden="true">
-    {snowflakes.map((flake,i)=><i key={i} style={{
-      "--x":flake.x,"--s":flake.s,"--d":flake.d,"--delay":flake.delay,"--o":flake.o,"--drift":flake.drift
-    } as CSSProperties}/>)}
-  </div>;
-}
-
-const modes = [["LIVE","Live"],["REPLAY","Dec 10 replay"],["WHIPSAW","Dec 7-9 replay"]] as const;
-const tabs = [
-  ["Overview",ChartSpline],["Windows",CalendarClock],["Driver Brief",AudioLines]
-] as const;
-
-function ScenarioMenu({mode,busy,choose}:{mode:Mode;busy?:string;choose:(mode:Mode)=>void}) {
+function ModeSwitcher({view,mode,busy,choose,chooseView}:{
+  view:ScenarioViewId; mode:Mode; busy?:string;
+  choose:(mode:Mode)=>void; chooseView:(next:"LIVE"|ScenarioId)=>void;
+}) {
   const [open,setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -84,7 +88,12 @@ function ScenarioMenu({mode,busy,choose}:{mode:Mode;busy?:string;choose:(mode:Mo
   function pick(next:Mode) {
     setOpen(false);
     trigger.current?.focus();
-    if (next!==mode) choose(next);
+    choose(next);
+  }
+  function pickView(next:"LIVE"|ScenarioId) {
+    setOpen(false);
+    trigger.current?.focus();
+    chooseView(next);
   }
   function move(event:ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key!=="ArrowDown" && event.key!=="ArrowUp") return;
@@ -94,35 +103,75 @@ function ScenarioMenu({mode,busy,choose}:{mode:Mode;busy?:string;choose:(mode:Mo
     const index = items.indexOf(document.activeElement as HTMLButtonElement);
     items[(event.key==="ArrowDown" ? index+1 : index-1+items.length)%items.length]?.focus();
   }
-  return <div className="scenarioMenu" ref={root}>
-    <button ref={trigger} type="button" className="scenarioTrigger" aria-haspopup="menu" aria-expanded={open} aria-controls="scenario-options" disabled={!!busy} onClick={()=>setOpen(!open)}>
-      <History size={14} aria-hidden="true"/>Scenarios<ChevronDown size={14} aria-hidden="true"/>
+  const scenario = view !== "LIVE" && view !== "LEGACY_PROOF" ? SCENARIOS.find(item=>item.id===view) : undefined;
+  const live = !scenario && mode === "LIVE";
+  const recordedLabel = mode === "WHIPSAW" ? "Dec 7–9" : "Dec 10";
+  const currentLabel = scenario ? SHORT_SCENARIO_LABELS[scenario.id] : live ? "Live" : recordedLabel;
+  const currentTitle = scenario ? scenario.label : live ? undefined : mode === "WHIPSAW" ? "Dec 7–9 replay" : "Dec 10 replay";
+  return <div className={"modeSwitcher" + (live ? "" : " isReplay")} ref={root}>
+    <button ref={trigger} type="button" className="modeTrigger" title={currentTitle} aria-haspopup="menu" aria-expanded={open} aria-controls="scenario-options" disabled={!!busy} onClick={()=>setOpen(!open)}>
+      {live ? <i className="modeDot" aria-hidden="true"/> : <History size={14} aria-hidden="true"/>}
+      <span>{currentLabel}</span>
+      <ChevronDown size={14} aria-hidden="true"/>
     </button>
-    {open && <div ref={menu} id="scenario-options" className="scenarioOptions" role="menu" aria-label="Scenarios" onKeyDown={move}>
-      {modes.map(([key,label])=><button key={key} type="button" role="menuitemradio" aria-checked={mode===key} className="scenarioOption" onClick={()=>pick(key)}>
-        <span className="scenarioOptionMain">{key==="LIVE" ? "Live forecast" : label}{mode===key && <Check size={15} aria-hidden="true"/>}</span>
-        <small>{key==="LIVE" ? "Current published forecast" : "Historical replay · recorded data"}</small>
-      </button>)}
+    {!live && <button type="button" className="modeReset" aria-label="Back to live" title="Back to live" disabled={!!busy}
+      onClick={()=>{ setOpen(false); chooseView("LIVE"); }}>×</button>}
+    {open && <div ref={menu} id="scenario-options" className="modeMenu" role="menu" aria-label="Scenarios" onKeyDown={move}>
+      <button type="button" role="menuitemradio" aria-checked={live} data-scenario="LIVE" className="scenarioOption" title="Current published forecast"
+        onClick={()=>pickView("LIVE")}>
+        <span className="scenarioOptionMain"><span className="scenarioOptionLabel">Live forecast</span>{live && <Check size={15} aria-hidden="true"/>}</span>
+      </button>
+      <div className="modeMenuGroup" role="group" aria-labelledby="modeGroupRecorded">
+        <small className="modeMenuHeading" id="modeGroupRecorded">Recorded replays</small>
+        {modes.slice(1).map(([key,label])=>{
+          const checked = !scenario && mode === key;
+          return <button key={key} type="button" role="menuitemradio" aria-checked={checked} className="scenarioOption" title={label} onClick={()=>pick(key)}>
+            <span className="scenarioOptionMain"><span className="scenarioOptionLabel">{label}</span>{checked && <Check size={15} aria-hidden="true"/>}</span>
+          </button>;
+        })}
+      </div>
+      <div className="modeMenuGroup" role="group" aria-labelledby="modeGroupSimulated">
+        <small className="modeMenuHeading" id="modeGroupSimulated">Simulated scenarios</small>
+        {SCENARIOS.map(item=>{
+          const checked = view === item.id;
+          return <button key={item.id} type="button" role="menuitemradio" aria-checked={checked} data-scenario={item.id} className="scenarioOption"
+            title={`${item.label} — ${item.description}`} onClick={()=>pickView(item.id)}>
+            <span className="scenarioOptionMain"><span className="scenarioOptionLabel">{item.label}</span>{checked && <Check size={15} aria-hidden="true"/>}</span>
+          </button>;
+        })}
+      </div>
     </div>}
   </div>;
 }
 
-function ForecastContext({model}:{model:Corridor}) {
-  const {head,mode,now} = model;
-  const live = mode==="LIVE";
-  const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kolkata"}).format(now);
-  const date = head && new Date(head.windowDate+"T00:00Z").toLocaleDateString("en-US",{
+function selectedDateLabel(date:string, dayIndex:number|undefined) {
+  if (dayIndex !== undefined) {
+    const day = dayLabel(date, dayIndex, "en");
+    return day.calendar;
+  }
+  return new Date(date+"T00:00Z").toLocaleDateString("en-US",{
     month:"short",day:"numeric",timeZone:"UTC"
   });
+}
+
+function ForecastContext({model,date,dayIndex,localFixture,onRoadAccess}:{
+  model:Corridor;date:string;dayIndex:number|undefined;localFixture?:boolean;onRoadAccess:()=>void;
+}) {
+  const {head,mode,now} = model;
+  const live = mode==="LIVE";
+  const dateLabel = selectedDateLabel(date,dayIndex);
   const run = head && formatRunIST(head.runTimeUtc);
+  const source = live ? (localFixture ? "Preview" : "Live") : "Historical replay";
   return <div className="eyebrow">
-    <span className={live ? "liveTag" : "replayTag"}>{live ? "Live" : mode==="WHIPSAW" ? "Replay" : "Historical replay"}
-      {head && " · " + (live && head.windowDate===today ? "Today" : date)}{mode==="WHIPSAW" && head && " crossing"}</span>
+    <span className={live ? "liveTag" : "replayTag"}>{source} · {dateLabel}</span>
     {run && head && <time className="runStamp" dateTime={head.runTimeUtc}
-      title={"Model run " + run.date + " " + run.time + " IST · Crossing " + head.windowDate}>
+      title={"Model run " + run.date + " " + run.time + " IST · Crossing " + date}>
       <span className={live ? undefined : "replayCode"}>{run.utc.slice(0,3)} run · </span>
       {live ? formatFreshness(head.publishedAtUtc,now,"Published") : run.date+" · "+run.time+" IST"}
     </time>}
+    <button type="button" className="roadChip" onClick={onRoadAccess} aria-label="Road access: Unknown — open official road access">
+      <ShieldCheck size={12} aria-hidden="true"/>Road access: <b>Unknown</b>
+    </button>
   </div>;
 }
 
@@ -156,19 +205,10 @@ function cause(model:Corridor, trip:Journey, head:WindowDecision|null, adjusted:
   return head.verdictText.replace(" Check road restrictions before leaving."," Check local advisories.");
 }
 
-function Publication({model}:{model:Corridor}) {
-  const {head,outcome,mode,execution,busy,error} = model;
-  const state = receiptState({mode,head,execution,outcome,busy,error});
-  const label = state.key==="LOADING" ? "Running" : state.key==="UNAVAILABLE" ? "Unavailable" : state.label;
-  return <small className={"outcome "+state.key} title={label+" · "+(head?.executionArn.split(":").at(-1) ?? outcome)}>
-    {state.key==="FENCE" ? <ShieldCheck size={14}/> : <i/>}<span>{label}</span>
-  </small>;
-}
-
 function App() {
   const profile = useProfile();
   const [initial] = useState(()=>initialTrip(window.location.search,profile.guest.preferences,Date.now()));
-  const model = useCorridor(initial.selection);
+  const model = useCorridor({...initial.selection,autoDay:initial.autoDay});
   const [scrolled,setScrolled] = useState(false);
   useEffect(()=>{
     const track = () => setScrolled(window.scrollY > 12);
@@ -181,24 +221,88 @@ function App() {
   const [rules,setRules] = useState(false);
   const [shortcuts,setShortcuts] = useState(false);
   const [watch,setWatch] = useState(false);
+  const [auditOpen,setAuditOpen] = useState(false);
+  const [copilotOpen,setCopilotOpen] = useState(false);
+  const [shareOpen,setShareOpen] = useState(false);
+  const [roadOpen,setRoadOpen] = useState(false);
   const [sweep,setSweep] = useState(0);
   const [direction,setDirection] = useState<Direction>(initial.selection.direction);
   const [returnLeg,setReturnLeg] = useState(()=>initial.selection.returnDate && initial.selection.returnSlot!==undefined ?
     {date:initial.selection.returnDate,slot:initial.selection.returnSlot} : undefined);
   const [restoreNotice,setRestoreNotice] = useState(initial.notice);
+  const [view,setView] = useState<ScenarioViewId>(() => initial.selection.mode && initial.selection.mode !== "LIVE" ? "LEGACY_PROOF" : "LIVE");
+  const [vehicleClass,setVehicleClassState] = useState<VehicleClassId>(() => vehicleProfileForLegacy(initial.selection.vehicle ?? "2WD"));
+  const [scrubHour,setScrubHour] = useState(() => view !== "LIVE" && view !== "LEGACY_PROOF" ? getScenarioSummary(view).focusHourOffset : 0);
+  const [selectedCheckpoint,setSelectedCheckpoint] = useState<CorridorCheckpointId>("south_portal");
+  const scenarioId: ScenarioId | null = view !== "LIVE" && view !== "LEGACY_PROOF" ? view : null;
+  const scenarioForecast = scenarioId ? getScenario(scenarioId) : null;
+  const scenarioMode = !!scenarioForecast;
+  const tripToolOptions: { id: TripTool; label: string; Icon: LucideIcon }[] = scenarioMode ? [
+    { id: "trip", label: "Trip Simulator", Icon: Route },
+    { id: "map", label: "Corridor Map", Icon: MapPin }
+  ] : [
+    { id: "trip", label: "Trip planner", Icon: CalendarClock },
+    { id: "brief", label: "Driver brief", Icon: AudioLines }
+  ];
   const date = head?.windowDate ?? (mode==="LIVE" ? model.dates[model.day]! : REPLAY_DATE);
   const selection:TripSelection = {mode,date,slot,vehicle,direction,...(returnLeg ? {returnDate:returnLeg.date,returnSlot:returnLeg.slot} : {})};
   const dirty = useRef(false);
   const restoredOwner = useRef<string|undefined>(undefined);
   const hasAccount = useRef(false);
-  const setVehicle = (next:SetStateAction<VehicleProfile>) => { dirty.current=true; model.setVehicle(next); };
+  useEffect(()=>{
+    setVehicleClassState(prev => VEHICLE_PROFILES[prev].legacyProfile === vehicle ? prev : vehicleProfileForLegacy(vehicle));
+  },[vehicle]);
+  useEffect(()=>{
+    if (view !== "LIVE" && view !== "LEGACY_PROOF") return;
+    const next = mode === "LIVE" ? "LIVE" : "LEGACY_PROOF";
+    if (view !== next) setView(next);
+  },[mode,view]);
+  const setVehicle = (next:SetStateAction<VehicleProfile>) => {
+    dirty.current=true;
+    model.setVehicle(next);
+    const value = typeof next === "function" ? next(vehicle) : next;
+    setVehicleClassState(prev => VEHICLE_PROFILES[prev].legacyProfile === value ? prev : vehicleProfileForLegacy(value));
+  };
+  function chooseVehicleClass(next:VehicleClassId) {
+    dirty.current = true;
+    setVehicleClassState(next);
+    const legacy = VEHICLE_PROFILES[next].legacyProfile;
+    if (legacy !== vehicle) model.setVehicle(legacy);
+  }
   const setSlot = (next:number) => { dirty.current=true; model.setSlot(next); };
   function select(next:Mode) {
+    setView(next === "LIVE" ? "LIVE" : "LEGACY_PROOF");
+    if (next === "LIVE") setScrubHour(0);
+    setComparison(undefined);
+    setTab(0);
+    setTripTool("trip");
     if (next===mode) return;
     dirty.current=true;
     setReturnLeg(undefined);
     setRestoreNotice("");
     return model.select(next);
+  }
+  function chooseView(next:"LIVE" | ScenarioId) {
+    setComparison(undefined);
+    setStop(undefined);
+    setDrawer(undefined);
+    setHover(undefined);
+    setPeek(false);
+    setTab(0);
+    setTripTool("trip");
+    if (next === "LIVE") { setView("LIVE"); setScrubHour(0); void select("LIVE"); return; }
+    setView(next);
+    setScrubHour(getScenarioSummary(next).focusHourOffset);
+  }
+  function openScenarioTab(index:number, tool?:TripTool) {
+    setTab(index);
+    if (tool) setTripTool(tool);
+    document.querySelector(".navTrustBar")?.scrollIntoView({ block: "nearest" });
+  }
+  function changeDirection(next:Direction) {
+    dirty.current = true;
+    if (next !== direction) setSweep(count => count + 1);
+    setDirection(next);
   }
   function setReturn(next:string|null, nextSlot?:number) {
     dirty.current=true;
@@ -208,14 +312,25 @@ function App() {
     dirty.current=remember;
     setDirection(next.direction);
     model.setVehicle(next.vehicle);
+    setVehicleClassState(prev => VEHICLE_PROFILES[prev].legacyProfile === next.vehicle ? prev : vehicleProfileForLegacy(next.vehicle));
     setReturnLeg(next.returnDate && next.returnSlot!==undefined ? {date:next.returnDate,slot:next.returnSlot} : undefined);
     setRestoreNotice("");
-    void model.select(next.mode,next,true);
+    setView(next.mode === "LIVE" ? "LIVE" : "LEGACY_PROOF");
+    if (next.mode === "LIVE") setScrubHour(0);
+    setComparison(undefined);
+    setStop(undefined);
+    setDrawer(undefined);
+    setHover(undefined);
+    setPeek(false);
+    setTab(current => scenarioMode || current >= NAV_TABS.length ? 0 : current);
+    setTripTool("trip");
+    void model.select(next.mode,{...next,autoDay:!remember},true);
   }
   function resume(next:TripSelection) {
     applySelection(next,true);
     setAccount(false);
     setTab(1);
+    setTripTool("trip");
   }
   useEffect(()=>{
     if (profile.session) {
@@ -225,7 +340,10 @@ function App() {
       if (dirty.current || new URLSearchParams(window.location.search).has("mode")) return;
       const next=profile.preferences.selection;
       if (next) applySelection({...next,vehicle:profile.preferences.vehicle ?? next.vehicle},false);
-      else if (profile.preferences.vehicle) model.setVehicle(profile.preferences.vehicle);
+      else if (profile.preferences.vehicle) {
+        model.setVehicle(profile.preferences.vehicle);
+        setVehicleClassState(vehicleProfileForLegacy(profile.preferences.vehicle));
+      }
       return;
     }
     if (hasAccount.current) {
@@ -256,8 +374,11 @@ function App() {
   const adjusted=preview?.adjusted ?? model.adjusted;
   useEffect(()=>setStop(undefined),[mode,slot,vehicle,direction,head?.runTimeUtc,head?.windowDate,model.session]);
   const [tab,setTab] = useState(0);
-  const lastTravelerTab = useRef(0);
-  useEffect(()=>{ if (tab<3) lastTravelerTab.current = tab; },[tab]);
+  const [tripTool,setTripTool] = useState<TripTool>("trip");
+  useEffect(()=>{
+    if (!scenarioMode && (tab === 2 || tab === 3)) setTab(0);
+    if (scenarioMode ? tripTool === "brief" : tripTool === "map") setTripTool("trip");
+  },[scenarioMode,tab,tripTool]);
   const [peek, setPeek] = useState(false);
   const [hover, setHover] = useState<number>();
   const [drawer, setDrawer] = useState<number>();
@@ -268,13 +389,38 @@ function App() {
     dirty.current=true;
     return model.selectDay(index);
   }},trip,selection,profile,preview:!!preview,resume,setReturn,
-    openAccount:()=>setAccount(true),openWatch:()=>setWatch(true),openPlanner:()=>openTab(1),openEvidence:()=>openTab(3)};
+    openAccount:()=>setAccount(true),openWatch:()=>setWatch(true),openPlanner:()=>openTab(1),openEvidence:()=>setAuditOpen(true)};
+  const heroDayIndex = mode === "LIVE" ? model.day : undefined;
+  const heroDateLabel = selectedDateLabel(date, heroDayIndex);
   const brief = useBrief(model,trip,!!preview,context);
   const returnHead = returnLeg?.date===date ? model.published : model.horizon.find(candidate=>candidate?.windowDate===returnLeg?.date);
   const returnWindow = returnLeg && returnHead?.windows[returnLeg.slot];
   const returnNeedsReview = !!returnLeg && !busy && (!head || !returnWindow || !!returnHead?.isStale ||
     returnLeg.date<date || returnLeg.date===date && returnLeg.slot<=slot ||
     !canPlan(returnWindow,model.now,returnHead?.isStale) || evaluateCorridorForVehicle(returnWindow,vehicle).signal==="HOLD");
+  const returnEvaluatedHead = returnHead?.mode === mode ? { ...returnHead, windows: returnHead.windows.map(leg => ({
+    ...leg, ...evaluateCorridorForVehicle(leg, vehicle)
+  })) } : undefined;
+  const outboundSnapshot = legSnapshot(head, selection.date, selection.slot);
+  const inboundSnapshot = returnLeg ? legSnapshot(returnEvaluatedHead, returnLeg.date, returnLeg.slot) : undefined;
+  const saved = profile.trips.some(item => item.id === tripId(selection));
+  const saveDisabled = !head || !!busy || !!preview || playingRuns || profile.status === "loading" || saved;
+  const receiptStateInfo = receiptState({mode,head,execution:model.execution,outcome:model.outcome,busy,error});
+  const receiptPillLabel = receiptStateInfo.confirmed ? "Verified"
+    : receiptStateInfo.local ? "Local preview"
+    : receiptStateInfo.key === "STALE" ? "Stale"
+    : receiptStateInfo.key === "FENCE" ? "Older update blocked"
+    : "Unverified";
+  const audioAvailable = !!brief.content?.audioSupported && !brief.audioDisabled && !preview;
+  function saveCurrentTrip() {
+    if (!head || saveDisabled || !outboundSnapshot) return;
+    const assessment = {
+      publishedAtUtc: head.publishedAtUtc, outbound: outboundSnapshot.signal,
+      ...(inboundSnapshot && { inbound: inboundSnapshot.signal }),
+      snowfallCm: outboundSnapshot.snow, lowC: outboundSnapshot.low
+    };
+    profile.saveTrip(selection, trip.outbound, assessment);
+  }
   useEffect(() => {
     setDrawer(undefined);
     setHover(undefined);
@@ -330,9 +476,11 @@ function App() {
     setDirection(trip.reversed ? "MANALI_TO_SISSU" : "SISSU_TO_MANALI");
     setSweep(count=>count+1);
   }
-  function openTab(next:number) {
+  function openTab(next:number, tool?:TripTool) {
     setStop(undefined);
     setTab(next);
+    if (next === 1) setTripTool(tool ?? "trip");
+    else if (tool) setTripTool(tool);
     setHover(undefined);
     setDrawer(undefined);
   }
@@ -345,7 +493,15 @@ function App() {
       if (key==="?" ) setShortcuts(true);
       else if (!busy && /^[1-3]$/.test(key)) void select(modes[Number(key)-1]![0]);
       else if (key==="r") swapDirection();
-      else if (key==="v" && !playingRuns) setVehicle(vehicle==="2WD" ? "4X4" : "2WD");
+      else if (key==="v" && !playingRuns) {
+        if (scenarioMode) {
+          const index = VEHICLE_PROFILE_IDS.indexOf(vehicleClass);
+          chooseVehicleClass(VEHICLE_PROFILE_IDS[(index + 1) % VEHICLE_PROFILE_IDS.length]!);
+        } else setVehicle(vehicle==="2WD" ? "4X4" : "2WD");
+      }
+      else if (scenarioMode && (key==="arrowleft" || key==="arrowright")) {
+        setScrubHour(hour => Math.max(0, Math.min(35, hour + (key==="arrowleft" ? -1 : 1))));
+      }
       else if (key==="l" && canPeek) { setPeek(!peek); setTab(0); }
       else if ((key==="arrowleft" || key==="arrowright") && head && !head.isStale && !model.elapsed && !busy) {
         const index = preview ? stop! : last;
@@ -357,25 +513,36 @@ function App() {
     window.addEventListener("keydown",shortcut);
     return ()=>window.removeEventListener("keydown",shortcut);
   });
+  const copilotForecastContext: CopilotForecastContext | undefined = !scenarioMode && head
+    ? (mode === "LIVE"
+        ? { mode: "LIVE", date: head.windowDate, slot, runTimeUtc: head.runTimeUtc }
+        : { mode, date: head.windowDate, slot, ...(model.session ? { replayId: model.session } : {}), runTimeUtc: head.runTimeUtc })
+    : undefined;
+  const copilotDateLabel = !scenarioMode && head
+    ? new Date(head.windowDate + "T00:00Z").toLocaleDateString("en-GB", {
+        day: "numeric", month: "short", year: "numeric", timeZone: "UTC"
+      })
+    : undefined;
+  const copilotContextLabel = scenarioForecast ? scenarioForecast.label
+    : `${mode === "LIVE" ? "Live forecast" : "Replay forecast"}${copilotDateLabel ? ` · ${copilotDateLabel}` : ""}`;
   return <>
-    <Snowfield/>
-    <header data-scrolled={scrolled}><div className="wrap headerGrid">
-      <div className="brand flex items-center gap-2"><img src="/pass.svg" width="40" height="34" alt=""/>PassShift</div>
-      <div className="switch" data-mode={mode} role="group" aria-label="Forecast mode">
-        <button type="button" className="modeLive" disabled={!!busy} aria-pressed={mode==="LIVE"}
-          onClick={()=>{setComparison(undefined);select("LIVE");}}><i className="liveDot" aria-hidden="true"/>Live</button>
-        <ScenarioMenu mode={mode} busy={busy} choose={next=>{setComparison(undefined);select(next);}}/>
-        {mode!=="LIVE" && <span className="replayChip" role="status">
-          <History size={13} aria-hidden="true"/><span>Replay · {mode==="WHIPSAW" ? "Dec 7–9" : "Dec 10"}</span>
-          <button type="button" disabled={!!busy} onClick={()=>{setComparison(undefined);select("LIVE");}}>Back to live</button>
-        </span>}
+    <header data-scrolled={scrolled}><div className="wrap appBar">
+      <div className="brand flex items-center gap-2"><img src="/pass.svg" width="40" height="34" alt="PassShift"/><span aria-hidden="true">PassShift</span></div>
+      <div className="appBarActions">
+        {scenarioMode
+          ? <span className="sourceStamp" data-source="SIMULATED_REPLAY" role="status"><History size={13} aria-hidden="true"/>Simulated replay</span>
+          : receiptStateInfo.local
+            ? <span className="sourceStamp" data-source="LOCAL_FIXTURE" role="status">Local fixture</span>
+            : null}
+        <ModeSwitcher view={view} mode={mode} busy={busy} choose={next=>{setComparison(undefined);select(next);}} chooseView={chooseView}/>
+        <button className="accountEntry" type="button" aria-haspopup="dialog" onClick={()=>setAccount(true)}
+          aria-label={profile.signedIn ? "My account" : profile.configured ? "Sign in" : "Saved trips"}>
+          <UserRound size={17} aria-hidden="true"/><span className="accountLabel">{profile.signedIn ? "My account" : profile.configured ? "Sign in" : "Saved trips"}</span></button>
       </div>
-      <button className="accountEntry" type="button" aria-haspopup="dialog" onClick={()=>setAccount(true)}>
-        <UserRound size={17} aria-hidden="true"/>{profile.signedIn ? "My account" : profile.configured ? "Sign in" : "Saved trips"}</button>
     </div></header>
-    {model.initializing ? <main className="wrap" key="loading"><p className="panel placeholder" role="status">Loading forecast…</p></main> :
+    {(model.initializing && !scenarioMode) ? <main className="wrap" key="loading"><p className="panel placeholder" role="status">Loading forecast…</p></main> :
     <main className="wrap" key="forecast">
-      <div className="route">
+      <div className="route" data-scenario-mode={scenarioMode}>
         <h1><span>{trip.origin}<small>{trip.reversed ? "3,120" : "2,050"} m</small></span>
           <button className="swap" aria-label="Swap travel direction" aria-pressed={trip.reversed}
             onClick={swapDirection}>
@@ -383,27 +550,24 @@ function App() {
           </button><span>{trip.destination}<small>{trip.reversed ? "2,050" : "3,120"} m</small></span>
         </h1>
         <div className="tripControls">
-          <WindowPicker model={model} choose={choose}/>
-          <label className="picker vehiclePicker">
-            <select disabled={playingRuns} aria-label="Vehicle profile" value={vehicle} onChange={e=>setVehicle(e.target.value==="2WD"?"2WD":"4X4")}>
-              <option value="2WD">2WD</option><option value="4X4">4×4</option>
-            </select><ChevronDown size={14}/>
-          </label>
-          <div className="vehicleSwitch" role="group" aria-label="Vehicle profile">
-            <button disabled={playingRuns} aria-pressed={vehicle==="2WD"} onClick={()=>setVehicle("2WD")}>2WD / Sedan</button>
-            <button disabled={playingRuns} aria-pressed={vehicle==="4X4"} onClick={()=>setVehicle("4X4")}>4×4</button>
-          </div>
+          {!scenarioMode && <WindowPicker model={model} choose={choose}/>}
+          <VehicleClassSelector value={vehicleClass} onChange={chooseVehicleClass}/>
         </div>
       </div>
-      {mode==="LIVE" && <Horizon model={context.model}/>}
-      {restoreNotice && <div role="status" className="error flex items-center gap-3"><TriangleAlert size={18}/>{restoreNotice}
+      {!scenarioMode && restoreNotice && <div role="status" className="error flex items-center gap-3"><TriangleAlert size={18}/>{restoreNotice}
         <button onClick={()=>setRestoreNotice("")}>Dismiss</button></div>}
-      {model.notice.startsWith("Saved date") && <div role="status" className="error flex items-center gap-3"><TriangleAlert size={18}/>{model.notice}</div>}
-      {returnNeedsReview && tab!==1 && <div role="status" className="error flex items-center gap-3"><TriangleAlert size={18}/>
+      {!scenarioMode && model.notice.startsWith("Saved date") && <div role="status" className="error flex items-center gap-3"><TriangleAlert size={18}/>{model.notice}</div>}
+      {!scenarioMode && returnNeedsReview && tab!==1 && <div role="status" className="error flex items-center gap-3"><TriangleAlert size={18}/>
         Your selected return needs review.<button onClick={()=>openTab(1)}>Review return</button></div>}
-      {error && <div role="alert" className="error flex items-center gap-3"><TriangleAlert size={18}/>{error}
+      {!scenarioMode && error && <div role="alert" className="error flex items-center gap-3"><TriangleAlert size={18}/>{error}
         <button disabled={!!busy} onClick={model.retry}>Retry</button></div>}
-      <section id="crossing" tabIndex={-1} data-slot={slot} data-verdict={signal ?? "LOADING"} className={"hero panel " + signal} aria-live="polite">
+      {scenarioMode && scenarioForecast ? <div id="crossing" className="scenarioHeroSlot">
+        <ScenarioHero forecast={scenarioForecast} vehicleClass={vehicleClass}
+          hourOffset={scrubHour} selectedCheckpoint={selectedCheckpoint} setSelectedCheckpoint={setSelectedCheckpoint}
+          reversed={trip.reversed}
+          onNavigate={target=>openScenarioTab(target==="lens" ? 2 : 1, target==="simulator" ? "trip" : target==="map" ? "map" : undefined)}/>
+      </div> : <>
+      <section id="crossing" tabIndex={-1} data-slot={slot} data-verdict={head?.isStale ? "STALE_LKG" : model.elapsed ? "REVIEW" : signal ?? (busy ? "LOADING" : "UNAVAILABLE")} className={"hero panel " + signal} aria-live="polite">
         <div className="heroScene">
         <Range start={trip.start} sweep={sweep} head={shown} highlight={highlight} active={tab===0 ? selected ?? hover : undefined}
           selected={selected} latestOnly={peek} quiet={signal==="STALE_LKG"}
@@ -414,12 +578,13 @@ function App() {
             setDrawer(selected===index ? undefined : index);
           }}/>
         <div className="story">
-          {preview ? <div className="previewHead"><b>History preview · Retrospective check{!preview.archived && " · Browser recalculation"}</b>
-            <button onClick={()=>showStop(last)}>Back to latest</button></div> : <ForecastContext model={model}/>}
+          {preview ? <div className="previewHead"><b>{preview.archived ? "Past forecast" : "Recalculated preview"} · {heroDateLabel}</b>
+            <button onClick={()=>showStop(last)}>Back to latest</button></div> : <ForecastContext model={model} date={date} dayIndex={heroDayIndex} localFixture={receiptStateInfo.local} onRoadAccess={()=>setRoadOpen(true)}/>}
           <div className="historyReading" key={shown?.runTimeUtc}>
           <div className="signal" key={vehicle}><strong>{title}</strong>{reason && <span>{reason}</span>}</div>
           <p>{playingRuns && !head ? "Preparing the first forecast for this crossing…" : preview && head ? names[historyPoint(head)]+" · "+shown!.checkpoints[historyPoint(head)]!.snowfallCm.toFixed(2)+" cm snow. Portal low "+shown!.metrics.minPortalTempC.toFixed(1)+"°C." : cause(model,trip,shown,adjusted)}</p>
           </div>
+          {shown && <ThresholdGauge snowCm={shown.metrics.maxPortalSnowfallCm} vehicle={vehicle}/>}
           <div className="sceneAction">
           {preview ? <button className="returnLatest" onClick={()=>showStop(last)}>Switch to latest to play/copy</button>
           : comparison && !busy && !error && signal!=="STALE_LKG" ?
@@ -427,73 +592,114 @@ function App() {
               <b>{comparison.value}</b><small>{windows[comparison.from]!.name} → {windows[slot]!.name} · Forecast</small>
               <button type="button" onClick={()=>setComparison(undefined)}>Dismiss</button>
             </div>
-          : alternative && !busy ? <button className="alternative" onClick={()=>recommend(alternative.slot)}>
+          : alternative && !busy && (signal === "HOLD" || signal === "CAUTION") && alternative.signal === "GO" ? <button className="alternative" onClick={()=>recommend(alternative.slot)}>
             <span className="alternativeCopy">
-              <small>{alternative.signal==="GO" ? "Best window" : "Alternative window"}</small>
+              <small>Best window</small>
               <span>{windows[alternative.slot]!.name} {windows[alternative.slot]!.time} is <b className={alternative.signal}>{alternative.signal}</b></span>
             </span>
             <span className="alternativeArrow" aria-hidden="true"><ArrowRight size={18}/></span>
-          </button> : head ? <div className="slotLabel"><Clock3 size={15}/>{windows[slot]!.name} · {windows[slot]!.time} IST</div> : null}
+          </button> : null}
           </div>
-          <div className="heroActions">
-            <Controls brief={brief}/>
-            <div className="heroSecondary">
-              <button className="heroSecondaryButton" type="button" onClick={()=>openTab(1)}><CalendarClock size={16}/>Plan return</button>
-              <details className="heroMore">
-                <summary><ChevronDown size={15} aria-hidden="true"/>More</summary>
-                <div className="heroMoreMenu">
-                  <button disabled={!head || !!preview} onClick={()=>setRules(true)} aria-haspopup="dialog"><Info size={16}/>Rules</button>
-                  {head && !preview && !head.isStale && !model.elapsed && (mode==="LIVE" || (mode==="REPLAY" && model.session)) &&
-                    <button onClick={()=>setWatch(true)} aria-haspopup="dialog">Watch window</button>}
-                </div>
-              </details>
-            </div>
+          <div className="heroActions cleanActions">
+            {audioAvailable ? <div className="heroAudioGroup">
+              <button type="button" className="heroActionBtn heroListen" disabled={!!brief.pending}
+                aria-label={brief.playing ? "Pause audio" : "Play audio"} onClick={()=>void brief.listen(brief.language)}>
+                {brief.playing ? <Pause size={15} aria-hidden="true"/> : <Play size={15} aria-hidden="true"/>}{brief.playing ? "Pause" : "Listen"}
+              </button>
+              <div className="heroLangToggle" role="group" aria-label="Brief language" data-language={brief.language}>
+                <button type="button" aria-label="English" aria-pressed={brief.language==="en"} onClick={()=>brief.setLanguage("en")}>EN</button>
+                <button type="button" lang="hi" aria-label="Hindi" aria-pressed={brief.language==="hi"} onClick={()=>brief.setLanguage("hi")}>हि</button>
+              </div>
+            </div> : <button type="button" className="heroActionBtn"
+              onClick={()=>openTab(1,"brief")}><AudioLines size={15} aria-hidden="true"/>Read brief</button>}
+            <button type="button" className="heroActionBtn" onClick={()=>openTab(1)}><CalendarClock size={15} aria-hidden="true"/>Plan return</button>
+            <button type="button" className="heroActionBtn" aria-label="Share / WhatsApp" disabled={!head || !!busy} onClick={()=>setShareOpen(true)}>
+              <Share2 size={15} aria-hidden="true"/>Share</button>
+            <button type="button" className="heroActionBtn heroSave" aria-pressed={saved} disabled={saveDisabled}
+              onClick={saveCurrentTrip}>{saved ? <Check size={15} aria-hidden="true"/> : <Bookmark size={15} aria-hidden="true"/>}{saved ? "Saved" : "Save"}</button>
+            <button type="button" className="heroInfoBtn" aria-label="Planning rules" title="Planning rules"
+              disabled={!head || !!preview} onClick={()=>setRules(true)}><Info size={16} aria-hidden="true"/></button>
           </div>
         </div>
         </div>
         <div className="historySlot">{head && <ForecastHistory forecast={head} index={preview ? stop! : last} choose={showStop}
           disabled={!!busy || head.isStale || model.elapsed}/>}</div>
       </section>
-      <ProofReceipt model={model} openProof={()=>openTab(3)}/>
-      <TripTools context={context}/>
-      <AudioPanel brief={brief} inDriver={tab===2}/>
+      {mode==="LIVE" && <Horizon model={context.model} previewSignal={preview?.decision.signal}/>}
+      <AudioPanel brief={brief} inDriver/>
+      </>}
       {rules && <Rules model={model} close={()=>setRules(false)}/>}
       {shortcuts && <ShortcutHelp close={()=>setShortcuts(false)}/>}
       {watch && <Watch model={model} close={()=>setWatch(false)}/>}
-      <nav className="tabs" aria-label="Crossing tools">
-        {tabs.map(([label,Icon],i)=><button key={label} aria-pressed={tab===i} onClick={event=>{
-          openTab(i);
-          event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});
-        }}>
-          <Icon className="tabIcon" size={17} aria-hidden="true"/>{label}
-        </button>)}
-        <button type="button" className="expeditionLogTrigger" aria-pressed={tab===3} onClick={event=>{
-          openTab(3);
-          event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});
-        }}>
-          <Cloud className="tabIcon" size={16} aria-hidden="true"/>Expedition Log<Publication model={model}/>
+      <div className="navTrustBar">
+        <nav className="tabs" aria-label="Crossing tools">
+          {NAV_TABS.map(([label,Icon],i)=>{
+            if (!scenarioMode && (i === 2 || i === 3)) return null;
+            return <button key={label} type="button" aria-label={label} aria-pressed={tab===i} onClick={event=>{
+              if (scenarioMode) openScenarioTab(i); else openTab(i);
+              event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});
+            }}>
+              <Icon className="tabIcon" size={17} aria-hidden="true"/>
+              <span className="tabLabel">{label}</span>
+            </button>;
+          })}
+        </nav>
+        <button type="button" className="proofPill" data-state={receiptStateInfo.confirmed ? "verified" : "preview"}
+          aria-haspopup="dialog" aria-label={`${receiptPillLabel} — open Audit and Proof drawer`} onClick={()=>setAuditOpen(true)}>
+          <ShieldCheck size={15} aria-hidden="true"/>Audit &amp; Proof<span> · {receiptPillLabel}</span><ChevronDown size={14} aria-hidden="true"/>
         </button>
-      </nav>
-      {preview && <p className="latestContext">Latest published forecast below · Preview applies to the hero only</p>}
-      {tab===0 && <Matrix order={trip.order} model={{...context.model,setSlot:choose}} peek={peek && canPeek} setPeek={setPeek} hover={setHover} index={drawer}
-        inspect={setDrawer}/>}
-      {tab===1 && <Planner trip={trip} back={returnLeg?.slot ?? 3} setBack={next=>setReturn(date,next)} model={{...context.model,setSlot:choose}} context={context}/>}
-      {tab===2 && head && <Driver head={head} brief={brief}/>}
-      {tab===3 && <div className="expeditionLog">
-        <div className="expeditionBar">
-          <button type="button" className="backToTools" onClick={()=>openTab(lastTravelerTab.current)}><ArrowLeft size={16} aria-hidden="true"/>Back to crossing tools</button>
-          <span>Proof trail · Step Functions &amp; S3</span>
+      </div>
+      {tab===0 && (scenarioMode && scenarioForecast ? <ScenarioOverview forecast={scenarioForecast} vehicleClass={vehicleClass} hourOffset={scrubHour}
+          setHourOffset={setScrubHour} selectedCheckpoint={selectedCheckpoint} setSelectedCheckpoint={setSelectedCheckpoint}
+          reversed={trip.reversed}/> : <>
+          {preview && <p className="latestContext">Latest published forecast below · Preview applies to the hero only</p>}
+          <Matrix order={trip.order} model={{...context.model,setSlot:choose}} peek={peek && canPeek} setPeek={setPeek} hover={setHover} index={drawer}
+            inspect={setDrawer}/>
+        </>)}
+      {tab===1 && <div className="localTools">
+        <div className="localToolTabs" role="group" aria-label="Trip and map tools">
+          {tripToolOptions.map(({id,label,Icon}) => <button key={id} type="button" aria-pressed={tripTool===id}
+            onClick={()=>setTripTool(id)}><Icon size={15} aria-hidden="true"/>{label}</button>)}
         </div>
-        <Proof model={model} cache={brief.cache}/>
+        {tripTool==="trip" && (scenarioMode && scenarioForecast
+          ? <TripSimulator forecast={scenarioForecast} vehicleClass={vehicleClass}
+              direction={direction} setDirection={changeDirection}/>
+          : <Planner trip={trip} back={returnLeg?.slot ?? 3} setBack={next=>setReturn(date,next)} model={{...context.model,setSlot:choose}} context={context}/>)}
+        {tripTool==="map" && scenarioMode && scenarioForecast && <CorridorMap forecast={scenarioForecast}
+          vehicleClass={vehicleClass} hourOffset={scrubHour}
+          selectedCheckpoint={selectedCheckpoint} setSelectedCheckpoint={setSelectedCheckpoint}/>}
+        {tripTool==="brief" && !scenarioMode && (head ? <Driver head={head} brief={brief}/>
+          : <section className="panel simulationGate" role="status"><div className="simulationGateHead">
+              <h2>Driver brief</h2><p>A verified live forecast is required to generate the driver brief.</p>
+            </div></section>)}
       </div>}
+      {tab===2 && scenarioMode && scenarioForecast && <SnowLens forecast={scenarioForecast}
+        vehicleClass={vehicleClass} hourOffset={scrubHour}
+        setHourOffset={setScrubHour} selectedCheckpoint={selectedCheckpoint} setSelectedCheckpoint={setSelectedCheckpoint}/>}
+      {tab===3 && scenarioMode && scenarioForecast && <FieldSensor forecast={scenarioForecast}
+        selectedCheckpoint={selectedCheckpoint} setSelectedCheckpoint={setSelectedCheckpoint}
+        hourOffset={scrubHour} vehicleClass={vehicleClass}/>}
+      {tab===4 && <ArchitectureFinOps/>}
       <footer>
-        <div><a href="https://hplahaulspiti.nic.in/road-status/" target="_blank" rel="noopener noreferrer">District road status ↗</a>
-          <span>·</span><a href="https://hplahaulspiti.nic.in/lahaul-spiti-police/" target="_blank" rel="noopener noreferrer">Himachal Police ↗</a>
-          <span>·</span><button type="button" onClick={()=>setShortcuts(true)}>Keyboard shortcuts</button></div>
-        <div>ECMWF IFS HRES · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Data via Open-Meteo ↗</a></div>
+        <div className="footerInner">
+          <span>ECMWF IFS HRES · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Data via Open-Meteo ↗</a></span>
+          <div>
+            <a href="https://hplahaulspiti.nic.in/road-status/" target="_blank" rel="noopener noreferrer">Official Road Status ↗</a>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick={()=>setShortcuts(true)}>Keyboard shortcuts</button>
+          </div>
+        </div>
       </footer>
     </main>}
     {account && <AccountPanel context={context} close={()=>setAccount(false)}/>}
+    <ShareBriefDialog open={shareOpen} onClose={()=>setShareOpen(false)} preview={brief.content?.share ?? ""} link={tripLink(selection, window.location.href) ?? ""}/>
+    <RoadAccessDialog open={roadOpen} onClose={()=>setRoadOpen(false)} selection={selection}/>
+    <AuditProofDrawer open={auditOpen} onClose={()=>setAuditOpen(false)} model={model} cache={brief.cache} selection={selection} trip={trip} profile={profile} preview={!!preview}/>
+    <CopilotDrawer open={copilotOpen} setOpen={setCopilotOpen} scenarioForecast={scenarioForecast}
+      forecastContext={copilotForecastContext} contextLabel={copilotContextLabel}
+      vehicleClass={vehicleClass} setVehicleClass={chooseVehicleClass}
+      checkpointId={selectedCheckpoint} setCheckpointId={setSelectedCheckpoint}
+      hourOffset={scenarioMode ? scrubHour : slot * 3} setHourOffset={setScrubHour}/>
   </>;
 }
 

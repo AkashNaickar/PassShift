@@ -1,0 +1,669 @@
+/* Restrained alpine instruments: obsidian ink, white surfaces, semantic signal colour only. */
+
+/* 1. Dynamic freezing-level isotherm in the hero range illustration. */
+.freezeBand {
+  transition: transform var(--ps-slow, 240ms) cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.freezeLine {
+  stroke: var(--ps-hold, #b42318);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.85;
+  filter: none;
+}
+.freezeVeil { pointer-events: none; opacity: 0.5; }
+.freezePill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  padding: 4px 8px;
+  border: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: var(--ps-secondary, #334155);
+  font: 600 10.5px/1.3 var(--ps-font-mono, monospace);
+  letter-spacing: 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.freezePill[data-kind="below"],
+.freezePill[data-kind="above"] {
+  background: #ffffff;
+  color: var(--ps-secondary, #334155);
+  border-color: var(--ps-line, rgba(11, 18, 30, 0.08));
+}
+
+/* 2. Distance-to-flip snow gauge. */
+.hero .thresholdGauge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px 12px;
+  width: min(100%, 384px);
+  margin: 4px 0;
+  color: var(--ps-ink, #0b121e);
+  pointer-events: auto;
+}
+.thresholdPlot {
+  position: relative;
+  height: 34px;
+  min-width: 0;
+}
+.thresholdTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: #e2e8f0;
+  box-shadow: none;
+}
+.thresholdFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--ps-ink, #0b121e);
+  opacity: 0.85;
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.thresholdGauge[data-signal="GO"] .thresholdFill { background: var(--ps-go, #067647); }
+.thresholdGauge[data-signal="CAUTION"] .thresholdFill { background: var(--ps-caution, #b54708); }
+.thresholdGauge[data-signal="HOLD"] .thresholdFill { background: var(--ps-hold, #b42318); }
+.thresholdLimit {
+  position: absolute;
+  bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: left 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.thresholdLimit i {
+  display: block;
+  width: 1px;
+  height: 14px;
+  border-radius: 0;
+  background: #94a3b8;
+  box-shadow: none;
+}
+.thresholdLimit b {
+  position: absolute;
+  bottom: 17px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ps-muted, #64748b);
+  font: 600 9.5px/1.1 var(--ps-font-ui, sans-serif);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.thresholdCaution i { background: var(--ps-caution, #b54708); }
+.thresholdCaution b { color: var(--ps-caution, #b54708); }
+.thresholdHold i { background: var(--ps-hold, #b42318); }
+.thresholdHold b { color: var(--ps-hold, #b42318); }
+.thresholdNeedle {
+  position: absolute;
+  bottom: 1px;
+  width: 3px;
+  height: 20px;
+  border: 1.5px solid #ffffff;
+  border-radius: 1px;
+  background: var(--ps-ink, #0b121e);
+  box-shadow: 0 0 0 1px var(--ps-ink, #0b121e);
+  transform: translateX(-50%);
+  transition: left 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.thresholdMargin {
+  padding-bottom: 2px;
+  color: var(--ps-secondary, #334155);
+  font: 600 11.5px/1.3 var(--ps-font-mono, monospace);
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* 3. Revision ghost-track bars in Forecast changes. */
+@media (min-width: 801px) {
+  .gridTable .row .trend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+.place .spine:not([data-signal])::before { background: #64748b; box-shadow: none; }
+.labels .latest::before,
+.value.latest::before { background: #f8fafc; }
+.matrixTop .temperatureFull { display: inline; }
+.matrixTop .temperatureShort { display: none; }
+.revisionTrack {
+  display: block;
+  width: 76px;
+  height: 34px;
+  margin: auto;
+  overflow: visible;
+  color: var(--ps-secondary, #334155);
+  --rev-tone: var(--ps-go, #067647);
+}
+.revisionTrack[data-signal="CAUTION"] { --rev-tone: var(--ps-caution, #b54708); }
+.revisionTrack[data-signal="HOLD"] { --rev-tone: var(--ps-hold, #b42318); }
+.revisionTrack .revRail {
+  stroke: #e2e8f0;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.revisionTrack .revBaseline {
+  fill: #94a3b8;
+  stroke: #ffffff;
+  stroke-width: 1.25;
+}
+.revisionTrack .revRing {
+  fill: #ffffff;
+  stroke: #64748b;
+  stroke-width: 1.5;
+}
+.revisionTrack .revLatest {
+  fill: var(--rev-tone);
+  stroke: #ffffff;
+  stroke-width: 1.25;
+}
+.revisionTrack .revFlipBar {
+  stroke: var(--rev-tone);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+.revisionTrack .revArrow { fill: var(--rev-tone); }
+.revisionTrack .revSegment { stroke-width: 2.25; stroke-linecap: round; }
+.revisionTrack line.revRise { stroke: var(--ps-caution, #b54708); }
+.revisionTrack line.revDrop { stroke: var(--ps-hold, #b42318); }
+.revisionTrack polygon.revArrow.revRise { fill: var(--ps-caution, #b54708); }
+.revisionTrack polygon.revArrow.revDrop { fill: var(--ps-hold, #b42318); }
+.revisionTrack .revConnector {
+  stroke: #94a3b8;
+  stroke-width: 1.25;
+  stroke-dasharray: 2 2;
+}
+.revisionTrack.track-whipsaw .revLatest { fill: var(--ps-caution, #b54708); }
+.gridTable .trend { transition: opacity var(--ps-base, 180ms) ease; }
+
+/* 4. Daylight strip and dwell bracket on the Windows tab. */
+.daylightRibbon {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+.daylightMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ps-muted, #64748b);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.daylightMeta b {
+  color: var(--ps-ink, #0b121e);
+  font: 600 12px/1.2 var(--ps-font-mono, monospace);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.daylightMeta small { color: var(--ps-muted, #64748b); font-size: 11px; letter-spacing: 0; text-transform: none; }
+.daylightSegments {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: none;
+  gap: 0;
+}
+.daylightSegments button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 8px 6px;
+  border: 0;
+  border-right: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  border-radius: 0;
+  background: #ffffff;
+  color: var(--ps-secondary, #334155);
+  font: 600 12.5px/1 var(--ps-font-mono, monospace);
+  text-shadow: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.daylightSegments button:last-child { border-right: 0; }
+.daylightSegments button:hover:enabled { background: #f8fafc; color: var(--ps-ink, #0b121e); }
+.daylightSegments button[aria-pressed="true"] {
+  background: var(--ps-ink, #0b121e);
+  color: #ffffff;
+  box-shadow: none;
+  font-weight: 700;
+}
+.daylightSegments button[aria-pressed="true"] .daylightTime::after { content: none; }
+.daylightSegments button:disabled { opacity: 0.55; }
+.daylightTime { white-space: nowrap; }
+.daylightDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  box-shadow: none;
+}
+.daylightSegments button[data-signal="GO"] .daylightDot { background: var(--ps-go, #067647); }
+.daylightSegments button[data-signal="CAUTION"] .daylightDot { background: var(--ps-caution, #b54708); }
+.daylightSegments button[data-signal="HOLD"] .daylightDot { background: var(--ps-hold, #b42318); }
+.daylightSegments button[aria-pressed="true"] .daylightDot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.4); }
+.daylightDwell { position: relative; min-height: 36px; }
+.daylightDwell:empty { display: none; }
+.dwellBracket {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 30px;
+  overflow: visible;
+}
+.dwellBracket path {
+  fill: none;
+  stroke: #94a3b8;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+.daylightRibbon[data-pair="zero"] .dwellBracket path { stroke: var(--ps-caution, #b54708); }
+.dwellPill {
+  position: absolute;
+  top: 26px;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  padding: 3px 9px;
+  border: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: none;
+  color: var(--ps-secondary, #334155);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.dwellPill.zero {
+  border-color: rgba(181, 71, 8, 0.24);
+  background: var(--ps-caution-soft, #fffaeb);
+  color: var(--ps-caution, #b54708);
+}
+
+/* 5. Corridor signal-zone strip and synchronized audio clause highlight. */
+.signalZone {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.signalZones {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  color: var(--ps-ink, #0b121e);
+  font-size: 11px;
+  scrollbar-width: none;
+}
+.signalZones::-webkit-scrollbar { display: none; }
+.signalZoneItem {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.signalZoneName { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.signalZoneName small { color: var(--ps-muted, #64748b); font-size: 10.5px; font-weight: 500; }
+.signalZoneStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.zone-good .signalZoneStatus { color: var(--ps-go, #067647); }
+.zone-fair .signalZoneStatus { color: var(--ps-caution, #b54708); }
+.zone-none .signalZoneStatus { color: var(--ps-hold, #b42318); }
+.signalBars { display: inline-flex; align-items: end; gap: 1px; height: 9px; }
+.signalBars i { width: 2px; border-radius: 1px; background: currentColor; }
+.signalBars i:nth-child(1) { height: 3px; }
+.signalBars i:nth-child(2) { height: 6px; }
+.signalBars i:nth-child(3) { height: 9px; opacity: 0.35; }
+.signalArrow { flex: none; color: #94a3b8; font-size: 11px; line-height: 1; }
+.signalZoneFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.signalZoneFooter > small { color: var(--ps-muted, #64748b); font-size: 11px; line-height: 1.4; }
+.tunnelStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ps-go, #067647);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tunnelStatus i { width: 6px; height: 6px; border-radius: 50%; background: var(--ps-go, #067647); }
+.tunnelChecking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  color: var(--ps-muted, #64748b);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tunnelAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ps-line-strong, rgba(11, 18, 30, 0.14));
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: none;
+  color: var(--ps-ink, #0b121e);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tunnelAction:hover:enabled { background: #f8fafc; }
+.tunnelAction:disabled { opacity: 0.55; }
+.spin { animation: tunnelSpin 0.9s linear infinite; }
+@keyframes tunnelSpin { to { transform: rotate(360deg); } }
+.tunnelError, .tunnelNote { margin: 0; font-size: 11px; line-height: 1.4; color: var(--ps-caution, #b54708); }
+.tunnelNote { color: var(--ps-muted, #64748b); }
+.scriptClause {
+  border-radius: 3px;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.scriptClause.active {
+  background: rgba(11, 18, 30, 0.07);
+  box-shadow: inset 0 -1px 0 var(--ps-ink, #0b121e);
+  color: var(--ps-ink, #0b121e);
+}
+
+/* 6. X-Ray execution waterfall and DynamoDB predicate diff inspector. */
+.executionWaterfall, .retryWaterfall {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  border-radius: 10px;
+  background: #f8fafc;
+  color: var(--ps-ink, #0b121e);
+}
+.waterfallHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--ps-muted, #64748b);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.waterfallHead span:last-child {
+  color: var(--ps-secondary, #334155);
+  font: 600 11px/1.2 var(--ps-font-mono, monospace);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.waterfallRows { display: grid; gap: 8px; }
+.wfRow {
+  display: grid;
+  grid-template-columns: minmax(104px, 148px) minmax(0, 1fr) 68px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.wfName { font-weight: 600; overflow-wrap: anywhere; }
+.wfTrack {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #e2e8f0;
+  box-shadow: none;
+}
+.wfBar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 4px;
+  border-radius: 3px;
+  background: var(--ps-ink, #0b121e);
+  transition: left 240ms ease, width 240ms ease;
+}
+.wfBar[data-state="preserved"] { background: var(--ps-caution, #b54708); }
+.wfBar[data-state="refused"] { background: var(--ps-hold, #b42318); }
+.wfBar[data-state="pending"] { background: #94a3b8; }
+.wfMs {
+  color: var(--ps-secondary, #334155);
+  font: 500 11px/1.2 var(--ps-font-mono, monospace);
+  text-align: right;
+  white-space: nowrap;
+}
+.retryTimeline {
+  display: flex;
+  align-items: stretch;
+  min-height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  border-radius: 8px;
+  background: #ffffff;
+}
+.retrySegment {
+  display: flex;
+  flex-basis: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-right: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  background: #f8fafc;
+  color: var(--ps-secondary, #334155);
+  font-size: 10px;
+  line-height: 1.2;
+}
+.retrySegment:last-child { border-right: 0; }
+.retrySegment b { font-weight: 600; overflow-wrap: anywhere; }
+.retrySegment small { font: 9.5px/1.2 var(--ps-font-mono, monospace); opacity: 0.8; }
+.retrySegment.state-refused { background: var(--ps-hold-soft, #fef3f2); color: var(--ps-hold, #b42318); }
+.retrySegment.state-retry { background: var(--ps-caution-soft, #fffaeb); color: var(--ps-caution, #b54708); }
+.retrySegment.state-preserved { background: var(--ps-go-soft, #ecfdf3); color: var(--ps-go, #067647); }
+.executionWaterfall.compact, .retryWaterfall.compact { margin: 8px 0 0; padding: 8px; }
+.executionWaterfall.compact .waterfallHead, .retryWaterfall.compact .waterfallHead { display: none; }
+.predicateDiff {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ps-ink, #0b121e);
+  box-shadow: none;
+  color: #f8fafc;
+  font-family: var(--ps-font-mono, monospace);
+}
+.predicateTop { display: grid; gap: 4px; }
+.predicateTitle {
+  color: #cbd5e1;
+  font: 600 10.5px/1.3 var(--ps-font-ui, sans-serif);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.predicateCondition {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font: 500 10.5px/1.45 var(--ps-font-mono, monospace);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.predicateRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 10.5px;
+}
+.predicateSide { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.predicateSide small { color: #94a3b8; font: 600 10px/1.2 var(--ps-font-ui, sans-serif); }
+.predicateSide del { color: #fca5a5; font-weight: 500; text-decoration: line-through; text-decoration-thickness: 1px; }
+.predicateSide.head b { color: #6ee7b7; font-weight: 600; }
+.predicateVs { color: #64748b; }
+.predicateStamp {
+  margin-left: auto;
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fde68a;
+  font: 600 10px/1.3 var(--ps-font-mono, monospace);
+  white-space: nowrap;
+}
+/* 7. Road-vs-grid elevation mini-profile inside the hourly drawer. */
+.elevationProfile {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  border-radius: 10px;
+  background: #ffffff;
+}
+.elevRows { display: grid; gap: 8px; }
+.elevRow {
+  display: grid;
+  grid-template-columns: minmax(112px, 150px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.elevRowLabel {
+  color: var(--ps-muted, #64748b);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.elevTrack {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #e2e8f0;
+}
+.elevBar { display: block; height: 100%; border-radius: 3px; }
+.elevBar.elevRoad { background: var(--ps-ink, #0b121e); }
+.elevBar.elevGrid { background: #94a3b8; }
+.elevValue {
+  color: var(--ps-ink, #0b121e);
+  font: 600 12px/1.2 var(--ps-font-mono, monospace);
+  white-space: nowrap;
+  text-align: right;
+}
+.elevationProfile figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.elevDelta {
+  display: inline-flex;
+  padding: 2px 7px;
+  border: 1px solid var(--ps-line, rgba(11, 18, 30, 0.08));
+  border-radius: 5px;
+  background: #f8fafc;
+  color: var(--ps-secondary, #334155);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.elevationProfile[data-delta="0"] .elevDelta { color: var(--ps-go, #067647); }
+.elevationProfile figcaption small { flex: 1 1 180px; color: var(--ps-muted, #64748b); font-size: 11px; line-height: 1.45; }
+
+@media (max-width: 800px) {
+  .hero .thresholdGauge { width: 100%; max-width: 420px; }
+  .matrixTop .temperatureFull { display: none; }
+  .matrixTop .temperatureShort { display: inline; }
+  .wfRow { grid-template-columns: minmax(86px, 126px) minmax(0, 1fr) 60px; }
+  .retrySegment { padding: 5px 6px; font-size: 9.5px; }
+  .retrySegment small { font-size: 8.5px; }
+}
+
+@media (max-width: 640px) {
+  .freezePill { top: 8px; right: 8px; padding: 3px 6px; font-size: 9.5px; }
+  .hero .thresholdGauge { gap: 4px 8px; margin: 4px 0; }
+  .thresholdMargin { font-size: 11px; }
+  .thresholdLimit b { font-size: 9px; }
+  .daylightMeta small { display: none; }
+  .daylightSegments button { min-height: 48px; font-size: 12px; }
+  .dwellPill { font-size: 11px; padding: 2px 8px; }
+  .signalZones { gap: 4px 6px; }
+  .signalZoneStatus { font-size: 10.5px; }
+  .signalZoneFooter > small { font-size: 11px; }
+  .wfRow { grid-template-columns: minmax(78px, 106px) minmax(0, 1fr) 54px; gap: 6px; font-size: 11px; }
+  .wfMs { font-size: 10px; }
+  .waterfallHead { font-size: 10.5px; }
+  .retryTimeline { min-height: 48px; }
+  .retrySegment { padding: 5px 4px; font-size: 9px; }
+  .retrySegment small { display: none; }
+  .predicateDiff { padding: 10px; }
+  .predicateStamp { margin-left: 0; }
+  .elevationProfile { padding: 10px; }
+  .elevRow { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .elevRowLabel { grid-column: 1; }
+  .elevValue { grid-column: 2; grid-row: 1; }
+  .elevTrack { grid-column: 1 / -1; grid-row: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .freezeBand, .freezePill, .thresholdLimit, .thresholdNeedle, .thresholdFill,
+  .scriptClause, .wfBar, .daylightSegments button { transition: none !important; }
+  .spin { animation: none !important; }
+}

@@ -2,20 +2,22 @@ import { useEffect, useId, useRef, useState } from "react";
 import { windows } from "@passshift/shared/driver";
 import { displaySignalReason } from "@passshift/shared";
 import { verifyArchive } from "./api";
-import { Check, ChevronDown, ChevronRight, Copy, Cloud, CloudDownload, ShieldCheck, ShieldX, TimerReset, Zap } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, Cloud, CloudDownload, ShieldCheck, TimerReset, Zap } from "lucide-react";
 import { formatFreshness, formatRunIST } from "@passshift/shared/traveler";
 import type { Corridor } from "./useCorridor";
 import { isAwsExecutionArn, receiptState } from "./receipt";
 import { JsonViewer, type Kind } from "./Details";
 import { RunReading } from "./Evidence";
 import { returnTrap } from "@passshift/shared/driver";
+import { ExecutionWaterfall, PredicateDiffCard } from "./InstrumentViews";
+import { executionWaterfall } from "./instruments";
 
-export function ProofReceipt({model,openProof}:{model:Corridor;openProof:()=>void}) {
-  return <Receipt key={model.head?.s3DiffKey+":"+model.slot+":"+model.baseline?.decisionDigest} model={model} openProof={openProof}/>;
+export function ProofReceipt({model,openProof,embedded=false}:{model:Corridor;openProof?:(()=>void)|undefined;embedded?:boolean}) {
+  return <Receipt key={model.head?.s3DiffKey+":"+model.slot+":"+model.baseline?.decisionDigest} model={model} openProof={openProof} embedded={embedded}/>;
 }
-function Receipt({model,openProof}:{model:Corridor;openProof:()=>void}) {
+function Receipt({model,openProof,embedded=false}:{model:Corridor;openProof?:(()=>void)|undefined;embedded?:boolean}) {
   const {head,baseline,execution,minutes,session,dated,mode,outcome,busy,error,now} = model;
-  const [open,setOpen] = useState(false);
+  const [open,setOpen] = useState(embedded);
   const [check,setCheck] = useState("");
   const detailsId = useId();
   const state = receiptState({mode,head,execution,outcome,busy,error});
@@ -28,7 +30,7 @@ function Receipt({model,openProof}:{model:Corridor;openProof:()=>void}) {
   async function verify() {
     if (!head || !baseline) return;
     if (state.local) {
-      setCheck("Local fixture preview · AWS S3 verification unavailable");
+      setCheck("Local preview · S3 verification unavailable");
       return;
     }
     setCheck("Checking S3…");
@@ -40,24 +42,24 @@ function Receipt({model,openProof}:{model:Corridor;openProof:()=>void}) {
     }
   }
   const publishedAt = head ? new Date(head.publishedAtUtc).toLocaleString("en-GB",{timeZone:"Asia/Kolkata"})+" IST" : "";
-  return <section className="trustReceipt" aria-label="Forecast receipt" data-state={state.key}>
+  return <section className={"trustReceipt" + (embedded ? " trustReceiptEmbedded" : "")} aria-label="Forecast receipt" data-state={state.key}>
     <div className="receiptSummary">
       <span className="receiptMark" aria-hidden="true"><ShieldCheck size={16}/></span>
       <span className="receiptHeadline">
         <b>{headline}</b>
         {head && <span>{run!.utc.slice(0,3)} run · {freshness}</span>}
       </span>
-      <span className="receiptState" data-state={state.key}><i aria-hidden="true"/>{state.label}</span>
-      <button type="button" className="receiptDisclosure" aria-expanded={open} aria-controls={detailsId} onClick={()=>setOpen(!open)}>
+      <span className="receiptState" data-state={state.key}><i aria-hidden="true"/>{embedded && state.local ? "Local preview" : state.label}</span>
+      {!embedded && <button type="button" className="receiptDisclosure" aria-expanded={open} aria-controls={detailsId} onClick={()=>setOpen(!open)}>
         {open ? "Hide receipt" : "View receipt"}<ChevronDown size={15} aria-hidden="true"/>
-      </button>
+      </button>}
     </div>
-    {open && <div className="receiptDetails" id={detailsId}>
+    {(open || embedded) && <div className={"receiptDetails" + (embedded ? " receiptDetailsEmbedded" : "")} id={detailsId}>
       {head ? <>
         <dl className="receiptFacts">
           <div><dt>Publication time</dt><dd>{publishedAt}{head.isStale && " · Stale"}</dd></div>
           <div><dt>Model run</dt><dd>{run!.date} · {run!.time} IST <small>{run!.utc.slice(0,3)}</small></dd></div>
-          <div><dt>Freshness</dt><dd>{live ? minutes+" min since publication" : "Recorded replay · processed on AWS"}</dd></div>
+          <div><dt>Freshness</dt><dd>{live ? minutes+" min since publication" : state.confirmed ? "Recorded replay · processed on AWS" : state.local ? "Local replay" : "Unverified replay"}</dd></div>
           <div className="receiptWide"><dt>Publication ARN</dt><dd><Identifier label="publication ARN" value={head.executionArn}/></dd></div>
           <div className="receiptWide"><dt>S3 snapshot key</dt><dd><Identifier label="S3 snapshot key" value={head.s3RawKey}/></dd></div>
           <div className="receiptWide"><dt>S3 diff key</dt><dd><Identifier label="S3 diff key" value={head.s3DiffKey}/></dd></div>
@@ -66,9 +68,11 @@ function Receipt({model,openProof}:{model:Corridor;openProof:()=>void}) {
         {!live && <p className="receiptNote">Recorded replay · historical model runs re-evaluated for planning, not live weather.</p>}
         {!state.confirmed && <p className="receiptNote">{state.local ? "Local fixture preview — publication is not confirmed on AWS." : "Publication has not been confirmed against an AWS execution."}</p>}
         <div className="receiptActions">
-          <button type="button" className="receiptAction" disabled={!baseline?.decisionDigest || !!busy || check.startsWith("Checking")} onClick={()=>void verify()}>Check receipt</button>
-          <span role="status" className="receiptCheck">{check || (baseline?.decisionDigest ? "Sealed evidence ready to verify" : "Sealed evidence unavailable")}</span>
-          <button type="button" className="receiptAction receiptOpenLog" onClick={openProof}>Open Expedition Log <ChevronRight size={15} aria-hidden="true"/></button>
+          {!state.local && <>
+            <button type="button" className="receiptAction" disabled={!baseline?.decisionDigest || !!busy || check.startsWith("Checking")} onClick={()=>void verify()}>Check receipt</button>
+            <span role="status" className="receiptCheck">{check || (baseline?.decisionDigest ? "Sealed evidence ready to verify" : "Sealed evidence unavailable")}</span>
+          </>}
+          {!embedded && openProof && <button type="button" className="receiptAction receiptOpenLog" onClick={openProof}>Open Expedition Log <ChevronRight size={15} aria-hidden="true"/></button>}
         </div>
       </> : <p className="receiptNote">{busy ? "Waiting for a verified forecast…" : "No verified forecast is available to inspect."}</p>}
     </div>}
@@ -111,43 +115,6 @@ function DemoWalkthrough({model}:{model:Corridor}) {
       </ul>
     </details>
   </details>;
-}
-
-function Pipeline({execution}: Pick<Corridor,"execution">) {
-  if (!execution?.steps.length) return <div className="trace">Waiting for execution</div>;
-  const { steps, output, failures = [] } = execution;
-  const limited = failures.filter(error => error === "UpstreamRateLimitError").length;
-  const other = failures.filter(error => error !== "UpstreamRateLimitError");
-  return <div className="trace" aria-live="polite">
-    {steps.map((step, i) => {
-      const last = i === steps.length - 1;
-      const fetching = step === "FetchForecast";
-      const running = last && execution.status === "RUNNING";
-      const stale = step === "MarkStaleLKG" && output?.status === "STALE_LKG";
-      const denied = last && (output?.status === "REJECTED_OUT_OF_ORDER" || output?.status === "REJECTED_CONCURRENT_HEAD");
-      const failed = (fetching && steps.includes("MarkStaleLKG")) || denied ||
-        (last && !running && output?.status !== "PUBLISHED" && output?.status !== "BACKFILLED" && !stale);
-      const state = stale ? "preserved" : failed ? "refused" : running ? "pending" : "passed";
-      return <span className={"node " + state} key={step + i}>
-        <span className="stateIcon">{stale ? "⚠" : failed ? "✗" : running ? "…" : <Check size={15} strokeWidth={3} aria-label="Completed"/>}</span>{step}
-        {fetching && limited > 0 && <strong>429 ×{limited}</strong>}
-        {stale && <strong>PRESERVED</strong>}
-      </span>;
-    })}
-    {other.length > 0 && <div className="failures">{other.join(" → ")}</div>}
-  </div>;
-}
-
-function Fence({attempted, current}: {attempted:string; current:string}) {
-  const from = formatRunIST(attempted);
-  const to = formatRunIST(current);
-  return <div className="fence" role="status">
-    <span className="attempt">Attempted <b>{from.utc.slice(0,3)}</b> · {from.date}</span>
-    <span aria-hidden="true">→</span>
-    <span className="held">DynamoDB Fence <b>{to.utc.slice(0,3)}</b> · {to.date}</span>
-    <strong><ShieldX size={16}/>DENIED · FENCE HELD</strong>
-    <strong className="proofStamp">{from.utc.slice(0,3)} REJECTED · {to.utc.slice(0,3)} HEAD HELD</strong>
-  </div>;
 }
 
 function DecisionProof({model,original}:{model:Corridor;original:()=>void}) {
@@ -221,6 +188,7 @@ function Identifier({label,value}:{label:string;value:string}) {
 
 export function Proof({ model, cache }: { model: Corridor; cache:string }) {
   const { head, busy, execution, minutes, act, notice, session, mode, select, trigger, outcome } = model;
+  const demoControls = import.meta.env.VITE_ENABLE_DEMO_CONTROLS === "true";
   const [view, setView] = useState<Kind>();
   const panel = useRef<HTMLElement>(null);
   function test(action:"fault" | "fence" | "race") {
@@ -237,6 +205,8 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
   const raceWinner = model.raceStates.find(lane=>lane.output?.status==="PUBLISHED");
   const raceLoser = model.raceStates.find(lane=>lane.output?.status==="REJECTED_CONCURRENT_HEAD");
   const verifiedRace = raceWinner && raceLoser && raceWinner.executionArn===head?.executionArn;
+  const raceAttempted = raceLoser?.output?.attemptedRunTimeUtc ?? head?.runTimeUtc;
+  const raceCurrent = raceLoser?.output?.currentRunTimeUtc ?? head?.runTimeUtc;
   const local = !!head && !isAwsExecutionArn(head.executionArn);
   const banner = busy || notice || (local ? "Local fixture preview · execution steps are simulated, not an AWS run." :
     outcome==="PUBLISHED" ? "The verified forecast was published to DynamoDB." :
@@ -250,7 +220,7 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
     </div>
     <div className="workflowSummary">
       <p className="outcomeBanner" role="status">{banner}</p>
-      <Pipeline execution={execution}/>
+      <ExecutionWaterfall execution={execution} replay={mode!=="LIVE"} live={mode==="LIVE"}/>
 
     </div>
     <div className="detail proofColumns">
@@ -277,33 +247,60 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
       </section>
       <section className="metadata">
       <h3>Invariant Test Bench</h3>
-      {trigger ? <div><b>Last Trigger ARN</b><Identifier label="trigger ARN" value={trigger.executionArn}/></div> :
-        <p>{model.raceStates.length ? "Last trigger started two concurrent executions." : "Viewing a saved publication."}</p>}
-      <div className="proofButtons flex flex-wrap gap-2">
-        {mode!=="LIVE" && <button disabled={!!busy} onClick={()=>act("play")}>Replay 3 runs on AWS Step Functions</button>}
-        {mode==="LIVE" && <button onClick={()=>act("live")} disabled={!!busy}><CloudDownload size={16}/>Run live ECMWF ingest</button>}
-        <button onClick={()=>test("fault")} disabled={!testsEnabled || !!busy}><Zap size={16}/>Inject upstream 429 fault</button>
-        <button onClick={()=>test("fence")} disabled={!testsEnabled || !head || !!busy}><ShieldCheck size={16}/>Test out-of-order run</button>
-        <button onClick={()=>test("race")} disabled={!testsEnabled || !!busy}>Test concurrent race</button>
-      </div>
-      <p className="testCue">
-        <TimerReset className="shrink-0" size={15}/>
-        <span>Fault &amp; fencing tests run in isolated Replay partitions (<code>MODE#FAULT_TEST</code>).
-          {!testsEnabled && " Switch to Replay to run."}</span>
-        {!testsEnabled && <button className="primary" disabled={!!busy} onClick={()=>select("REPLAY")}>Switch to Replay</button>}
-      </p>
+      {demoControls ? <>
+        {trigger ? <div><b>Last Trigger ARN</b><Identifier label="trigger ARN" value={trigger.executionArn}/></div> :
+          <p>{model.raceStates.length ? "Last trigger started two concurrent executions." : "Viewing a saved publication."}</p>}
+        <div className="proofButtons flex flex-wrap gap-2">
+          {mode!=="LIVE" && <button disabled={!!busy} onClick={()=>act("play")}>{local ? "Replay 3 sample runs" : "Replay 3 runs on AWS Step Functions"}</button>}
+          {mode==="LIVE" && <button onClick={()=>act("live")} disabled={!!busy}><CloudDownload size={16}/>{local ? "Run sample update" : "Run live ECMWF ingest"}</button>}
+          {testsEnabled && <>
+            <button onClick={()=>test("fault")} disabled={!!busy}><Zap size={16}/>Inject upstream 429 fault</button>
+            <button onClick={()=>test("fence")} disabled={!head || !!busy}><ShieldCheck size={16}/>Test out-of-order run</button>
+            <button onClick={()=>test("race")} disabled={!!busy}>Test concurrent race</button>
+          </>}
+        </div>
+        <p className="testCue">
+          <TimerReset className="shrink-0" size={15}/>
+          <span>Fault &amp; fencing tests run in isolated Replay partitions (<code>MODE#FAULT_TEST</code>).
+            {!testsEnabled && " Switch to Replay to run."}</span>
+          {!testsEnabled && <button className="primary" disabled={!!busy} onClick={()=>select("REPLAY")}>Switch to Replay</button>}
+        </p>
+      </> : <p className="testCue">Mutation and fault-injection controls are disabled in this deployment.</p>}
       {outcome==="STALE_LKG" && head?.isStale && rateRetries>0 && <strong className="proofStamp">{`429 FAILED ${rateRetries}× · LKG HELD`}</strong>}
       {outcome === "REJECTED_OUT_OF_ORDER" && execution?.output?.errorCode === "ConditionalCheckFailedException"
         && attempted && current && current === head?.runTimeUtc &&
-        <Fence key={execution.executionArn} attempted={attempted} current={current}/>}
+        <PredicateDiffCard key={execution.executionArn} attempted={attempted} current={current}/>}
       {model.raceStates.length>0 && <div className="raceLanes" aria-label="Concurrent executions">
-        {model.raceStates.map((lane,index)=><div key={lane.executionArn}>
-          <strong>Execution {index+1} · {lane.output?.status ?? lane.status}</strong>
-          <Identifier label={"race execution "+(index+1)+" ARN"} value={lane.executionArn}/>
-          <Pipeline execution={lane}/>
-        </div>)}
-        <b>DynamoDB fence</b>
-        {verifiedRace && <strong className="proofStamp" data-ok="true">CONCURRENT WRITE REJECTED</strong>}
+        {model.raceStates.map((lane,index)=>{
+          const status = lane.output?.status ?? lane.status;
+          const waterfall = executionWaterfall(lane, mode !== "LIVE");
+          const graphLabel = `Execution ${index+1} ${status}: ` + waterfall.segments
+            .map(segment => `${segment.label} ${segment.durationMs} milliseconds ${segment.status}`).join(", ");
+          return <div className="raceLane" key={lane.executionArn} data-status={status}>
+            <div className="raceLaneHead">
+              <strong>Execution {index+1}</strong>
+              <span className="raceOutcome">{status}</span>
+            </div>
+            <Identifier label={"race execution "+(index+1)+" ARN"} value={lane.executionArn}/>
+            <div className="raceGraph" role="img" aria-label={graphLabel}>
+              {waterfall.segments.map(segment => {
+                const short = segment.label === "FetchForecast" ? "Fetch"
+                  : segment.label === "ArchiveSnapshot" ? "Archive"
+                  : segment.label === "ComputeAndPublish" ? "Publish"
+                  : segment.label === "MarkStaleLKG" ? "LKG" : segment.label;
+                return <span key={segment.id} className="raceStep" data-state={segment.status}
+                  style={{ flexGrow: Math.max(1, segment.durationMs) }} title={`${segment.label} - ${segment.durationMs} ms`}>
+                  <i aria-hidden="true"/><span>{short}</span>
+                </span>;
+              })}
+            </div>
+          </div>;
+        })}
+        <div className="raceFence">
+          {verifiedRace && raceAttempted && raceCurrent
+            ? <PredicateDiffCard attempted={raceAttempted} current={raceCurrent} stamp="CONCURRENT WRITE REJECTED"/>
+            : <b>DynamoDB fence</b>}
+        </div>
       </div>}
       </section>
     </div>
