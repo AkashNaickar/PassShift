@@ -66,6 +66,7 @@ describe("Groq copilot phrasal fallback chain", () => {
     });
     expect(body.messages[0].role).toBe("system");
     expect(typeof body.messages[0].content).toBe("string");
+    expect(String(body.messages[0].content)).toContain("PassShift Dispatch");
     expect(body.messages[1].role).toBe("user");
     const userPayload = JSON.parse(body.messages[1].content);
     expect(userPayload).toMatchObject({ language: "en", question: request.query });

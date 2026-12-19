@@ -355,21 +355,21 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
   }
 
   return <>
-    <button type="button" className="copilotFab" aria-label={open ? "Close copilot" : "Open copilot"}
+    <button type="button" className="copilotFab" aria-label={open ? "Close PassShift Dispatch" : "Open PassShift Dispatch"}
       aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
-      <Bot size={18} aria-hidden="true"/><span>Copilot</span>
+      <Bot size={18} aria-hidden="true"/><span>Dispatch</span>
     </button>
     <aside id="copilot-drawer" className="copilotDrawer" aria-label="Bilingual voice copilot" hidden={!open}>
       <header className="copilotHead">
         <div className="copilotHeadTitle">
-          <h2><Bot size={17} aria-hidden="true"/>PassShift Copilot</h2>
+          <h2><Bot size={17} aria-hidden="true"/>PassShift Dispatch</h2>
         </div>
         <div className="copilotHeadActions">
           <div className="copilotLang" role="group" aria-label="Copilot response language">
             <button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
             <button type="button" aria-pressed={language === "hi"} onClick={() => setLanguage("hi")}>हिन्दी</button>
           </div>
-          <button type="button" className="copilotClose" aria-label="Close Copilot" title="Close Copilot" onClick={() => setOpen(false)}><X size={18}/></button>
+          <button type="button" className="copilotClose" aria-label="Close Dispatch" title="Close Dispatch" onClick={() => setOpen(false)}><X size={18}/></button>
         </div>
       </header>
       <div className="copilotBody copilotLog" ref={logRef} aria-live="polite">
@@ -429,7 +429,7 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
         <button type="button" className="copilotMic" aria-label="Push to talk" aria-pressed={listening}
           data-listening={listening} onClick={toggleMic}><Mic size={17} aria-hidden="true"/></button>
         <input type="text" value={query} aria-label="Ask the copilot" maxLength={600}
-          placeholder={language === "hi" ? "सवाल लिखें या माइक दबाएँ…" : "Ask about a crossing, window or hazard…"}
+          placeholder={language === "hi" ? "सवाल लिखें या माइक दबाएँ…" : "Ask Dispatch about a crossing, window, or hazard..."}
           onChange={event => setQuery(event.target.value)} />
         <button type="submit" className="copilotSend" aria-label="Send question" disabled={pending || !query.trim()}>
           {pending ? <LoaderCircle className="spin" size={16} aria-hidden="true"/> : <Send size={16} aria-hidden="true"/>}
