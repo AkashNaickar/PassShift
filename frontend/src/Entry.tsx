@@ -79,10 +79,12 @@ function Welcome({enter}:{enter:(user:Traveler)=>void}) {
   return <main className="entryPage">
     <AlpineStage/>
     <section className="entryStage">
-      <div className="entryBrand"><PortalMark/><span>PassShift</span><small>HIMACHAL PRADESH</small></div>
-      <div className="entryIntro">
-        <h1><span>Before you leave Manali,</span><span>know what's at the portal.</span></h1>
-        <p>Track overnight snowfall shifts across five elevations before you hit the tunnel.</p>
+      <div className="entryTop">
+        <div className="entryBrand"><PortalMark/><span>PassShift</span><small>HIMACHAL PRADESH</small></div>
+        <div className="entryIntro">
+          <h1><span>Before you leave Manali,</span><span>know what's at the portal.</span></h1>
+          <p>Track overnight snowfall shifts across five elevations before you hit the tunnel.</p>
+        </div>
       </div>
       <div className="entryRuler">
         <span>Manali (2,050 m)</span>

@@ -17,6 +17,10 @@
 - [Manrope](https://fontsource.org/fonts/manrope), [IBM Plex Mono](https://fontsource.org/fonts/ibm-plex-mono), [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque) and [Noto Sans Devanagari](https://fontsource.org/fonts/noto-sans-devanagari), distributed by Fontsource under the SIL Open Font License.
 - [ESLint](https://eslint.org/) and [typescript-eslint](https://typescript-eslint.io/) for linting.
 
+## Photography
+
+- Welcome background photograph: [Poon Hill-46-erstes Licht-2013-gje.jpg](https://commons.wikimedia.org/wiki/File:Poon_Hill-46-erstes_Licht-2013-gje.jpg) by Gerd Eichmann, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via Wikimedia Commons. Resized to 2560×1503 and displayed with a dark gradient scrim and CSS color filter on the welcome screen.
+
 ## Open-Source Starter Code / References
 
 Road status and contact links use the [Lahaul and Spiti district administration](https://hplahaulspiti.nic.in/road-status/). No automatic road clearance is inferred.
