@@ -1,0 +1,28 @@
+.briefActions { min-width: 0; }
+.heroActions:has(.briefActions) { flex-wrap:wrap; }
+.heroActions .briefActions { flex:1 1 100%; }
+.heroActions .briefCopyPreview { pointer-events:auto; }
+.heroActions .briefCopyPreview textarea { background:white; }
+.briefQuickControls { flex-wrap: wrap; }
+.briefQuickControls .languageToggle button[aria-pressed=true] { background:var(--tonal); color:var(--ink); border-radius:var(--pill); }
+.briefAudioNotice { display:block; color:var(--secondary); margin-top:8px; font-size:12px; line-height:1.5; }
+.briefCopyPreview { margin-top:10px; color:var(--secondary); font-size:13px; min-width:0; }
+.briefCopyPreview summary { cursor:pointer; font-weight:700; color:var(--glacier); }
+.briefCopyPreview textarea { display:block; width:100%; box-sizing:border-box; padding:12px; resize:vertical; margin:8px 0; border:1px solid var(--line); border-radius:10px; background:var(--tonal); color:var(--ink); font:inherit; line-height:1.5; }
+.briefCopyPreview button,.driverHeading button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; border:1px solid var(--line); padding:8px 14px; border-radius:var(--pill); color:var(--ink); background:white; font-size:13px; font-weight:700; }
+.driverHeading { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.driverHeading p { margin-top:4px; }
+.driverComparison { margin-top:24px; }
+.driver .vehicles [data-selected=true] { outline:2px solid var(--glacier); outline-offset:2px; }
+.driver[data-compact=true] .transcript { padding:20px; font-size:clamp(18px,2vw,24px); }
+.driver[data-compact=true] .transcript b { font-size:14px; }
+.driver[data-compact=true] .controls button { min-height:52px; font-size:16px; }
+.driver[data-compact=true] .controls .playPause { min-width:52px; }
+@media (min-width:801px) {
+  .heroActions:has(.briefActions) { max-width: min(46%, 448px); }
+}
+@media (max-width:560px) {
+  .driverHeading button { min-height:44px; }
+  .briefQuickControls { gap:6px; }
+  .driver[data-compact=true] .playerStatus { flex-basis:100%; }
+}

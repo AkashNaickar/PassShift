@@ -4,16 +4,17 @@ import type { Mode } from "@passshift/shared";
 import { evaluateCorridorForVehicle, type VehicleProfile } from "@passshift/shared/traveler";
 import { execute, race, read, status, wait, type Execution, type Head, type Input } from "./api";
 import { horizonDates } from "./history";
+import type { CorridorSelection } from "./tripContext";
 
 type Action = "play" | "live" | "fault" | "fence" | "race";
 const cycles = ["6 Dec 5:30 PM", "6 Dec 11:30 PM", "7 Dec 5:30 AM"];
 
-export function useCorridor() {
-  const [mode, setMode] = useState<Mode>("REPLAY");
+export function useCorridor(initial:CorridorSelection = {}) {
+  const [mode, setMode] = useState<Mode>(initial.mode ?? "LIVE");
   const [slot, changeSlot] = useState(0);
   const [playingRuns, setPlayingRuns] = useState(false);
   const setSlot = (next:number) => { if (!playingRuns) changeSlot(next); };
-  const [vehicle, setVehicle] = useState<VehicleProfile>("2WD");
+  const [vehicle, setVehicle] = useState<VehicleProfile>(initial.vehicle ?? "2WD");
   const [session, setSession] = useState<string>();
   const [head, setHead] = useState<Head | null>(null);
   const [publication, setPublication] = useState<Execution | null>(null);
@@ -32,91 +33,128 @@ export function useCorridor() {
   const primaryDate = dates[0]!;
   const horizonDate = useRef(primaryDate);
 
-  async function guarded(task: () => Promise<void>) {
+  async function guarded(task: () => Promise<void>, request = ++selecting.current) {
     setError("");
     setNotice("");
     try {
       await task();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to read the forecast.");
+      if (request===selecting.current) setError(err instanceof Error ? err.message : "Unable to read the forecast.");
     } finally {
-      setPlayingRuns(false);
-      setBusy("");
-      setAge(Date.now());
+      if (request===selecting.current) {
+        setPlayingRuns(false);
+        setBusy("");
+        setAge(Date.now());
+      }
     }
   }
 
-  function select(next: Mode) {
+  function selectionSlot(current:Head, requested?:number) {
+    return requested!==undefined && current.windows.some(window=>window.slot===requested) ? requested : initialSlot(current.windows,Date.now());
+  }
+
+  function select(next: Mode, requested:CorridorSelection = {}, retry=false) {
     const request = ++selecting.current;
+    const availableDates = horizonDates(Date.now());
+    const requestedDay = next==="LIVE" ? availableDates.indexOf(requested.date ?? "") : 0;
+    const nextDay = Math.max(0,requestedDay);
+    const same = retry && next===mode && nextDay===day && head?.windowDate===requested.date;
     setMode(next);
-    setHorizon([]);
-    setDay(0);
-    setDated(false);
-    setRaceStates([]);
-    setSlot(0);
-    setSession(undefined);
-    setHead(null);
-    setPublication(null);
+    setDay(nextDay);
+    if (!same) {
+      setHorizon([]);
+      setDated(false);
+      setRaceStates([]);
+      changeSlot(requested.slot ?? 0);
+      setSession(undefined);
+      setHead(null);
+      setPublication(null);
+    }
     setTrigger(null);
     setBusy("Loading forecast");
     return guarded(async () => {
-      let today:Head|null = null;
-      const selectionDate = horizonDates(Date.now())[0]!;
+      const selectionDate = availableDates[nextDay]!;
+      let verified:Head|null;
+      let isDated = false;
       if (next==="LIVE") {
-        horizonDate.current = selectionDate;
-        const results = await Promise.allSettled(horizonDates(Date.now()).map(date=>read("LIVE",undefined,date)));
+        horizonDate.current = availableDates[0]!;
+        const results = await Promise.allSettled(availableDates.map(date=>read("LIVE",undefined,date)));
         if (request!==selecting.current) return;
-        const heads = results.map(result=>result.status==="fulfilled" ? result.value : null);
+        const heads = results.map((result,index)=>result.status==="fulfilled" && result.value?.windowDate===availableDates[index] ? result.value : null);
+        verified = heads[nextDay] ?? null;
+        isDated = !!verified;
+        if (!verified && nextDay===0) {
+          const fallback = await read("LIVE");
+          if (fallback?.windowDate===selectionDate) verified = fallback;
+        }
+        if (request!==selecting.current) return;
+        if (!verified && results[nextDay]?.status==="rejected") {
+          heads[nextDay]=same ? head : null;
+          setHorizon(heads);
+          throw results[nextDay].reason;
+        }
+        heads[nextDay]=verified;
         setHorizon(heads);
-        today = heads[0] ?? null;
-      }
-      // Keep the existing date-less serving head as the fallback for today's legacy deployments.
-      let verified = next==="LIVE" ? today : await read(next);
-      const isDated = next==="LIVE" && !!verified;
-      if (!verified && next==="LIVE") {
-        const fallback = await read(next);
-        if (fallback?.windowDate===selectionDate) verified = fallback;
+      } else {
+        verified = await read(next,retry ? session : undefined);
       }
       if (request!==selecting.current) return;
       setDated(isDated);
-      if (verified) changeSlot(initialSlot(verified.windows,Date.now()));
       setHead(verified);
-      if (verified) setPublication(await status(verified.executionArn));
-      if (next==="LIVE" && verified?.windowDate===horizonDates(Date.now())[0]) {
-        setHorizon(heads=>[verified,...heads.slice(1)]);
+      if (verified) {
+        changeSlot(selectionSlot(verified,requested.slot));
+        const evidence=await status(verified.executionArn);
+        if (request===selecting.current) setPublication(evidence);
+      } else {
+        setPublication(null);
+        setError("No verified forecast is available for this date. Retry the forecast request.");
       }
-    });
+      if (next==="LIVE" && requestedDay<0 && requested.date) setNotice("Saved date is outside the forecast horizon. Review today's crossing.");
+    }, request);
   }
 
   function selectDay(index:number) {
-    if (busy || mode!=="LIVE" || index===day) return;
+    if (busy || mode!=="LIVE" || index===day || !dates[index]) return;
+    const request=++selecting.current;
     setDay(index);
+    changeSlot(0);
     setTrigger(null);
     setPublication(null);
     setHead(null);
+    setDated(false);
     setBusy("Loading forecast");
     return guarded(async()=>{
       let current = await read("LIVE",undefined,dates[index]).catch(error=>{
         if (index===0) return null;
+        if (request===selecting.current) setHorizon(heads=>dates.map((_,i)=>i===index ? null : heads[i] ?? null));
         throw error;
       });
+      if (current?.windowDate!==dates[index]) current=null;
       const hasDatedHead = !!current;
       if (!current && index===0) {
         const fallback = await read("LIVE");
         if (fallback?.windowDate===dates[0]) current = fallback;
       }
+      if (request!==selecting.current) return;
       setDated(hasDatedHead);
       setHead(current);
+      setHorizon(heads=>dates.map((_,i)=>i===index ? current : heads[i] ?? null));
       if (current) {
-        changeSlot(initialSlot(current.windows,Date.now()));
-        setPublication(await status(current.executionArn));
-      }
-    });
+        changeSlot(selectionSlot(current));
+        const evidence=await status(current.executionArn);
+        if (request===selecting.current) setPublication(evidence);
+      } else setError("No verified forecast is available for this date. Retry the forecast request.");
+    },request);
+  }
+
+  function retry() {
+    const date=mode==="LIVE" ? dates[day] : head?.windowDate;
+    if (!busy) return select(mode,{...(date ? {date} : {}),slot},true);
   }
 
   useEffect(() => {
     void Promise.allSettled([
-      select("REPLAY"),
+      select(initial.mode ?? "LIVE",initial),
       document.fonts.load('600 12px "Manrope Variable"'),
       document.fonts.load('500 12px "IBM Plex Mono"')
     ]).then(()=>setInitializing(false));
@@ -153,22 +191,28 @@ export function useCorridor() {
       const fresh = action === "play" || action === "race" || (action !== "live" && (!session || !head || (action === "fault" && head.isStale)));
       const id = target === "LIVE" ? undefined : fresh ? crypto.randomUUID() : session;
       const request: Input = { mode: target, ...(id ? { replayId: id } : {}) };
-      if (target !== mode || fresh) {
-        setHead(null);
-        setPublication(null);
-        setTrigger(null);
-      }
-      setMode(target);
-      setSession(id);
+      // Keep the previous published context until the new context has a verified head.
       async function run(input: Input, label: string) {
         setBusy(label);
         setNotice("");
         setTrigger(null);
         const output = await execute(input, setTrigger);
-        const current = await read(target,id,target==="LIVE" && dated ? dates[day] : undefined);
-        if (current && target === "LIVE" && (head?.windowDate !== current.windowDate ||
-          !canPlan(current.windows[slot]!,Date.now()))) setSlot(initialSlot(current.windows,Date.now()));
+        let current = await read(target,id,target==="LIVE" && dated ? dates[day] : undefined);
+        if (target==="LIVE" && (!current || current.windowDate!==dates[day])) current=await read("LIVE",undefined,dates[day]);
+        if (!current || target==="LIVE" && current.windowDate!==dates[day]) throw new Error("Publication completed but the selected forecast is unavailable. Retry the forecast request.");
+        setMode(target);
+        setSession(id);
         setHead(current);
+        if (target==="LIVE" && current.windowDate===dates[day] && !dated) {
+          const dateHead=await read("LIVE",undefined,dates[day]).catch(()=>null);
+          setDated(dateHead?.executionArn===current.executionArn);
+        }
+        if (current.executionArn!==head?.executionArn) setPublication(null);
+        if (target==="LIVE") {
+          setHorizon(heads=>dates.map((_,i)=>i===day ? current : heads[i] ?? null));
+          if (head?.windowDate!==current.windowDate || !current.windows[slot] ||
+            !canPlan(current.windows[slot]!,Date.now())) changeSlot(initialSlot(current.windows,Date.now()));
+        }
         if (output.status === "REJECTED_OUT_OF_ORDER") {
           setNotice(action === "live" ? "Already current · duplicate run rejected" :
             "Older run rejected · " + output.errorCode + " · LATEST unchanged");
@@ -189,7 +233,7 @@ export function useCorridor() {
         const winner = lanes.find(lane=>lane.output?.status==="PUBLISHED");
         const loser = lanes.find(lane=>lane.output?.status==="REJECTED_CONCURRENT_HEAD");
         const current = await read("REPLAY",id);
-        setHead(current);
+        if (current) setHead(current);
         if (winner && loser && current?.executionArn===winner.executionArn) {
           setPublication(winner);
           setNotice("One write published. DynamoDB rejected the competing write.");
@@ -217,8 +261,8 @@ export function useCorridor() {
     ...d, ...evaluateCorridorForVehicle(d, vehicle)
   });
   const selected = windows?.[slot];
-  const view = head && windows && selected ? { ...head, ...selected, windows } : head;
-  const adjusted = baseline?.signal !== view?.signal;
+  const view = head && windows && selected ? { ...head, ...selected, windows } : null;
+  const adjusted = !!baseline && baseline.signal !== view?.signal;
   // An AWS task can finish successfully while DynamoDB correctly rejects its write.
   const execution = trigger ?? publication;
   const result = execution?.output?.status;
@@ -230,7 +274,7 @@ export function useCorridor() {
   const elapsed = !!baseline && !canPlan(baseline,age);
   const remaining = head?.windows.some(d=>canPlan(d,age)) ?? false;
   return { playingRuns, choices, phase, elapsed, remaining, head:view, vehicle, setVehicle, adjusted, baseline, slot, setSlot, now:age, mode, session,
-    select, initializing, selectDay, day, dates, horizon, dated, act, execution, trigger, outcome, error, busy, notice, minutes, raceStates,
+    select, retry, initializing, selectDay, day, dates, horizon, dated, act, execution, trigger, outcome, error, busy, notice, minutes, raceStates,
     published:head };
 }
 export type Corridor = ReturnType<typeof useCorridor>;

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowRight, ArrowRightLeft, ChevronDown, Clock3, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, Cloud } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, ChevronDown, Clock3, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, Cloud, UserRound } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "@fontsource/ibm-plex-mono/latin-500.css";
-import { windows, worstCheckpointIndex, revisionPath, names } from "@passshift/shared/driver";
-import { displaySignalReason } from "@passshift/shared";
+import { windows, worstCheckpointIndex, revisionPath, names, canPlan } from "@passshift/shared/driver";
+import { displaySignalReason, REPLAY_DATE, type Mode, type VehicleProfile } from "@passshift/shared";
 import { evaluateCorridorForVehicle, formatFreshness, formatRunIST } from "@passshift/shared/traveler";
 import { History as ForecastHistory } from "./ForecastHistory";
 import { Horizon, ShortcutHelp, Watch, WindowPicker } from "./CrossingControls";
@@ -18,12 +18,17 @@ import { Planner } from "./Planner";
 import { AudioPanel, Controls, Driver, useBrief } from "./Driver";
 import { useCorridor, type Corridor } from "./useCorridor";
 import { journey, surge, type Direction, type Journey } from "./journey";
+import { useProfile } from "./useProfile";
+import { initialTrip } from "./useTripSession";
+import { tripParams, type TripContext, type TripSelection } from "./tripContext";
+import { AccountPanel } from "./AccountPanel";
+import { TripTools } from "./TripTools";
 import "./style.css";
 import "./landscape.css";
 import "./suite.css";
 import "./planner.css";
 
-const modes = [["LIVE","Live"],["REPLAY","Dec 10 Flip"],["WHIPSAW","Dec 7–9 Whipsaw"]] as const;
+const modes = [["LIVE","Live"],["REPLAY","Dec 10 replay"],["WHIPSAW","Dec 7–9 replay"]] as const;
 const tabs = [
   ["Overview",ChartSpline],["Windows",CalendarClock],["Driver Brief",AudioLines],["AWS Proof",Cloud]
 ] as const;
@@ -88,7 +93,9 @@ function Publication({model}:{model:Corridor}) {
 }
 
 function App() {
-  const model = useCorridor();
+  const profile = useProfile();
+  const [initial] = useState(()=>initialTrip(window.location.search,profile.guest.preferences,Date.now()));
+  const model = useCorridor(initial.selection);
   const [scrolled,setScrolled] = useState(false);
   useEffect(()=>{
     const track = () => setScrolled(window.scrollY > 12);
@@ -96,13 +103,77 @@ function App() {
     window.addEventListener("scroll",track,{passive:true});
     return ()=>window.removeEventListener("scroll",track);
   },[]);
-  const { head, mode, busy, error, select, slot, setSlot, vehicle, setVehicle } = model;
+  const { head, mode, busy, error, slot, vehicle } = model;
+  const [account,setAccount] = useState(false);
   const [rules,setRules] = useState(false);
   const [shortcuts,setShortcuts] = useState(false);
   const [watch,setWatch] = useState(false);
   const [sweep,setSweep] = useState(0);
-  const [direction,setDirection] = useState<Direction>("MANALI_TO_SISSU");
-  const [back,setBack] = useState(3);
+  const [direction,setDirection] = useState<Direction>(initial.selection.direction);
+  const [returnLeg,setReturnLeg] = useState(()=>initial.selection.returnDate && initial.selection.returnSlot!==undefined ?
+    {date:initial.selection.returnDate,slot:initial.selection.returnSlot} : undefined);
+  const [restoreNotice,setRestoreNotice] = useState(initial.notice);
+  const date = head?.windowDate ?? (mode==="LIVE" ? model.dates[model.day]! : REPLAY_DATE);
+  const selection:TripSelection = {mode,date,slot,vehicle,direction,...(returnLeg ? {returnDate:returnLeg.date,returnSlot:returnLeg.slot} : {})};
+  const dirty = useRef(false);
+  const restoredOwner = useRef<string|undefined>(undefined);
+  const hasAccount = useRef(false);
+  const setVehicle = (next:SetStateAction<VehicleProfile>) => { dirty.current=true; model.setVehicle(next); };
+  const setSlot = (next:number) => { dirty.current=true; model.setSlot(next); };
+  function select(next:Mode) {
+    if (next===mode) return;
+    dirty.current=true;
+    setReturnLeg(undefined);
+    setRestoreNotice("");
+    return model.select(next);
+  }
+  function setReturn(next:string|null, nextSlot?:number) {
+    dirty.current=true;
+    setReturnLeg(next && nextSlot!==undefined ? {date:next,slot:nextSlot} : undefined);
+  }
+  function applySelection(next:TripSelection,remember:boolean) {
+    dirty.current=remember;
+    setDirection(next.direction);
+    model.setVehicle(next.vehicle);
+    setReturnLeg(next.returnDate && next.returnSlot!==undefined ? {date:next.returnDate,slot:next.returnSlot} : undefined);
+    setRestoreNotice("");
+    void model.select(next.mode,next,true);
+  }
+  function resume(next:TripSelection) {
+    applySelection(next,true);
+    setAccount(false);
+    setTab(1);
+  }
+  useEffect(()=>{
+    if (profile.session) {
+      hasAccount.current=true;
+      if (profile.status!=="synced" || restoredOwner.current===profile.session.sub || model.initializing || busy) return;
+      restoredOwner.current=profile.session.sub;
+      if (dirty.current || new URLSearchParams(window.location.search).has("mode")) return;
+      const next=profile.preferences.selection;
+      if (next) applySelection({...next,vehicle:profile.preferences.vehicle ?? next.vehicle},false);
+      else if (profile.preferences.vehicle) model.setVehicle(profile.preferences.vehicle);
+      return;
+    }
+    if (hasAccount.current) {
+      hasAccount.current=false;
+      restoredOwner.current=undefined;
+      dirty.current=false;
+      setAccount(false);
+      const guest=initialTrip("",profile.guest.preferences,Date.now()).selection;
+      applySelection({...guest,slot:guest.slot ?? 0},false);
+    }
+  },[profile.session?.sub,profile.status,model.initializing,busy]);
+  useEffect(()=>{
+    if (!dirty.current || model.initializing || busy || profile.status==="loading" || profile.signedIn && profile.status==="error") return;
+    dirty.current=false;
+    profile.setPreferences({vehicle,selection});
+    const url = new URL(window.location.href);
+    if (tripParams.some(key=>url.searchParams.has(key))) {
+      for (const key of [...tripParams,"v","assessment"]) url.searchParams.delete(key);
+      window.history.replaceState(window.history.state,"",url);
+    }
+  },[mode,date,slot,vehicle,direction,returnLeg,busy,model.initializing,profile.status]);
   const trip = journey(direction);
   const [stop,setStop]=useState<number>();
   const last=(head?.comparisonRuns.length ?? 1)-1;
@@ -110,7 +181,6 @@ function App() {
     retrospective(head,stop,vehicle,head.runEvaluations) : undefined;
   const shown=preview?.decision ?? head;
   const adjusted=preview?.adjusted ?? model.adjusted;
-  const brief = useBrief(model,trip,!!preview);
   useEffect(()=>setStop(undefined),[mode,slot,vehicle,direction,head?.runTimeUtc,head?.windowDate,model.session]);
   const [tab,setTab] = useState(0);
   const [peek, setPeek] = useState(false);
@@ -119,6 +189,17 @@ function App() {
   const [comparison,setComparison] = useState<{from:number;value:string}>();
   const {playingRuns} = model;
   const canPeek = (head?.comparisonRuns.length ?? 0) > 1;
+  const context:TripContext = {model:{...model,setSlot,setVehicle,selectDay:index=>{
+    dirty.current=true;
+    return model.selectDay(index);
+  }},trip,selection,profile,preview:!!preview,resume,setReturn,
+    openAccount:()=>setAccount(true),openWatch:()=>setWatch(true),openPlanner:()=>openTab(1),openEvidence:()=>openTab(3)};
+  const brief = useBrief(model,trip,!!preview,context);
+  const returnHead = returnLeg?.date===date ? model.published : model.horizon.find(candidate=>candidate?.windowDate===returnLeg?.date);
+  const returnWindow = returnLeg && returnHead?.windows[returnLeg.slot];
+  const returnNeedsReview = !!returnLeg && !busy && (!head || !returnWindow || !!returnHead?.isStale ||
+    returnLeg.date<date || returnLeg.date===date && returnLeg.slot<=slot ||
+    !canPlan(returnWindow,model.now,returnHead?.isStale) || evaluateCorridorForVehicle(returnWindow,vehicle).signal==="HOLD");
   useEffect(() => {
     setDrawer(undefined);
     setHover(undefined);
@@ -132,11 +213,6 @@ function App() {
     setDrawer(undefined);
     setHover(undefined);
   },[slot]);
-  useEffect(()=>{
-    if (!comparison) return;
-    const timer = setTimeout(()=>setComparison(undefined),4800);
-    return ()=>clearTimeout(timer);
-  },[comparison]);
   function choose(next:number) {
     setComparison(undefined);
     setSlot(next);
@@ -175,8 +251,15 @@ function App() {
     setTab(0);
   }
   function swapDirection() {
+    dirty.current=true;
     setDirection(trip.reversed ? "MANALI_TO_SISSU" : "SISSU_TO_MANALI");
     setSweep(count=>count+1);
+  }
+  function openTab(next:number) {
+    setStop(undefined);
+    setTab(next);
+    setHover(undefined);
+    setDrawer(undefined);
   }
   useEffect(()=>{
     function shortcut(event:KeyboardEvent) {
@@ -200,12 +283,14 @@ function App() {
     return ()=>window.removeEventListener("keydown",shortcut);
   });
   return <>
-    <header data-scrolled={scrolled}><div className="wrap flex items-center justify-between">
+    <header data-scrolled={scrolled}><div className="wrap relative flex items-center justify-between">
       <div className="brand flex items-center gap-2"><img src="/pass.svg" width="40" height="34" alt=""/>PassShift</div>
       <div className="switch" data-mode={mode} role="group" aria-label="Forecast mode">
         {modes.map(([key,label])=><button key={key} disabled={!!busy} aria-pressed={mode===key}
           onClick={()=>{setComparison(undefined);select(key);}}>{key==="LIVE"? <i className="liveDot" aria-hidden="true"/>: <History size={14}/>}{label}</button>)}
       </div>
+      <button className="accountEntry flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold max-sm:absolute max-sm:right-0 max-sm:top-2" type="button" aria-haspopup="dialog" onClick={()=>setAccount(true)}>
+        <UserRound size={18} aria-hidden="true"/>{profile.signedIn ? "My account" : "Sign in"}</button>
     </div></header>
     {model.initializing ? <main className="wrap" key="loading"><p className="panel placeholder" role="status">Loading forecast…</p></main> :
     <main className="wrap" key="forecast">
@@ -229,9 +314,14 @@ function App() {
           </div>
         </div>
       </div>
-      {mode==="LIVE" && <Horizon model={model}/>}
+      {mode==="LIVE" && <Horizon model={context.model}/>}
+      {restoreNotice && <div role="status" className="error flex items-center gap-3"><TriangleAlert size={18}/>{restoreNotice}
+        <button onClick={()=>setRestoreNotice("")}>Dismiss</button></div>}
+      {model.notice.startsWith("Saved date") && <div role="status" className="error flex items-center gap-3"><TriangleAlert size={18}/>{model.notice}</div>}
+      {returnNeedsReview && tab!==1 && <div role="status" className="error flex items-center gap-3"><TriangleAlert size={18}/>
+        Your selected return needs review.<button onClick={()=>openTab(1)}>Review return</button></div>}
       {error && <div role="alert" className="error flex items-center gap-3"><TriangleAlert size={18}/>{error}
-        <button disabled={!!busy} onClick={() => select(mode)}>Retry</button></div>}
+        <button disabled={!!busy} onClick={model.retry}>Retry</button></div>}
       <section id="crossing" tabIndex={-1} data-slot={slot} className={"hero panel " + signal} aria-live="polite">
         <div className="heroScene">
         <Range start={trip.start} sweep={sweep} head={shown} highlight={highlight} active={tab===0 ? selected ?? hover : undefined}
@@ -254,15 +344,17 @@ function App() {
           : comparison && !busy && !error && signal!=="STALE_LKG" ?
             <div className="sceneNote comparisonNote" role="status">
               <b>{comparison.value}</b><small>{windows[comparison.from]!.name} → {windows[slot]!.name} · Forecast</small>
+              <button type="button" onClick={()=>setComparison(undefined)}>Dismiss</button>
             </div>
           : alternative && !busy ? <button className="alternative" onClick={()=>recommend(alternative.slot)}>
             {windows[alternative.slot]!.name} {windows[alternative.slot]!.time} is
             <b className={alternative.signal}>{alternative.signal}</b><ArrowRight size={16}/>
-          </button> : <div className="slotLabel"><Clock3 size={15}/>{windows[slot]!.name} · {windows[slot]!.time} IST</div>}
+          </button> : head ? <div className="slotLabel"><Clock3 size={15}/>{windows[slot]!.name} · {windows[slot]!.time} IST</div> : null}
           </div>
           <div className="heroActions">
             <Controls brief={brief}/>
             <button disabled={!head || !!preview} onClick={()=>setRules(true)} aria-haspopup="dialog"><Info size={16}/>Rules</button>
+            <button type="button" onClick={()=>openTab(1)}><CalendarClock size={16}/>Plan return</button>
             {head && !preview && !head.isStale && !model.elapsed && (mode==="LIVE" || (mode==="REPLAY" && model.session)) &&
               <button onClick={()=>setWatch(true)} aria-haspopup="dialog">Watch window</button>}
           </div>
@@ -271,34 +363,33 @@ function App() {
         <div className="historySlot">{head && <ForecastHistory forecast={head} index={preview ? stop! : last} choose={showStop}
           disabled={!!busy || head.isStale || model.elapsed}/>}</div>
       </section>
+      <TripTools context={context}/>
       <AudioPanel brief={brief} inDriver={tab===2}/>
       {rules && <Rules model={model} close={()=>setRules(false)}/>}
       {shortcuts && <ShortcutHelp close={()=>setShortcuts(false)}/>}
       {watch && <Watch model={model} close={()=>setWatch(false)}/>}
       <nav className="tabs" aria-label="Crossing tools">
         {tabs.map(([label,Icon],i)=><button key={label} aria-pressed={tab===i} onClick={event=>{
-          setStop(undefined);
-          setTab(i);
-          setComparison(undefined);
-          setHover(undefined);
-          setDrawer(undefined);
+          openTab(i);
           event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});
         }}>
           <Icon className="tabIcon" size={17} aria-hidden="true"/>{label}{i===3 && <Publication model={model}/>}
         </button>)}
       </nav>
       {preview && <p className="latestContext">Latest published forecast below · Preview applies to the hero only</p>}
-      {tab===0 && <Matrix order={trip.order} model={{...model,setSlot:choose}} peek={peek && canPeek} setPeek={setPeek} hover={setHover} index={drawer}
+      {tab===0 && <Matrix order={trip.order} model={{...context.model,setSlot:choose}} peek={peek && canPeek} setPeek={setPeek} hover={setHover} index={drawer}
         inspect={setDrawer}/>}
-      {tab===1 && <Planner trip={trip} back={back} setBack={setBack} model={{...model,setSlot:choose}}/>}
+      {tab===1 && <Planner trip={trip} back={returnLeg?.slot ?? 3} setBack={next=>setReturn(date,next)} model={{...context.model,setSlot:choose}} context={context}/>}
       {tab===2 && head && <Driver head={head} brief={brief}/>}
       {tab===3 && <Proof model={model} cache={brief.cache}/>}
       <footer>
         <div><a href="https://hplahaulspiti.nic.in/road-status/" target="_blank" rel="noopener noreferrer">District road status ↗</a>
-          <span>·</span><a href="https://hplahaulspiti.nic.in/lahaul-spiti-police/" target="_blank" rel="noopener noreferrer">Himachal Police ↗</a></div>
+          <span>·</span><a href="https://hplahaulspiti.nic.in/lahaul-spiti-police/" target="_blank" rel="noopener noreferrer">Himachal Police ↗</a>
+          <span>·</span><button type="button" onClick={()=>setShortcuts(true)}>Keyboard shortcuts</button></div>
         <div>ECMWF IFS HRES · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Data via Open-Meteo ↗</a></div>
       </footer>
     </main>}
+    {account && <AccountPanel context={context} close={()=>setAccount(false)}/>}
   </>;
 }
 

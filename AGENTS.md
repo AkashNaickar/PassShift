@@ -35,8 +35,8 @@ Never start feature N+1 until feature N is deployed and verified end-to-end on r
 - After every UI change, verify the affected flow with Playwright MCP and fix console and network errors before calling it done.
 - Update `CREDITS.md` whenever adding a major library or external API.
 
-## Routine tasks
+## Codex workflow
 
-- Use `gpt-6-luna` at low reasoning effort for screenshot capture, scripted browser checks, running predefined tests, and other mechanical tasks when delegation is available. Batch related checks into one request and return paths, counts, and failures.
-- Prefer direct automation when it avoids an extra model call. If Luna is unavailable, use an available low-usage model for routine work.
-- Keep design decisions, visual review, diagnosis, and engineering judgment with the main agent.
+- Use Standard speed with Persistent off. Choose the lightest model that can verify the result. Use Low or Light effort for narrow changes, Medium for normal multi-file work, and High for a specific blocker or risky cross-service change.
+- Keep orchestration in the main chat. Give each fresh worker chat one scoped outcome and its verification criteria. Workers complete their tasks directly without delegating. Batch related mechanical checks and use direct automation where possible.
+- Start with the relevant files and one reproduction when applicable. Make the smallest sound patch, verify the changed behavior, and stop. Report failing test names, relevant error lines, and anything that was not verified.

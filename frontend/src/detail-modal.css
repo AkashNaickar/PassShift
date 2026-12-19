@@ -1,0 +1,31 @@
+/* Shared detail dialogs: hourly checkpoint, JSON viewer, rules, watch and shortcuts. */
+.detailModal {padding:0;overflow:hidden}
+.detailModal .inside {display:flex;flex-direction:column;min-height:0;max-height:90dvh;overflow:auto;padding:0}
+.detailModalHeader {flex:none;padding:18px var(--pad);border-bottom:1px solid var(--line);background:white}
+.detailModalHeader h2 {font-size:18px;font-weight:800;line-height:1.3;outline:none}
+.detailModalHeader h2:focus-visible {outline:2px solid #326398;outline-offset:4px;border-radius:4px}
+.detailModal .jsonActions,.detailModal span[role=status],.detailModal p[role=alert],.detailModal pre {margin-inline:var(--pad)}
+.detailModal span[role=status]:empty {display:none}
+.detailModal pre {margin-block:12px;overflow:auto}
+.detailModal .rules {padding:0 var(--pad) var(--pad)}
+.detailModal .watchForm {padding:0 var(--pad) var(--pad)}
+.detailModal .shortcutList {padding:0 var(--pad) var(--pad)}
+.checkpointModal {width:min(680px,94vw)}
+.checkpointModal .inside {max-height:min(88dvh,760px);overflow:hidden}
+.checkpointModal .expanded {min-height:0;flex:1;overflow:auto;border:0;background:white;animation:none;padding:16px var(--pad)}
+.hourlyScroll {overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:10px;background:white}
+.hourlyScroll:focus-visible {outline:2px solid #326398;outline-offset:2px}
+.hourlyScroll .hourly {min-width:480px;margin:0}
+.hourlyScroll .hourly th,.hourlyScroll .hourly td {padding-inline:8px}
+.checkpointActions {flex:none;display:flex;justify-content:flex-end;gap:8px;padding:12px var(--pad);border-top:1px solid var(--line);background:white}
+.checkpointActions button {min-height:44px;padding:0 18px;border-radius:var(--pill);background:var(--ink);color:white;font-weight:700;font-size:13px}
+.checkpointActions button:hover {background:#1e293b}
+.checkpointActions button:focus-visible {outline:2px solid #326398;outline-offset:2px}
+@media(max-width:640px) {
+  .detailModalHeader {padding:14px 16px}
+  .checkpointModal {width:min(100vw - 16px,680px)}
+  .checkpointModal .inside {max-height:92dvh}
+  .checkpointModal .expanded {padding:12px 16px}
+  .checkpointActions {padding:10px 16px}
+  .checkpointActions button {flex:1}
+}

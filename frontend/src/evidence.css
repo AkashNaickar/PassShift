@@ -1,0 +1,22 @@
+.stabilityExplanation {margin: 0 var(--pad) 12px; border: 1px solid #dae4ec; border-radius: 8px; font-size: 13px; background:#f8fafc; color:#253746}
+.stabilityExplanation summary {padding: 10px 12px; cursor:pointer; font-weight:700}
+.stabilityExplanation summary strong {margin-left:8px; color:#425b70;font-weight:600}
+.stabilityBody {display:grid;grid-template-columns:1fr minmax(200px,1fr);gap:16px;padding:0 12px 12px}
+.stabilityBody p {margin: 0 0 7px;line-height:1.45}
+.evidenceTrend {margin:0;align-self:start}
+.evidenceTrend figcaption {font-weight:700;margin-bottom:6px}
+.evidenceTrend ol {list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.evidenceTrend li {display:grid;grid-template-columns:minmax(110px,1fr) minmax(20px,1fr) auto;gap:6px;align-items:center}
+.trendTrack {height:8px;border-radius:4px;background:#e0e8ef;overflow:hidden}
+.trendTrack i {display:block;background:#28678b;height:100%}
+.evidenceReceipt {display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:#314659;padding:8px 12px;border:1px solid #dbe5ed;background:#f8fafc;border-radius:8px;font-size:12px}
+.evidenceReceipt button {padding:4px 8px;white-space:normal}
+.evidenceReceipt .receiptState {font-weight:700}
+.evidenceDemo {margin:16px 0;padding:12px;border:1px solid #dbe5ed;border-radius:8px;font-size:13px}
+.evidenceDemo summary {font-weight:700;cursor:pointer}
+.evidenceDemo p {margin:8px 0;line-height:1.5}
+.demoReadings {display:grid;gap:6px;margin:8px 0}
+.demoReadings > div {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.demoActions {display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.evidenceDemo li {margin:4px 0}
+@media(max-width:640px){.stabilityBody {grid-template-columns:1fr}.stabilityExplanation summary strong{display:block;margin:4px 0 0}.evidenceTrend li{grid-template-columns:minmax(100px,1fr) 1fr auto}}

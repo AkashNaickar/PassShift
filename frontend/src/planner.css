@@ -4,6 +4,13 @@
 .plannerHeader {justify-content:space-between;gap:4px;flex-wrap:wrap}
 .plannerHeader svg,.ranking summary {color:var(--glacier)}
 .plannerHeader p {margin:0;font-size:13px}
+.plannerConstraints {display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-top:14px}
+.plannerConstraints label {display:grid;gap:4px;min-width:0;flex:1 1 190px;font-size:13px;font-weight:700;color:var(--secondary)}
+.plannerConstraints select,.plannerConstraints button,.clearReturn {border:1px solid var(--line);background:white;color:var(--ink);border-radius:10px;padding:0 12px;min-height:44px;font:inherit}
+.plannerConstraints button,.clearReturn {font-size:12px;font-weight:700}
+.plannerConstraints button {flex:1 1 190px}
+.plannerGapNote {font-size:12px;color:var(--secondary);margin:8px 0 0}
+.plannerTrades>p {margin:0;color:var(--secondary);font-size:13px}
 .slots {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 18px}
 .windowCard {
   display:flex;flex-direction:column;position:relative;min-width:0;align-items:stretch;
@@ -16,13 +23,14 @@
 .windowCard.recommended[aria-pressed=true] {border-top-color:#15803d}
 .windowCard[data-past=true] {opacity:.65}
 .windowCard:hover:enabled {box-shadow:0 4px 14px #16364a1c,inset 0 0 0 1px var(--glacier)}
-.slotTitle {justify-content:space-between;gap:4px;font-weight:650;color:var(--secondary);font-size:13px}
+.slotHeader {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;min-height:22px}
+.slotTitle {gap:6px;font-weight:650;color:var(--secondary);font-size:13px}
 .outTag,.bestTag,.grade,.pausedGrade {font-size:11px;line-height:18px;padding:2px 8px;font-weight:800;border-radius:var(--pill);white-space:nowrap}
-.outTag {position:absolute;top:14px;right:10px;background:#e4edf3;color:#0b121e;gap:3px}
+.outTag {background:#e4edf3;color:#0b121e;gap:3px}
 .outTag svg {stroke-width:3}
 .bestTag {position:absolute;top:-13px;left:12px;letter-spacing:.035em;text-transform:uppercase;background:#15803d;color:white;padding-inline:10px}
 .slotTime {font-size:21px;letter-spacing:-.025em;margin:3px 0 6px}
-.slotVerdict {gap:6px;flex-wrap:wrap;font-size:12px;font-weight:650}
+.slotVerdict {align-items:start;flex-direction:column;gap:4px;font-size:12px;font-weight:650}
 .grade.GO {color:#10682f;background:#d9f6e4}
 .grade.HOLD {color:#a92121;background:#ffe3e1}
 .grade.CAUTION {color:#904006;background:#ffebcb}
@@ -32,6 +40,21 @@
 .readings>span:first-child {border-top:1px solid var(--line);padding-top:10px}
 .readings b,.low {font-weight:700;color:#0b121e;white-space:nowrap}
 .low {display:inline-flex;gap:2px}
+.plannerTrades {display:grid;gap:8px;margin-bottom:18px}
+.plannerTrades>div {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;
+  border-radius:10px;border:1px solid rgba(11,18,30,.07);background:#f8fafc;font-size:13px
+}
+.plannerTrades b {background:#e2e8f0;border-radius:var(--pill);font-size:12px;text-align:center;padding:4px 10px;min-width:116px}
+.plannerTrades>div:first-child b {background:#dcfce7;color:#10682f}
+.plannerTrades span:first-of-type {font-weight:700}
+.plannerTrades span:last-of-type {color:var(--secondary);flex:1}
+.plannerTrades button {
+  white-space:nowrap;font-size:12px;font-weight:700;padding:8px 16px;min-width:140px;
+  background:white;border:1px solid var(--ink);border-radius:var(--pill)
+}
+.plannerTrades>div:first-child button {background:var(--ink);color:white}
+.plannerTrades button:hover:enabled {box-shadow:0 2px 6px #0b121e33}
 .returnLine {gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .returnLine h3 {font-weight:750}
 .returnLine h3 span {font-weight:550;color:var(--secondary)}
@@ -57,7 +80,7 @@
 .takeaway.clear {background:#def7e8;color:#106036}
 .takeaway svg {flex:none}
 .ranking {color:var(--secondary);font-size:13px;margin:6px 0 -8px}
-.ranking summary {gap:6px;min-height:44px;font-weight:650;width:fit-content}
+.ranking summary {gap:6px;min-height:44px;font-weight:650;width:fit-content;padding-right:3px}
 .ranking summary::after {content:"";width:7px;height:7px;border-right:1.5px solid;border-bottom:1.5px solid;
   transform:rotate(45deg);margin-left:3px}
 .ranking[open] summary::after {transform:rotate(225deg)}
@@ -67,6 +90,10 @@
   .tripLine {gap:10px;grid-template-columns:1fr auto 1fr}
 }
 @media(max-width:800px) {
+  .plannerTrades>div {flex-wrap:wrap;gap:8px 12px;justify-content:flex-start}
+  .plannerTrades span:last-of-type {flex-basis:100%}
+  .plannerTrades button {width:100%;min-height:44px}
+
   .tripLine {grid-template-columns:1fr;padding:0}
   .tripLeg:last-child {justify-content:normal}
   .stay {padding-left:10px;border-left:1px solid #afc8d4;margin-left:6px;padding-block:6px}
@@ -76,13 +103,11 @@
   .plannerHeader {display:block}
   .plannerHeader p {font-size:12px;margin-top:4px}
   .slots {column-gap:8px}
-  .windowCard {padding:12px 10px 10px}
-  .windowCard[aria-pressed=true]:not(.recommended) {padding-top:14px}
-  .outTag {top:0;right:0;padding-inline:5px;gap:1px}
+  .windowCard {padding:16px 10px 10px}
+  .outTag {padding-inline:6px;gap:2px}
   .slotVerdict .grade,.slotVerdict .pausedGrade {padding-inline:5px}
   .slotTitle,.readings {font-size:12px}
   .slotTime {font-size:17px}
-  .slotVerdict {position:relative;align-items:start;flex-direction:column;gap:4px}
   .readings {padding-top:8px}
   .readings>span {font-size:11px}
   .readings b,.low {font-size:12px}
@@ -96,9 +121,22 @@
   .tripLeg strong+span {display:flex;align-items:center;gap:3px}
   .takeaway {align-items:start;font-size:12px}
 }
+@media(max-width:510px) {
+  .slotHeader {position:relative}
+  .slotTitle {flex-direction:column;align-items:start;gap:2px}
+  .slotTitle>span {font-size:16px;line-height:22px}
+  .outTag {position:absolute;top:0;right:0}
+  .slotTime {margin-top:0}
+  .plannerTrades>div {display:grid;justify-content:stretch;justify-items:start;gap:6px}
+  .plannerTrades button {margin-top:4px}
+}
 @media(max-width:370px) {
-  .slotVerdict .outTag {position:static;order:1}
   .windowCard {padding-inline:6px}
   .readings>span {flex-wrap:wrap}
   .tripLeg {grid-template-columns:1fr}
+}
+@media(max-width:640px) {
+  .plannerConstraints {gap:8px}
+  .plannerConstraints label,.plannerConstraints button {flex-basis:100%}
+  .returnLine .clearReturn {width:100%}
 }

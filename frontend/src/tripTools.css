@@ -1,0 +1,23 @@
+.tripTools {min-width:0;pointer-events:auto;padding-top:5px}
+.tripToolRow {display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.tripToolRow button {display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:4px 8px;color:#334155;font-size:12px;font-weight:750;border-radius:8px}
+.tripToolRow button:enabled:hover {background:#ffffffd9;color:var(--ink)}
+.tripToolRow small {font-size:11px;color:#92400e;background:#ffedd5;border-radius:6px;padding:3px 5px}
+.tripToolDialog {position:fixed;inset:0;margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid var(--line);border-radius:16px;background:white;color:var(--ink);box-shadow:0 20px 60px #0b121e38;font-size:14px;line-height:1.55}
+.tripToolDialog::backdrop {background:#0f172a66}
+.tripToolDialogHead {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.tripToolDialog h2 {font-size:19px;font-weight:800}
+.tripToolDialogHead button {display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:var(--lake)}
+.tripToolDialog p {margin:10px 0;color:var(--secondary);overflow-wrap:anywhere}
+.tripToolDialog strong {display:block;font-size:14px}
+.tripToolDialog textarea {width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;resize:vertical;min-height:140px;font-size:12px}
+.tripToolDialogActions {display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tripToolDialogActions button,.tripToolDialogActions a {padding:9px 12px;border-radius:8px;background:var(--ink);color:white;font-weight:750;font-size:13px}
+@media (max-width:480px) {
+  .tripToolRow {gap:3px}
+  .tripToolRow button {padding:4px 5px;font-size:11px}
+}
+.tripShareLanguages {display:flex;gap:6px;margin:8px 0}
+.tripShareLanguages button {padding:5px 10px;border-radius:6px;background:var(--lake);font-weight:700}
+.tripShareLanguages button[aria-pressed=true] {background:var(--ink);color:white}
+.tripSavedComparison {border-top:1px solid var(--line);margin-top:14px}

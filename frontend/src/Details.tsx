@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { artifact, type Head } from "./api";
 import { hourRange, names, signed } from "@passshift/shared/driver";
 
 import { formatRunIST } from "@passshift/shared/traveler";
+import "./detail-modal.css";
 
 export { names };
 
@@ -13,20 +14,42 @@ export function RunLabel({ time }: { time: string }) {
     <small>{run.utc}</small></>;
 }
 
-export function Modal({ title, close, action, children }: { title: string; close: () => void; action:ReactNode; children: ReactNode }) {
+function focusable(element: Element | null): element is HTMLElement {
+  return element instanceof HTMLElement && element.isConnected && !element.matches(":disabled,[inert]") &&
+    element.getClientRects().length > 0;
+}
+
+export function Modal({ title, close, action, children, checkpoint = false }: {
+  title: string; close: () => void; action: ReactNode; children: ReactNode; checkpoint?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const dialog = ref.current!;
+    const active = document.activeElement;
+    const checkpointControl = checkpoint ? document.querySelector('button[aria-controls="hourly-detail"]') : null;
+    const opener = active !== document.body && focusable(active) ? active : checkpointControl;
     dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return <dialog ref={ref} onCancel={close} aria-labelledby="detail-title"
+    titleRef.current?.focus({ preventScroll: true });
+    return () => {
+      dialog.close();
+      if (focusable(opener)) opener.focus({ preventScroll: true });
+      else {
+        const fallback = document.querySelector('[aria-label="Forecast mode"] button[aria-pressed="true"]:not(:disabled)');
+        if (focusable(fallback)) fallback.focus({ preventScroll: true });
+        else document.getElementById("crossing")?.focus({ preventScroll: true });
+      }
+    };
+  }, [checkpoint]);
+  return <dialog ref={ref} className={`detailModal${checkpoint ? " checkpointModal" : ""}`}
+    id={checkpoint ? "hourly-detail" : undefined} onCancel={event => { event.preventDefault(); close(); }} aria-labelledby={titleId}
     onClick={e => { if (e.target === e.currentTarget) close(); }}>
     <div className="inside">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="detail-title">{title}</h2>
+      <div className="detailModalHeader flex items-center justify-between gap-2">
+        <h2 ref={titleRef} id={titleId} tabIndex={-1}>{title}</h2>
         {action}
-        <button className="close" aria-label="Close" onClick={close}><X size={20}/></button>
+        <button type="button" className="close" aria-label={checkpoint ? "Close hourly details" : "Close"} onClick={close}><X size={20}/></button>
       </div>
       {children}
     </div>
@@ -42,9 +65,8 @@ export function Hourly({ head, index, close, latestOnly }: { head: Head; latestO
   const temps = point.hours.map(hour=>hour.air);
   const temp = (value:number)=>value.toFixed(1).replace("-","−");
   const shared = grid?.sharedWith.map(id=>head.checkpoints.findIndex(reading=>reading.id===id)).filter(i=>i!==-1).map(i=>names[i]).join(", ");
-  return <div id="hourly-detail" tabIndex={-1} className="expanded" role="region" aria-label={names[index] + " by hour"}>
-    <button className="float-right close" onClick={close} aria-label="Close hourly details"><X size={18}/></button>
-    <b>{names[index]} · Hourly forecast</b>
+  return <Modal title={names[index] + " · Hourly forecast"} close={close} checkpoint action={null}>
+    <div className="expanded">
     <p>{head.mode === "LIVE" ? "Live" : "Historical replay"} · {head.windowDate} · IST · Gusts in km/h</p>
     <div className="hourMetrics">
       <div><small>Window snow</small><b>{point.snowfallCm.toFixed(2)} cm</b></div>
@@ -54,10 +76,11 @@ export function Hourly({ head, index, close, latestOnly }: { head: Head; latestO
     <p className="gridNote">Model grid · {point.grid[0].toFixed(4)}° N, {point.grid[1].toFixed(4)}° E
       {grid ? " · Model elevation "+grid.elevationM.toLocaleString("en-US")+" m · Road minus model "+signed(grid.roadMinusGridM)+" m" : " · Elevation bias unavailable"}
       {shared && " · Shared cell with "+shared}</p>
-    {runs.length>1 && <div className="hourHistory" aria-label="Window snow by forecast run">{runs.map(run=>
-      <div key={run.runTimeUtc}><RunLabel time={run.runTimeUtc}/><b>{run.checkpoints[index]!.snowfallCm.toFixed(2)} cm</b></div>
-    )}</div>}
-    <table className="hourly">
+    {runs.length>1 && <div className="hourHistory" aria-label="Window snow by forecast run">{runs.map(run=>{
+      const {date,time} = formatRunIST(run.runTimeUtc);
+      return <span key={run.runTimeUtc}>{date} {time} · <b>{run.checkpoints[index]!.snowfallCm.toFixed(2)} cm</b></span>;
+    })}</div>}
+    <div className="hourlyScroll" tabIndex={0} role="region" aria-label="Hourly forecast table"><table className="hourly">
       <thead><tr><th>Hour</th>{runs.map(r => <th data-latest={r.runTimeUtc===head.runTimeUtc} key={r.runTimeUtc}><RunLabel time={r.runTimeUtc}/></th>)}</tr></thead>
       <tbody>{hours.map((time, i) => <tr key={time}><th>{hourRange(head.slot,time)}</th>
         {runs.map(r => {
@@ -69,10 +92,12 @@ export function Hourly({ head, index, close, latestOnly }: { head: Head; latestO
         <tr><th>Total snow</th>{runs.map(r =>
           <td key={r.runTimeUtc}>{r.checkpoints[index]!.snowfallCm.toFixed(2)} cm</td>)}</tr>
       </tbody>
-    </table>
+    </table></div>
     <p>Snowfall covers each hour. Air temperature and wind gusts are sampled at the end of each hour.</p>
 
-  </div>;
+    </div>
+    <div className="checkpointActions"><button type="button" onClick={close}>Back to plan</button></div>
+  </Modal>;
 }
 
 export type Kind = "snapshot" | "diff" | "original";
@@ -90,7 +115,7 @@ export function JsonViewer({ head, kind, close }: {
       setCopyStatus("Clipboard unavailable. Select the JSON to copy it.");
     }
   }
-  const tokens = text.split(/("(?:[^"\\]|\\.)*")/g);
+  const tokens = text.split(/("(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)/gi);
   const key = kind === "snapshot" ? head.s3RawKey : kind === "original" ? head.originalDiffKey! : head.s3DiffKey;
   useEffect(() => {
     let active = true;
@@ -106,7 +131,8 @@ export function JsonViewer({ head, kind, close }: {
     </div>
     <span role="status">{copyStatus}</span>
     {error ? <p role="alert">{error}</p> : <pre tabIndex={0}>{text ? tokens.map((part,index)=>index%2===0 ? part :
-      <span key={index} className={tokens[index+1]?.trimStart().startsWith(":") ? "jsonKey" : "jsonValue"}>{part}</span>) :
+      <span key={index} className={!part.startsWith('"') ? "jsonNumber" :
+        tokens[index+1]?.trimStart().startsWith(":") ? "jsonKey" : "jsonString"}>{part}</span>) :
       "Reading from Amazon S3…"}</pre>}
   </Modal>;
 }

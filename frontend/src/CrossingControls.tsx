@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { windows } from "@passshift/shared/driver";
+import { ChevronDown } from "lucide-react";
+import { windowPhase, windows } from "@passshift/shared/driver";
 import { Modal } from "./Details";
 import { watchWindow } from "./api";
 import type { Corridor } from "./useCorridor";
+import { dayLabel, dayRisk, phaseLabel } from "./corridorPresentation";
+import "./crossing-controls.css";
 
-export function WindowPicker({model,choose}:{model:Corridor;choose:(slot:number)=>void}) {
+export function WindowPicker({model,choose,lang="en"}:{model:Corridor;choose:(slot:number)=>void;lang?:"en"|"hi"}) {
   const [open,setOpen] = useState(false);
   const popup = useRef<HTMLDivElement>(null);
   const control = useRef<HTMLButtonElement>(null);
   const {slot, playingRuns, head, choices} = model;
+  const disabled=playingRuns || !!model.busy || !head;
+  const selectedTime=head ? windows[slot]!.time+" IST" : lang==="hi" ? "समय अनुपलब्ध" : "Window unavailable";
+  useEffect(()=>{ if (disabled) setOpen(false); },[disabled]);
   useEffect(()=>{
     if (!open) return;
     popup.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
@@ -24,10 +30,12 @@ export function WindowPicker({model,choose}:{model:Corridor;choose:(slot:number)
     control.current?.focus();
   }
   return <div className="windowStepper">
-    <button aria-label="Previous crossing window" disabled={playingRuns || slot===0} onClick={()=>choose(slot-1)}>‹</button>
-    <button ref={control} aria-label={"Crossing window, "+windows[slot]!.time+" IST"} aria-expanded={open} aria-haspopup="listbox"
-      aria-controls={open ? "window-options" : undefined} disabled={playingRuns} onClick={()=>setOpen(!open)}>{windows[slot]!.time} IST ⌄</button>
-    <button aria-label="Next crossing window" disabled={playingRuns || slot===windows.length-1} onClick={()=>choose(slot+1)}>›</button>
+    <button aria-label="Previous crossing window" disabled={disabled || slot===0} onClick={()=>choose(slot-1)}>‹</button>
+    <button ref={control} aria-label={"Crossing window, "+selectedTime} aria-expanded={open} aria-haspopup="listbox"
+      aria-controls={open ? "window-options" : undefined} disabled={disabled} onClick={()=>setOpen(!open)}>
+      {selectedTime} <ChevronDown size={16} aria-hidden="true"/>
+    </button>
+    <button aria-label="Next crossing window" disabled={disabled || slot===windows.length-1} onClick={()=>choose(slot+1)}>›</button>
     {open && <div ref={popup} id="window-options" className="windowOptions" role="listbox" aria-label="Crossing windows"
       onBlur={event=>{ if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget!==control.current) setOpen(false); }}
       onKeyDown={event=>{
@@ -40,25 +48,29 @@ export function WindowPicker({model,choose}:{model:Corridor;choose:(slot:number)
           options[event.key==="Home" ? 0 : event.key==="End" ? options.length-1 : (current+offset+options.length)%options.length]?.focus();
         }
       }}>
-      {windows.map((window,index)=><button key={window.id} type="button" role="option" aria-selected={index===slot} tabIndex={-1}
+      {windows.map((window,index)=>{ const forecast=head?.windows[index];
+        const phase=forecast && phaseLabel(windowPhase(forecast,model.now),lang);
+        return <button key={window.id} type="button" role="option" aria-selected={index===slot} tabIndex={-1}
         onClick={()=>{choose(index);close();}}>
         <span aria-hidden="true">{["◒","◐","☀","◓"][index]}</span><span>{window.time} IST</span>
         {head?.windows[index] && <><i className="statusDot" data-signal={head.isStale ? undefined : head.windows[index]!.signal}
-          aria-hidden="true"/><span className="sr-only">{head.isStale ? "Stale" : head.windows[index]!.signal}</span></>}
+          aria-hidden="true"/><span className="windowRisk">{head.isStale ? "Stale" : head.windows[index]!.signal}</span></>}
+        {phase && <span className="windowPhase">{phase}</span>}
         {index===choices?.history && <small>Best</small>}
-      </button>)}
+      </button>; })}
     </div>}
   </div>;
 }
 
-export function Horizon({model}:{model:Corridor}) {
-  return <div className="datePills" role="group" aria-label="Live forecast dates">
+export function Horizon({model,lang="en"}:{model:Corridor;lang?:"en"|"hi"}) {
+  return <div className="datePills forecastDates" role="group" aria-label="Live forecast dates">
     {model.dates.map((date,index)=>{
       const forecast = model.horizon[index];
-      const signal = forecast?.isStale ? "Stale" : forecast && ["HOLD","CAUTION","GO"].find(signal=>forecast.windows.some(window=>window.signal===signal));
+      const {name,calendar}=dayLabel(date,index,lang);
+      const risk=dayRisk(forecast,model.vehicle,lang);
       return <button key={date} title={date} disabled={!!model.busy} aria-pressed={model.day===index} onClick={()=>model.selectDay(index)}>
-        <i className="statusDot" data-signal={signal ?? undefined} aria-hidden="true"/>
-        {["Today","+1d","+2d"][index]}<span className="sr-only"> {date} · {signal || "No forecast"}</span>
+        <span className="dateName">{name} <span>{calendar}</span></span>
+        <span className="dateRisk">{risk}</span>
       </button>;
     })}
   </div>;
@@ -66,9 +78,9 @@ export function Horizon({model}:{model:Corridor}) {
 
 export function ShortcutHelp({close}:{close:()=>void}) {
   return <Modal title="Keyboard shortcuts" close={close} action={null}>
-    <dl className="shortcutList">{[["1 / 2 / 3","Choose forecast mode"],["← / →","Step through forecast history"],
+    <dl className="shortcutList">{[["123","Choose forecast mode"],["←→","Step through forecast history"],
       ["R","Swap travel direction"],["V","Switch vehicle profile"],["L","Toggle Latest only"],["?","Show shortcuts"]].map(([key,action])=>
-      <div key={key}><dt><kbd>{key}</kbd></dt><dd>{action}</dd></div>
+      <div key={key}><dt>{Array.from(key!,k=><kbd key={k}>{k}</kbd>)}</dt><dd>{action}</dd></div>
     )}</dl>
   </Modal>;
 }
@@ -98,7 +110,7 @@ export function Watch({model,close}:{model:Corridor;close:()=>void}) {
       {replay ? <p>Isolated replay test sink</p> : <label>Email address <input name="email" type="email" autoComplete="email" required/></label>}
       <label><input type="checkbox" required/> I opt in to alerts for this crossing window.</label>
       <button type="submit" disabled={pending}>{pending ? "Registering…" : "Register watch"}</button>
-      <p role="status">{state}</p>
+      {state && <p role="status">{state}</p>}
     </form>
   </Modal>;
 }

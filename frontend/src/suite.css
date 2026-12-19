@@ -18,7 +18,22 @@
 .planner,.driver,.proof {padding:var(--pad);font-size:14px}
 .planner p,.driver p,.rules p,.proof p,.estimate {margin-top:10px;color:var(--secondary);line-height:1.6}
 .vehicles {display:grid;gap:12px;margin:16px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
-.vehicles div {padding:16px;border-radius:10px}
+.telemetry,.hourMetrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.telemetry>div,.hourMetrics>div {
+  display:grid;align-content:start;gap:3px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px 14px
+}
+:is(.telemetry,.hourMetrics) small {
+  font-size:10.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary)
+}
+:is(.telemetry,.hourMetrics) b {font-size:18px;font-variant-numeric:tabular-nums;font-weight:800}
+:is(.telemetry,.hourMetrics) [data-gust=true] b {color:#b45309}
+.telemetry span {font-size:12px;color:var(--secondary)}
+.hourHistory {display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.hourHistory span {padding:5px 10px;background:white;border:1px solid var(--line);border-radius:var(--pill)}
+.hourHistory b {color:var(--ink)}
+.vehicles div {padding:16px;border-radius:10px;border-left:3px solid #059669}
+.vehicles [data-signal=CAUTION] {border-color:#d97706}
+.vehicles [data-signal=HOLD] {border-color:#dc2626}
 .vehicles b svg,.proofToggle>svg {color:var(--glacier)}
 .vehicles b,.testCue,.evidenceTitle,.proofToggle,.trace,.fence,.fence strong,.node {
   display:flex;align-items:center;gap:10px;flex-wrap:wrap
@@ -28,18 +43,24 @@
 .vehicles b {margin-bottom:8px}
 .vehicles div {background:var(--tonal);color:var(--secondary)}
 .vehicles b {color:var(--ink)}
-.transcript {margin-top:10px;padding:14px;border-radius:12px;background:var(--tonal);color:var(--ink)}
+.scriptProgress {position:absolute;bottom:0;left:0;width:100%;height:2px;accent-color:var(--ink)}
+.scriptProgress::-webkit-progress-bar {background:#e2e8f0}
+.scriptProgress::-webkit-progress-value {background:var(--ink)}
+.transcript {position:relative;overflow:hidden;margin-top:10px;padding:14px;border-radius:12px;background:var(--tonal);color:var(--ink)}
 .transcript b {display:block;font-size:12px;color:var(--glacier);margin-bottom:6px}
 .transcript blockquote {line-height:1.6}
 .driver .controls {margin-top:12px;flex-wrap:wrap}
-.driver .languages,.driver .controls>button {padding-inline:12px;background:var(--tonal);border-radius:var(--pill)}
-.driver .languages {background:var(--glacier)}
-.driver .languages :is(button,span) {color:white}
-.driver .languages button:enabled:hover {color:white}
-.driver .languages button:focus-visible {outline-color:white;outline-offset:-4px}
-.driver .controls>button {color:var(--glacier)}
+.driver .controls>button {padding-inline:12px;background:var(--tonal);border-radius:var(--pill);color:var(--glacier);min-height:44px}
 .driver .controls>button:hover {background:var(--lake)}
-.copyJson {font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.driver .controls .playPause {width:44px;background:var(--ink);color:white}
+.driver .languageToggle {background:var(--ink);border-radius:var(--pill);padding:4px;gap:2px}
+.driver .languageToggle button {color:white;padding:0 12px;border-radius:var(--pill);min-height:36px}
+.driver .languageToggle button[aria-pressed=true] {color:var(--ink);background:white}
+.driver .languageToggle button:focus-visible {outline-color:#60a5fa;outline-offset:-3px}
+.playerStatus {flex:1;color:var(--secondary);font-size:12px}
+.speakingPill {display:inline-flex;align-items:center;gap:8px;border-radius:var(--pill);background:var(--tonal);padding:6px 10px}
+.speakingPill[data-playing=true] {background:#ecfdf5;color:#047857}
+.speakingPill .equalizer {width:26px}
 .driver .ice svg {flex:none}
 .proofToggle {font-size:17px;font-weight:700}
 .proofToggle .outcome {margin-left:auto}
@@ -48,7 +69,28 @@
   color:#334155;font-size:12px;font-weight:700;border-radius:var(--pill);overflow-wrap:anywhere}
 .proof .STALE_LKG,.node strong,.verification {color:#87440c;background:#fff6e7}
 .proof .REJECTED_OUT_OF_ORDER,.verification.MISMATCH,.node.refused {color:#922e27;background:#fff0ef}
-.verification.MATCH {background:#eaf4ef;color:#255c45}
+.proof .proofStamp[data-ok=true] {background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.proof .proofStamp[data-ok=false] {background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+.decisionProof [role=status]:not(:empty) {margin-top:10px}
+.evidenceTitle button,.inside .copyJson {
+  background:white;color:var(--ink);border:1px solid #cbd5e1;border-radius:var(--pill);
+  padding:4px 12px;font-size:12px;font-weight:600;white-space:nowrap
+}
+.evidenceTitle button:hover,.inside .copyJson:hover {background:var(--tonal)}
+.raceLanes {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px;container-type:inline-size}
+.raceLanes .identifier {margin-top:4px}
+.raceLanes .proofStamp {justify-self:start}
+.raceLanes .trace {flex-wrap:nowrap;gap:6px;justify-content:center;margin:6px 0;padding:8px}
+.raceLanes .node {flex-wrap:nowrap;padding:4px 8px;min-height:28px;border-radius:var(--pill);font-size:11px;white-space:nowrap}
+.raceLanes .node+.node::before {width:6px}
+@container (max-width:440px) {
+  .raceLanes .trace {padding:6px 0;border:none;gap:4px}
+  .raceLanes .node {width:auto;padding:4px 3px;font-size:clamp(9px,3cqi,11px);gap:2px}
+  .raceLanes .node+.node::before {width:4px}
+  .raceLanes .node::after {display:none}
+  .raceLanes .stateIcon {width:10px}
+  .raceLanes .stateIcon svg {width:10px}
+}
 .trace {background:linear-gradient(115deg,var(--lake),#e9f6fa);border-radius:10px;padding:12px 16px;margin:16px 0;color:var(--ink)}
 .node+.node:before {content:"→";color:var(--muted)}
 .node {font-weight:650;gap:5px;font-size:13px;overflow-wrap:anywhere}
@@ -94,7 +136,22 @@ dialog::backdrop {background:#0f1b2a66}
 .workflowSummary{min-height:163px}
 .tabs .outcome{min-width:82px;box-sizing:border-box;text-align:center}
 @media(max-width:640px){.workflowSummary{min-height:0}}
-.jsonKey {color:#1e3a8a;font-weight:700}.jsonValue {color:#166534}
+.jsonKey {color:#1e3a8a;font-weight:700}.jsonString {color:#166534}.jsonNumber {color:#a34305}
+dialog:has(.watchForm,.shortcutList) {max-width:440px}
+.watchForm {display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.watchForm p {color:var(--secondary)}
+.watchForm label:has(input[type=email]) {display:grid;gap:6px;font-weight:650}
+.watchForm input[type=email] {
+  width:100%;min-width:0;height:44px;padding:0 12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font-weight:500
+}
+.watchForm label:has(input[type=checkbox]) {display:flex;align-items:center;gap:8px}
+.watchForm input[type=checkbox] {width:16px;height:16px;flex:none}
+.watchForm button[type=submit] {height:44px;background:var(--ink);color:white;border-radius:var(--pill);font-weight:700}
+.shortcutList {display:grid;grid-template-columns:auto 1fr;gap:10px 16px;align-items:center;margin-top:16px}
+.shortcutList>div {display:contents}
+.shortcutList dt {display:flex;gap:4px}
+.shortcutList kbd {background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:2px 7px;font:12px/1.5 monospace}
+.close:focus-visible {outline:2px solid #326398;outline-offset:2px}
 @media(max-width:800px) {
   .audioPanel:not([hidden]) {flex-direction:column;gap:10px}
   .audioPanel audio {width:100%}
@@ -102,7 +159,18 @@ dialog::backdrop {background:#0f1b2a66}
 @media(max-width:640px) {
   .vehicles {gap:8px}
   .vehicles div {padding:12px}
-  .driver .languages {padding:0 4px}
+  .playerStatus {order:1;flex-basis:100%}
+  .playerStatus:empty {display:none}
+  .driver .languageToggle button {padding-inline:8px}
+  .telemetry,.hourMetrics {gap:6px}
+  .telemetry>div,.hourMetrics>div {padding:9px 7px}
+  :is(.telemetry,.hourMetrics) small {letter-spacing:.025em}
+  :is(.telemetry,.hourMetrics) b {font-size:14px}
+  .hourMetrics b {font-size:13px}
+  .proof .trace:not(.raceLanes .trace) .node+.node::before {display:none}
+  .telemetry span {font-size:11px}
+  .hourHistory {display:grid;justify-items:start}
+  .hourHistory span {min-width:180px}
   .driver .controls {justify-content:space-between}
   .driver .controls>button {padding-inline:9px}
   .trace {gap:7px;margin:12px 0}

@@ -1,0 +1,14 @@
+.forecastDates {align-items:stretch}
+.forecastDates button {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:44px;padding-block:6px;line-height:1.25;border-radius:12px}
+.forecastDates .dateName {font-weight:700;font-size:13px;white-space:nowrap}
+.forecastDates .dateName span {font-weight:500}
+.forecastDates .dateRisk {font-size:11px;white-space:nowrap}
+.windowOptions .windowRisk,.windowOptions .windowPhase {font-size:11px;font-weight:600;white-space:nowrap}
+.windowOptions button {gap:6px}
+@media(max-width:640px){
+  .forecastDates {flex-wrap:nowrap}
+  .forecastDates button {flex:1;min-width:0;padding-inline:6px}
+  .forecastDates .dateName {white-space:normal;font-size:12px}
+  .forecastDates .dateName span {display:block}
+  .forecastDates .dateRisk {white-space:normal;font-size:10px}
+}

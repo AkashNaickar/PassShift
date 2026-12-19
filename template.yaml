@@ -7,6 +7,51 @@ Parameters:
     Type: String
     Default: 'http://localhost:5173'
     Description: Exact origin of the PassShift frontend
+  EnableAccounts:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  AccountSiteOrigin:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$|^http://localhost(:[0-9]{1,5})?$'
+    Description: Exact existing site origin with no trailing slash, registered for sign-in and sign-out
+  AccountDomainPrefix:
+    Type: String
+    Default: 'replace-with-unique-prefix'
+    MinLength: 1
+    MaxLength: 63
+    AllowedPattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+    Description: Unique Cognito hosted UI domain prefix
+  GoogleOAuthClientId:
+    Type: String
+    Default: ''
+    Description: Optional Google OAuth web client ID
+  GoogleOAuthSecretId:
+    Type: String
+    Default: ''
+    Description: Optional Secrets Manager secret ID containing the Google client_secret JSON field
+
+Rules:
+  AccountsConfiguration:
+    RuleCondition: !Equals [!Ref EnableAccounts, 'true']
+    Assertions:
+      - Assert: !Not [!Equals [!Ref AccountSiteOrigin, '']]
+        AssertDescription: AccountSiteOrigin is required when accounts are enabled.
+      - Assert: !Not [!Equals [!Ref AccountDomainPrefix, 'replace-with-unique-prefix']]
+        AssertDescription: AccountDomainPrefix is required when accounts are enabled.
+      - Assert: !Or
+          - !And [!Equals [!Ref GoogleOAuthClientId, ''], !Equals [!Ref GoogleOAuthSecretId, '']]
+          - !And [!Not [!Equals [!Ref GoogleOAuthClientId, '']], !Not [!Equals [!Ref GoogleOAuthSecretId, '']]]
+        AssertDescription: Supply both Google OAuth parameters or leave both empty.
+
+Conditions:
+  AccountsEnabled: !Equals [!Ref EnableAccounts, 'true']
+  GoogleEnabled: !And
+    - !Condition AccountsEnabled
+    - !Not [!Equals [!Ref GoogleOAuthClientId, '']]
+    - !Not [!Equals [!Ref GoogleOAuthSecretId, '']]
+
 Globals:
   Function:
     Runtime: nodejs24.x
@@ -35,6 +80,141 @@ Resources:
       KeySchema:
         - { AttributeName: PK, KeyType: HASH }
         - { AttributeName: SK, KeyType: RANGE }
+
+  AccountProfileTable:
+    Type: AWS::DynamoDB::Table
+    Condition: AccountsEnabled
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: owner, AttributeType: S }
+      KeySchema:
+        - { AttributeName: owner, KeyType: HASH }
+
+  AccountUserPool:
+    Type: AWS::Cognito::UserPool
+    Condition: AccountsEnabled
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolTier: LITE
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      UsernameConfiguration: { CaseSensitive: false }
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: false }
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - { Name: verified_email, Priority: 1 }
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+      Schema:
+        - { Name: email, AttributeDataType: String, Required: true, Mutable: true }
+
+  AccountUserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Condition: AccountsEnabled
+    Properties:
+      UserPoolId: !Ref AccountUserPool
+      Domain: !Ref AccountDomainPrefix
+
+  AccountGoogleProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Condition: GoogleEnabled
+    Properties:
+      UserPoolId: !Ref AccountUserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleOAuthClientId
+        client_secret: !Sub '{{resolve:secretsmanager:${GoogleOAuthSecretId}:SecretString:client_secret}}'
+        authorize_scopes: 'openid email profile'
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
+
+  AccountUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Condition: AccountsEnabled
+    Properties:
+      UserPoolId: !Ref AccountUserPool
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders:
+        - COGNITO
+        - !If [GoogleEnabled, !Ref AccountGoogleProvider, !Ref 'AWS::NoValue']
+      CallbackURLs: [!Sub '${AccountSiteOrigin}/']
+      LogoutURLs: [!Sub '${AccountSiteOrigin}/']
+      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
+      EnableTokenRevocation: true
+      PreventUserExistenceErrors: ENABLED
+      AccessTokenValidity: 15
+      IdTokenValidity: 15
+      RefreshTokenValidity: 1
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+
+  AccountApi:
+    Type: AWS::Serverless::HttpApi
+    Condition: AccountsEnabled
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins: [!Ref AccountSiteOrigin]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, PUT, OPTIONS]
+        MaxAge: 600
+      Auth:
+        DefaultAuthorizer: AccountJwt
+        Authorizers:
+          AccountJwt:
+            AuthorizationScopes: [openid]
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${AccountUserPool}'
+              audience: [!Ref AccountUserPoolClient]
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 5
+        ThrottlingRateLimit: 3
+
+  AccountProfileFunction:
+    Type: AWS::Serverless::Function
+    Condition: AccountsEnabled
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        EntryPoints: [handlers/profile.ts]
+    Properties:
+      Handler: profile.handler
+      Timeout: 10
+      Tracing: PassThrough
+      Environment:
+        Variables:
+          PROFILE_TABLE_NAME: !Ref AccountProfileTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt AccountProfileTable.Arn
+      Events:
+        GetProfile:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AccountApi, Path: /v1/me, Method: GET }
+        PutProfile:
+          Type: HttpApi
+          Properties: { ApiId: !Ref AccountApi, Path: /v1/me, Method: PUT }
 
   ForecastBucket:
     Type: AWS::S3::Bucket
@@ -113,10 +293,15 @@ Resources:
         SecurityHeadersConfig:
           ContentSecurityPolicy:
             Override: true
-            ContentSecurityPolicy: !Sub >-
-              default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
-              img-src 'self' data:; media-src 'self' https://${ForecastBucket.RegionalDomainName};
-              object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+            ContentSecurityPolicy: !Sub
+              - >-
+                default-src 'self'; connect-src 'self' ${AccountConnectOrigin}; script-src 'self'; style-src 'self' 'unsafe-inline';
+                img-src 'self' data:; media-src 'self' https://${ForecastBucket.RegionalDomainName};
+                object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+              - AccountConnectOrigin: !If
+                  - AccountsEnabled
+                  - !Sub 'https://${AccountDomainPrefix}.auth.${AWS::Region}.amazoncognito.com'
+                  - ''
           StrictTransportSecurity:
             AccessControlMaxAgeSec: 31536000
             Override: true
@@ -162,6 +347,14 @@ Resources:
             CustomOriginConfig:
               OriginProtocolPolicy: https-only
               OriginSSLProtocols: [TLSv1.2]
+          - !If
+            - AccountsEnabled
+            - Id: AccountApi
+              DomainName: !Sub '${AccountApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+              CustomOriginConfig:
+                OriginProtocolPolicy: https-only
+                OriginSSLProtocols: [TLSv1.2]
+            - !Ref 'AWS::NoValue'
         DefaultCacheBehavior:
           TargetOriginId: Site
           ViewerProtocolPolicy: redirect-to-https
@@ -172,6 +365,16 @@ Resources:
             - EventType: viewer-request
               FunctionARN: !GetAtt SiteFallback.FunctionARN
         CacheBehaviors:
+          - !If
+            - AccountsEnabled
+            - PathPattern: '/v1/me'
+              TargetOriginId: AccountApi
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+              ResponseHeadersPolicyId: !Ref SiteHeaders
+            - !Ref 'AWS::NoValue'
           - PathPattern: '/v1/*'
             TargetOriginId: Api
             ViewerProtocolPolicy: https-only
@@ -684,6 +887,21 @@ Resources:
         }
 
 Outputs:
+  CognitoDomain:
+    Condition: AccountsEnabled
+    Value: !Sub 'https://${AccountUserPoolDomain}.auth.${AWS::Region}.amazoncognito.com'
+  CognitoClientId:
+    Condition: AccountsEnabled
+    Value: !Ref AccountUserPoolClient
+  CognitoUserPoolId:
+    Condition: AccountsEnabled
+    Value: !Ref AccountUserPool
+  CognitoGoogleEnabled:
+    Condition: AccountsEnabled
+    Value: !If [GoogleEnabled, 'true', 'false']
+  AccountApiBaseUrl:
+    Condition: AccountsEnabled
+    Value: !Sub 'https://${AccountApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   ApiBaseUrl:
     Value: !Sub 'https://${ForecastApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   StateMachineArn:

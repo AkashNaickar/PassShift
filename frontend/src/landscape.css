@@ -49,7 +49,8 @@
   to {transform:translate(-9px,24px);opacity:0}
 }
 .pin {transition:opacity .18s ease}
-.routePins:has(.selected) .pin:not(.selected,:hover,:focus-visible) {opacity:.74}
+.routePins[data-spotlight=true] .pin[data-dimmed=true] {opacity:.45}
+.routePins[data-spotlight=false]:has(.selected) .pin:not(.selected,:hover,:focus-visible) {opacity:.74}
 .mapReading {position:absolute;transform:translateX(-50%);margin-bottom:34px;display:grid;justify-items:center;
   color:white;background:#0b121e;box-shadow:0 4px 14px #062c4840;border-radius:10px;
   font-size:13px;white-space:nowrap;line-height:1.5;padding:7px 11px;animation:show .18s ease}
@@ -67,9 +68,20 @@
 .sceneNote small {display:block;font-size:11px;color:var(--secondary);font-weight:600}
 .comparisonNote {display:grid;gap:0}
 
-@media(max-width:640px) {
+@media(min-width:1201px) {
+  .heroScene .heroActions{max-width:45%;flex-wrap:wrap}
+}
+@media(max-width:1200px) {
   .heroScene .range{position:relative;inset:auto;z-index:0}
   .heroScene .story{position:relative;z-index:1;padding-bottom:14px}
+}
+@media(min-width:801px) and (max-width:1200px) {
+  .heroScene .range{height:230px}
+  .heroScene .routePins,.heroScene .terrain{width:100%}
+  .heroScene .story{min-height:0}
+  .heroScene .story p{max-width:none}
+}
+@media(max-width:640px) {
   .hero>.historySlot{min-height:0}
   .hero>.historySlot>.historyBar,.hero>.historySlot>.dryHistory{min-height:0}
   .sceneNote {font-size:12px;max-width:100%}
@@ -104,8 +116,8 @@
 .historyReading,.snowfall {animation:reading var(--history) ease}
 @keyframes reading {from {opacity:.4}}
 .mapReading {z-index:1;pointer-events:none}
-.mapReading[data-index="0"] {transform:translateX(-18%)}
-.mapReading[data-index="0"]::after {left:calc(18% - 6px)}
+.mapReading[data-index="0"] {transform:translateX(-40%)}
+.mapReading[data-index="0"]::after {left:calc(40% - 6px)}
 @media(max-width:1050px) {
   .historyBar {display:block}
   .issueLabel {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;margin-bottom:8px}
@@ -121,6 +133,9 @@
   .stops button b {font-size:14px}
   .stops {gap:2px}
   .mapReading {font-size:12px;padding:5px 8px;margin-bottom:31px}
-  .mapReading[data-index="0"] {margin-bottom:50px}
+  .mapReading[data-index="0"] {transform:translateX(-18%);margin-bottom:72px}
+  .mapReading[data-index="0"]::after {left:calc(18% - 6px)}
+  .mapReading[data-index="1"] {margin-bottom:46px}
+  .mapReading[data-index="3"] {margin-bottom:54px}
   .previewHead b {letter-spacing:0}
 }

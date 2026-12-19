@@ -1,9 +1,12 @@
 import { CalendarClock, Check, Clock3, Info, Snowflake, TriangleAlert } from "lucide-react";
-import { canPlan, revisionPath, windows, windowPhase } from "@passshift/shared/driver";
+import { useState } from "react";
+import { revisionPath, windows, windowPhase } from "@passshift/shared/driver";
 import { displaySignalReason } from "@passshift/shared";
 import type { WindowDecision } from "./api";
 import { driverReason, takeaway, type Journey } from "./journey";
 import type { Corridor } from "./useCorridor";
+import type { TripContext } from "./tripContext";
+import { eligibleWindows, planPairs, type Pair } from "./plannerOptions";
 
 function Low({value}:{value:number}) {
   return <span className={value<=0 ? "low cold" : "low"}>
@@ -21,22 +24,26 @@ function WindowCard({leg, model}:{leg:WindowDecision; model:Corridor}) {
   const best = slot === model.choices?.history;
   const path = revisionPath(leg);
   const phase = windowPhase(leg, model.now);
+  const swing = path.series.length < 2 ? undefined : path.total.toFixed(2) + " cm";
+  const swingNote = swing && (path.total > 0 ? swing + " earlier shift" : swing + " across " + path.series.length + " runs");
   const past = phase !== "REPLAY" && phase !== "UPCOMING";
   const tag = phase === "ENDED" ? "Passed" : phase === "STARTED" ? "Started" : "Review";
   return <button className={"windowCard" + (best ? " recommended" : "")} data-past={past} data-slot={slot}
     aria-pressed={current} disabled={model.playingRuns} onClick={()=>model.setSlot(slot)}>
     {best && <span className="bestTag">Recommended</span>}
-    <span className="slotTitle"><span aria-hidden="true">{["◒","◐","☀","◓"][slot]}</span> {windows[slot]!.name}</span>
+    <span className="slotHeader">
+      <span className="slotTitle"><span aria-hidden="true">{["◒","◐","☀","◓"][slot]}</span> {windows[slot]!.name}</span>
+      {current && <span className="outTag">Outbound <Check size={12} aria-hidden="true"/></span>}
+    </span>
     <b className="slotTime">{windows[slot]!.time}</b>
     <span className="slotVerdict">
-      {current && <span className="outTag">Outbound <Check size={12}/></span>}
       {past || model.head?.isStale ? <span className="pausedGrade">{past ? tag : "Stale"}</span> : <Grade leg={leg}/>}
-      {driverReason(leg)}
+      {leg.signal==="GO" ? swingNote : driverReason(leg)}
     </span>
     <span className="readings">
       <span>Portal snow <b>{metrics.maxPortalSnowfallCm.toFixed(2)} cm</b></span>
       <span>Portal low <Low value={metrics.minPortalTempC}/></span>
-      <span>Revision swing <b>{path.series.length > 1 ? path.total.toFixed(2) + " cm swing" : "First run · swing unknown"}</b></span>
+      <span>Swing <b>{swing ?? "Unknown"}</b></span>
     </span>
   </button>;
 }
@@ -50,18 +57,20 @@ function Leg({leg,route,label}:{leg:WindowDecision;route:string;label:string}) {
 }
 
 function Summary({out,back,trip}:{out:WindowDecision;back:WindowDecision;trip:Journey}) {
+  const gap = (back.slot-out.slot-1)*3;
   const note = takeaway(out, back);
   return <section className="itinerary" aria-label="Round-trip summary" aria-live="polite">
     <div className="tripLine">
       <Leg leg={out} route={trip.outbound} label="Outbound"/>
       <div className="stay"><span className="itineraryGap" data-zero={back.slot-out.slot===1}><Clock3 size={14}/>
-        {back.slot-out.slot===1 ? "Back-to-back · 0h gap" : "~"+(back.slot-out.slot-1)*3+" hrs between windows"}
+        {gap === 0 ? "Back-to-back · 0h gap" : gap+"h forecast-window gap"}
       </span></div>
       <Leg leg={back} route={trip.inbound} label="Return"/>
     </div>
     <div className={"takeaway " + note.tone}>
       {note.tone === "clear" ? <Check size={17}/> : <TriangleAlert size={17}/>}{note.text}
     </div>
+    <p className="plannerGapNote">Actual usable stay in {trip.destination} is unknown. Verified travel durations are unavailable.</p>
   </section>;
 }
 
@@ -70,60 +79,103 @@ interface Props {
   trip:Journey;
   back:number;
   setBack:(slot:number)=>void;
+  context?:TripContext;
 }
 
-export function Planner({model,trip,back,setBack}:Props) {
+function PairDetails({pair}:{pair:Pair}) {
+  return <>
+    <span>{windows[pair.out.slot]!.time} → {windows[pair.back.slot]!.time}</span>
+    <span>{pair.swing === undefined ? "Prior swing unknown" : pair.swing.toFixed(2)+" cm prior swing"} · {pair.gap}h window gap · {pair.cautions ? pair.cautions+" CAUTION" : "Both GO"}</span>
+  </>;
+}
+
+export function Planner({model,trip,back,setBack,context}:Props) {
+  const [minimumGap,setMinimumGap] = useState(0);
+  const [minimumStay,setMinimumStay] = useState(0);
   const {head,slot} = model;
   if (!head) return <section className="panel planner">{model.busy || "No forecast available."}</section>;
-  const valid = (leg:WindowDecision)=>leg.signal!=="HOLD" && canPlan(leg,model.now,head.isStale);
-  const later = head.windows.slice(slot+1).filter(valid);
-  const pairs = head.windows.filter(valid).flatMap(out=>head.windows.slice(out.slot+1).filter(valid).map(back=>({
-    out,back,gap:(back.slot-out.slot-1)*3,swing:Math.max(revisionPath(out).total,revisionPath(back).total),
-    cautions:Number(out.signal==="CAUTION")+Number(back.signal==="CAUTION"),
-    known:out.comparisonRuns.length>1 && back.comparisonRuns.length>1
-  })));
-  const ranked = pairs.filter(pair=>pair.known).sort((a,b)=>a.cautions-b.cautions || a.swing-b.swing || a.gap-b.gap);
-  const steady = ranked[0];
-  const more = steady && ranked.filter(pair=>pair.gap>steady.gap).sort((a,b)=>b.gap-a.gap || a.cautions-b.cautions || a.swing-b.swing)[0];
-  const selected = later.find(d=>d.slot === back) ?? later[0];
-  const paused = head.isStale ? "Return check paused until a fresh forecast is available." :
+  const date = head.windowDate;
+  const disabled = !!model.busy || model.playingRuns || !!context?.preview;
+  const {available,pairs,earliest,steady,more} = planPairs(head.windows, model.now, head.isStale, minimumGap, minimumStay);
+  const later = pairs.filter(pair=>pair.out.slot===slot);
+  const requestedDate = context?.selection.returnDate;
+  const requestedSlot = context ? context.selection.returnSlot : back;
+  const selected = context ? (requestedDate===head.windowDate ? later.find(pair=>pair.back.slot===requestedSlot) : undefined) :
+    later.find(pair=>pair.back.slot===back) ?? later[0];
+  const firstReturn = eligibleWindows(head.windows, model.now, head.isStale)[0];
+  const paused = context?.preview ? "Return check paused while viewing an earlier forecast." :
+    head.isStale ? "Return check paused until a fresh forecast is available." :
     model.elapsed ? "Return check paused. Select an upcoming outbound window." :
-    head.signal==="HOLD" ? "Outbound is on hold. Select another departure." : undefined;
+    head.signal==="HOLD" ? "Outbound is on hold. This trip is unsuitable even if the return is GO. Select another departure." : undefined;
+  const emptyReason = minimumStay > 0 ? "Usable stay cannot be verified because travel durations are unavailable. Remove the confirmed-stay requirement to compare forecast-window gaps." :
+    available.length && !pairs.length ? "No pair meets your minimum forecast-window gap. Choose a shorter gap or another date." :
+    pairs.length && !earliest ? "All matching pairs have a return-trap warning. Reconsider the date or conditions." :
+    !available.length ? "No eligible round trip on this date. Consider another date." : undefined;
+  function chooseReturn(next:number) {
+    if (context) context.setReturn(date,next);
+    else setBack(next);
+  }
+  function apply(pair:Pair) {
+    model.setSlot(pair.out.slot);
+    chooseReturn(pair.back.slot);
+  }
+  function planReturnOnly() {
+    if (!context || !firstReturn) return;
+    context.resume({mode:context.selection.mode,date:firstReturn.windowDate,slot:firstReturn.slot,
+      vehicle:context.selection.vehicle,direction:trip.reversed ? "MANALI_TO_SISSU" : "SISSU_TO_MANALI"});
+  }
   return <section className="panel planner" aria-label="Day-trip planner">
     <div className="plannerHeader">
       <h2 className="flex items-center gap-2"><CalendarClock size={20}/>Day-trip planner</h2>
-      <p>Select your outbound window (IST).</p>
+      <p>{trip.outbound} · {head.windowDate} · {model.vehicle} · IST</p>
     </div>
+    <div className="plannerConstraints">
+      <label>Minimum forecast-window gap
+        <select value={minimumGap} onChange={event=>setMinimumGap(Number(event.target.value))}>
+          <option value={0}>Any gap</option><option value={3}>3 hours</option><option value={6}>6 hours</option>
+        </select>
+      </label>
+      <label>Require confirmed usable stay
+        <select value={minimumStay} onChange={event=>setMinimumStay(Number(event.target.value))}>
+          <option value={0}>No minimum</option><option value={1}>1 hour</option><option value={3}>3 hours</option><option value={6}>6 hours</option>
+        </select>
+      </label>
+      {context && <button type="button" disabled={disabled || !firstReturn} onClick={planReturnOnly}>Already in {trip.destination}? Plan return only</button>}
+    </div>
+    <p className="plannerGapNote">Gap measures time between forecast windows. Actual destination stay depends on travel duration and road access.</p>
     <div className="slots" role="group" aria-label={"Outbound · " + trip.outbound}>
       {head.windows.map(leg=><WindowCard key={leg.slot} leg={leg} model={model}/>)}
     </div>
     {model.choices && model.choices.history===undefined && <p>{model.remaining ?
       "No recommendation for the remaining windows." : "No upcoming windows left for this date."} Check current road restrictions.</p>}
-    {steady && more && <div className="plannerTrades" aria-label="Round-trip options">
-      {[["Steadiest",steady],["More time",more]].map(([label,value])=>{
-        const pair = value as typeof steady;
-        return <div key={String(label)}><b>{String(label)}</b>
-          <span>{windows[pair.out.slot]!.time} → {windows[pair.back.slot]!.time} · {pair.swing.toFixed(2)} cm prior swing · {pair.gap ? "~"+pair.gap+"h gap" : "back-to-back"}</span>
-          <button disabled={model.playingRuns} onClick={()=>{model.setSlot(pair.out.slot);setBack(pair.back.slot);}}>Apply {String(label).toLowerCase()}</button>
-        </div>;
-      })}
+    {!context?.preview && <div className="plannerTrades" aria-label="Round-trip options">
+      {[{label:"Earliest departure",pair:earliest},{label:"Steadiest",pair:steady},{label:"More time",pair:more}].map(({label,pair})=><div key={label}>
+        <b>{label}</b>
+        {pair ? <><PairDetails pair={pair}/>
+          <button disabled={disabled} onClick={()=>apply(pair)}>Apply {label.toLowerCase()}</button></> :
+          <span>{label==="Steadiest" && earliest ? "Comparable revision history unavailable." : "No matching pair."}</span>}
+      </div>)}
+      {emptyReason && <p role="status">{emptyReason}</p>}
     </div>}
     <div className="returnLine">
       <h3>Return leg <span>({trip.inbound})</span></h3>
-      {selected && !paused && <div role="group" aria-label="Return window" className="returnPills">
-        {later.map(d=><button key={d.slot} className={d.signal} aria-pressed={selected.slot===d.slot}
-          disabled={model.playingRuns} onClick={()=>setBack(d.slot)}>
+      {!!later.length && !paused && <div role="group" aria-label="Return window" className="returnPills">
+        {later.map(({back:d})=><button key={d.slot} className={d.signal} aria-pressed={selected?.back.slot===d.slot}
+          disabled={disabled} onClick={()=>chooseReturn(d.slot)}>
           {windows[d.slot]!.time}<span><i/>{d.signal}</span>
         </button>)}
       </div>}
+      {context && requestedSlot!==undefined && <button className="clearReturn" disabled={disabled} onClick={()=>context.setReturn(null)}>Clear return</button>}
     </div>
-    {paused || !selected ? <div className="tripNote" role="status">{paused ?? (pairs.length ? "No usable return follows this departure. Select an earlier window." : "No valid round trip for this date. Consider an overnight stay or a different date.")}</div> :
-      <Summary out={head} back={selected} trip={trip}/>}
+    {paused || !selected ? <div className="tripNote" role="status">{paused ??
+      (requestedSlot!==undefined && context ? "Selected return cannot be revalidated for this departure and your constraints. Choose another return or clear it." :
+      emptyReason ?? (later.length ? "Select a return window or apply a round-trip option." : "No eligible return follows this departure. Select an earlier departure or another date."))}</div> :
+      <Summary out={selected.out} back={selected.back} trip={trip}/>}
     <details className="ranking">
       <summary><Info size={15}/>How windows are ranked</summary>
-      <p>We skip HOLD and started Live windows, prefer GO over CAUTION, then minimise portal snow plus revision swing. Earliest wins a tie.</p>
+      <p>Round-trip recommendations exclude HOLD, started Live windows and return-trap warnings. Earliest departure sorts by start time, Steadiest prefers GO and then lower prior swing, and More time maximizes the forecast-window gap.</p>
       <p>Revision swing totals the absolute snowfall changes at the most variable checkpoint. Net change compares only the first and last runs.</p>
-      <p>Time at {trip.destination} is the gap between forecast windows. Actual travel time and local restrictions can shorten your stay.</p>
+      <p>A forecast-window gap cannot establish usable stay in {trip.destination} without verified travel duration and road access.</p>
     </details>
   </section>;
 }

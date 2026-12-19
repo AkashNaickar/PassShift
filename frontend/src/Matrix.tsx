@@ -2,6 +2,7 @@ import { Fragment, useId } from "react";
 import { ChevronRight, Snowflake } from "lucide-react";
 import { Hourly, names, RunLabel } from "./Details";
 import { Comparison, HiddenInsight } from "./Comparison";
+import { StabilityExplanation } from "./Evidence";
 import { signed } from "@passshift/shared/driver";
 import type { Head } from "./api";
 import type { Corridor } from "./useCorridor";
@@ -10,7 +11,7 @@ function Spark({ snow, tone }: { snow: number[];tone:string }) {
   const gradient = useId();
   const points = snow.map((v,i) => [6 + i * 43, 27 - (v / Math.max(...snow, 5.2)) * 22] as const);
   const line = points.map(p => p.join(",")).join(" ");
-  return <svg className="spark" data-tone={tone} viewBox="0 0 98 34" aria-hidden="true">
+  return <svg className="spark" data-tone={tone} viewBox="0 0 98 34" role="img" aria-label={"Snow history, "+snow.map(v=>v.toFixed(2)+" cm").join(", ")}>
     <defs><linearGradient id={gradient} x2="0" y2="100%"><stop stopColor="currentColor" stopOpacity=".08"/>
       <stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
     <polygon points={line+" "+points.at(-1)?.[0]+",33 6,33"} fill={"url(#"+gradient+")"}/>
@@ -74,7 +75,6 @@ function Rows({ order, head, index, inspect, hover, peek }: Interaction & {head:
               <span>{names[i]}</span><small>{point.elevation.toLocaleString("en-US")} m
                 {shared && <span title="Shares the ~9 km ECMWF grid cell with North Portal."> · Shared grid</span>}
               </small>
-              <ChevronRight className="rowArrow" size={16}/>
             </button>
           </div>
           {runs.map((run, j) => {
@@ -92,6 +92,7 @@ function Rows({ order, head, index, inspect, hover, peek }: Interaction & {head:
             <b>{change>0 ? "↗ " : change<0 ? "↘ " : ""}{signed(change)}<em> cm</em></b>
             {whipsaw && <small>Latest step {signed(snow.at(-1)!-snow.at(-2)!)} cm <span className="hiddenSwing">{swing.toFixed(2)} cm swing</span></small>}
           </div></>}
+          <ChevronRight className="rowArrow" size={16} aria-hidden="true"/>
         </div>
         {active && <Hourly head={head} latestOnly={peek} index={i} close={() => inspect(undefined)}/>}
       </Fragment>;
@@ -113,6 +114,7 @@ export function Matrix({ model, setPeek, ...interaction }: Interaction & {
       <Comparison model={model} peek={interaction.peek} setPeek={setPeek}/>
     </div>
     {head ? <>
+      <StabilityExplanation model={model}/>
       <Rows key={head.mode} head={head} {...interaction}/>
       <p className="iceNote"><Snowflake size={13}/>Air ≤ 0°C flags cold air. Road ice is unconfirmed.</p>
     </> : <div className="placeholder">{busy || "No published forecast"}</div>}

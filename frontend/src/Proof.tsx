@@ -6,6 +6,74 @@ import { Check, Copy, Cloud, CloudDownload, ShieldCheck, ShieldX, TimerReset, Za
 import { formatRunIST } from "@passshift/shared/traveler";
 import type { Corridor } from "./useCorridor";
 import { JsonViewer, type Kind } from "./Details";
+import { RunReading } from "./Evidence";
+import { returnTrap } from "@passshift/shared/driver";
+
+export function ProofReceipt({model,openProof}:{model:Corridor;openProof:()=>void}) {
+  return <Receipt key={model.head?.s3DiffKey+":"+model.slot+":"+model.baseline?.decisionDigest} model={model} openProof={openProof}/>;
+}
+function Receipt({model,openProof}:{model:Corridor;openProof:()=>void}) {
+  const {head,baseline,execution,minutes,session,dated} = model;
+  const [check,setCheck] = useState("");
+  const publicationConfirmed=execution?.executionArn===head?.executionArn && execution?.status==="SUCCEEDED" &&
+    execution?.output?.status==="PUBLISHED";
+  async function verify() {
+    if (!head || !baseline) return;
+    setCheck("Checking S3…");
+    try {
+      const result=await verifyArchive(head,baseline,session,dated);
+      setCheck(result.match ? "S3 SHA-256 match" : "S3 SHA-256 mismatch");
+    } catch {
+      setCheck("S3 verification unavailable");
+    }
+  }
+  return <div className="evidenceReceipt" aria-label="Published decision evidence">
+    <ShieldCheck size={15} aria-hidden="true"/>
+    <span className="receiptState">{head ? publicationConfirmed ? "AWS publication confirmed" : "AWS publication status unconfirmed" : "Publication unavailable"}</span>
+    {head && <><span>{minutes} min since publication{head.isStale && " · Stale"}</span>
+      <span role="status">{check || (baseline?.decisionDigest ? "S3 match not yet checked" : "Sealed evidence unavailable")}</span>
+      <button disabled={!baseline?.decisionDigest || !!model.busy || check==="Checking S3…"} onClick={()=>void verify()}>Check receipt</button></>}
+    <button onClick={openProof}>View AWS proof</button>
+  </div>;
+}
+
+function DemoWalkthrough({model}:{model:Corridor}) {
+  const {head,choices,mode,select,busy}=model;
+  const [step,setStep]=useState(0);
+  const scenario = head?.windows[choices?.single ?? 0];
+  const better = choices?.history===undefined ? undefined : head?.windows[choices.history];
+  const later = better && head?.windows.find(window=>window.slot>better.slot);
+  const steps = ["Forecast history","Crossing recommendation","Return planning","Published evidence"];
+  return <details className="evidenceDemo">
+    <summary>Demo walkthrough · Read-only published forecast</summary>
+    <p>Explore saved forecasts without starting an ingestion. This is a weather planning demonstration.</p>
+    <div className="demoActions">
+      <button disabled={!!busy || mode==="REPLAY"} onClick={()=>{setStep(0);void select("REPLAY");}}>Open saved Replay</button>
+      <button disabled={!!busy || mode==="WHIPSAW"} onClick={()=>{setStep(0);void select("WHIPSAW");}}>Open saved Whipsaw</button>
+    </div>
+    {head && scenario ? <>
+      <b>{steps[step]} · {step+1} of {steps.length}</b>
+      {step===0 && <><p>{windows[scenario.slot]!.time} IST crossing · {scenario.windowDate} · Measured forecast changes</p><RunReading forecast={scenario}/></>}
+      {step===1 && <p>Latest only suggests {choices?.single===undefined ? "no eligible crossing" : windows[choices.single]!.time+" IST"}. With history, {better ? windows[better.slot]!.time+" IST · "+better.signal : "no recommended crossing is available"}.
+        {choices && !choices.agrees && " The history changes the ranking."}</p>}
+      {step===2 && <p>{better && later ? windows[later.slot]!.time+" IST return · "+later.signal+". "+returnTrap(better,later).text : "No later same-day return for the recommended crossing is available."}</p>}
+      {step===3 && <><p>Saved publication ARN</p><Identifier label="demo publication ARN" value={head.executionArn}/><p>Use the published-head receipt and S3 verification above to inspect the actual publication.</p></>}
+      <div className="demoActions"><button disabled={step===0} onClick={()=>setStep(step-1)}>Previous step</button>
+        <button disabled={step===steps.length-1} onClick={()=>setStep(step+1)}>Next step</button></div>
+    </> : <p role="status">{busy || "No saved publication is available. Choose a saved replay."}</p>}
+    <details>
+      <summary>Resilience scenarios · Simulated expected outcomes</summary>
+      <p>Illustrative state transitions for review. Current AWS results appear in the execution proof and test bench.</p>
+      <ul>
+        <li>Upstream timeout → retry exhausted → last verified forecast retained, marked stale.</li>
+        <li>Forecast validation failure → publication rejected → previous head preserved.</li>
+        <li>Concurrent publisher → competing write rejected → one published head.</li>
+        <li>Snapshot SHA-256 mismatch → receipt fails verification → investigate stored evidence.</li>
+        <li>Worsening suitability → updated forecast changes the recommendation → review both legs.</li>
+      </ul>
+    </details>
+  </details>;
+}
 
 function Pipeline({execution}: Pick<Corridor,"execution">) {
   if (!execution?.steps.length) return <div className="trace">Waiting for execution</div>;
@@ -199,6 +267,7 @@ export function Proof({ model, cache }: { model: Corridor; cache:string }) {
       </div>}
       </section>
     </div>
+    <DemoWalkthrough model={model}/>
     {view && head && <JsonViewer key={head.executionArn + view} head={head} kind={view} close={() => setView(undefined)}/>}
   </section>;
 }

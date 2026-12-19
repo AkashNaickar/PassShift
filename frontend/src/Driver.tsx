@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Car, Copy, Volume2, Snowflake, Truck, Play, Pause } from "lucide-react";
-import { buildDriverBrief, canPlan, readiness, windows, type Lang } from "@passshift/shared/driver";
+import { Car, Copy, Snowflake, Truck, Play, Pause } from "lucide-react";
+import { canPlan, names, readiness, windows, type Lang } from "@passshift/shared/driver";
 import { evaluateCorridorForVehicle } from "@passshift/shared/traveler";
 import { audio, type AudioResult, type Head } from "./api";
-import { journeyBrief, type Journey } from "./journey";
+import type { Journey } from "./journey";
 import type { Corridor } from "./useCorridor";
+import type { TripContext } from "./tripContext";
+import { driverContent } from "./driverContent";
+import "./driver.css";
 
-export function useBrief(model: Corridor, trip: Journey, preview:boolean) {
+export function useBrief(model: Corridor, trip: Journey, preview:boolean, context?: TripContext) {
   const { head, mode, session, slot, elapsed, vehicle } = model;
   const player = useRef<HTMLAudioElement>(null);
   const [record,setRecord] = useState<AudioResult>();
@@ -15,7 +18,17 @@ export function useBrief(model: Corridor, trip: Journey, preview:boolean) {
   const [playing,setPlaying] = useState(false);
   const [toast,setToast] = useState("");
   const [progress,setProgress] = useState(0);
-  const [language, setLanguage] = useState<Lang>("en");
+  const [localLanguage, setLocalLanguage] = useState<Lang>("en");
+  const language = context?.profile.preferences.language ?? localLanguage;
+  const selection = context?.selection;
+  const returnHead = selection?.returnDate === head?.windowDate ? model.published :
+    model.horizon.find(candidate=>candidate?.windowDate === selection?.returnDate);
+  const content = head && driverContent(head,model.baseline ?? head,trip,vehicle,language,selection,returnHead,model.now);
+  const disabled = preview || !content?.available || !!model.busy || elapsed;
+  const hi = language === "hi";
+  const audioUnavailable = hi ? "इस यात्रा के लिए ऑडियो उपलब्ध नहीं है। लिखित जानकारी देखें।" :
+    "Audio is unavailable for this itinerary. Read the written brief.";
+  const audioDisabled = disabled || !content?.audioSupported;
   const active = useRef(0);
   useEffect(()=>{
     active.current++;
@@ -28,70 +41,86 @@ export function useBrief(model: Corridor, trip: Journey, preview:boolean) {
     setPending(false);
     setMessage("");
     setToast("");
-  },[head?.runTimeUtc,head?.decisionDigest,head?.isStale,slot,mode,session,vehicle,elapsed,preview,head?.windowDate]);
+  },[head?.runTimeUtc,head?.decisionDigest,head?.isStale,slot,mode,session,vehicle,elapsed,preview,head?.windowDate,trip.reversed,language,selection?.returnDate,selection?.returnSlot,disabled]);
+  function setLanguage(lang: Lang) {
+    if (language === lang) return;
+    active.current++;
+    player.current?.pause();
+    setLocalLanguage(lang);
+    context?.profile.setPreferences({language:lang});
+  }
   async function listen(lang: Lang) {
-    if (preview || !head || !canPlan(head,Date.now(),head.isStale) || pending) return;
+    if (lang !== language) { setLanguage(lang); return; }
+    if (audioDisabled || !head || !content || !canPlan(head,Date.now(),head.isStale) || pending) return;
     if (record && lang===language && player.current) {
       if (!player.current.paused) player.current.pause();
-      else try { await player.current.play(); } catch { setMessage("Audio unavailable. Check the written brief."); }
+      else try { await player.current.play(); setMessage(""); } catch { setMessage(audioUnavailable); }
       return;
     }
     const id = ++active.current;
-    setLanguage(lang);
+    setProgress(0);
     setRecord(undefined);
     setPending(true);
-    setMessage("Preparing audio…");
+    setMessage(hi ? "ऑडियो तैयार हो रहा है…" : "Preparing audio…");
     player.current?.pause();
     try {
       const data = await audio(head, windows[slot]!.id, lang, vehicle, session, model.dated);
       if (active.current !== id || !player.current || !canPlan(head,Date.now(),head.isStale)) return;
-      if (data.scriptText !== buildDriverBrief(model.baseline ?? head,lang,vehicle)) throw new Error("Brief changed");
+      if (data.scriptText !== content.canonicalScript) throw new Error("Brief changed");
       setRecord(data);
       player.current.src = data.audioUrl;
       setMessage("");
       try { await player.current.play(); }
-      catch { if (active.current === id) setMessage("Press play to listen."); }
+      catch { if (active.current === id) setMessage(hi ? "सुनने के लिए प्ले दबाएँ।" : "Press play to listen."); }
     } catch {
-      if (active.current === id) setMessage("Audio unavailable. Check the written brief.");
+      if (active.current === id) setMessage(audioUnavailable);
     } finally {
       if (active.current === id) setPending(false);
     }
   }
   async function copy() {
-    if (preview || !head || !canPlan(head,Date.now(),head.isStale)) return;
+    if (disabled || !head || !content || !canPlan(head,Date.now(),head.isStale)) return;
+    const id = active.current;
     try {
-      await navigator.clipboard.writeText(journeyBrief(head,trip,vehicle));
-      setToast("Copied!");
-    } catch { setToast("Clipboard blocked. Allow clipboard access to copy."); }
-    setTimeout(()=>setToast(""),2700);
+      await navigator.clipboard.writeText(content.share);
+      if (active.current === id) setToast(hi ? "पूर्वावलोकन कॉपी हुआ!" : "Preview copied!");
+    } catch { if (active.current === id) setToast(hi ? "कॉपी विफल। पाठ चुनकर कॉपी करें।" : "Clipboard blocked. Select and copy the preview manually."); }
+    setTimeout(()=>{ if (active.current === id) setToast(""); },2700);
   }
-  return { reversed:trip.reversed, record, player, playing, setPlaying, progress, setProgress, language, message, pending, listen, copy, toast, elapsed, vehicle, baseline:model.baseline,
-    disabled: preview || !head || !!model.busy || elapsed || !!head.isStale, cache: record ? record.cacheHit ? "HIT" : "MISS" : "" };
+  return { reversed:trip.reversed, record, player, playing, setPlaying, progress, setProgress, language, setLanguage, message, pending, listen, copy, toast, elapsed, vehicle, baseline:model.baseline,
+    disabled, audioDisabled, audioUnavailable, content, cache: record ? record.cacheHit ? "HIT" : "MISS" : "" };
 }
 type Brief = ReturnType<typeof useBrief>;
 function Equalizer() {
   return <span aria-hidden="true" className="equalizer"><i/><i/><i/><i/><i/><i/><i/></span>;
 }
 export function Controls({brief, full=false}:{brief:Brief; full?:boolean}) {
-  if (full) return <div className="controls playerControls">
-    <button className="playPause" disabled={brief.disabled || brief.pending}
+  const hi = brief.language === "hi";
+  return <div className="briefActions">
+    <div className={"controls " + (full ? "playerControls" : "briefQuickControls")}>
+    <button className="playPause" disabled={brief.audioDisabled || brief.pending}
       aria-label={brief.playing ? "Pause audio" : "Play audio"} onClick={()=>brief.listen(brief.language)}>
       {brief.playing ? <Pause size={19}/> : <Play size={19}/>}
+      {!full && (hi ? "सुनें" : "Listen")}
     </button>
     <div className="languages languageToggle" role="group" aria-label="Brief language" data-language={brief.language}>
-      <button aria-pressed={brief.language==="en"} disabled={brief.disabled || brief.pending} onClick={()=>brief.listen("en")}>EN</button>
-      <button lang="hi" aria-pressed={brief.language==="hi"} disabled={brief.disabled || brief.pending} onClick={()=>brief.listen("hi")}>हिन्दी</button>
+      <button aria-pressed={brief.language==="en"} onClick={()=>brief.setLanguage("en")}>EN</button>
+      <button lang="hi" aria-pressed={brief.language==="hi"} onClick={()=>brief.setLanguage("hi")}>हिन्दी</button>
     </div>
-    <button disabled={brief.disabled} onClick={brief.copy}><Copy size={15}/>Copy WhatsApp Brief</button>
-  </div>;
-  return <div className="controls">
-    <div className="languages">
-      <button disabled={brief.disabled || brief.pending} onClick={()=>brief.listen("en")}>
-        <Volume2 size={16}/>{brief.reversed ? "Corridor audio (EN" : "Listen EN"}</button>
-      <span aria-hidden="true">·</span><button aria-label="Listen HI" disabled={brief.disabled || brief.pending}
-        onClick={()=>brief.listen("hi")}>HI{brief.reversed && ")"}</button>
+    {full && <div className="playerStatus" role="status">
+      {brief.message || (brief.record && <strong className="speakingPill" data-playing={brief.playing}>
+        {brief.playing && <Equalizer/>}
+        <span>{brief.playing ? (hi ? "बोल रहा है · हिन्दी" : "Speaking · EN") : "Polly"} · {brief.record.cacheHit ? "S3 Cache HIT" : (hi ? "तैयार" : "Synthesized")}</span>
+      </strong>)}
+    </div>}
+    <button disabled={brief.disabled} onClick={brief.copy}><Copy size={15}/>{hi ? "WhatsApp कॉपी करें" : full ? "Copy WhatsApp Brief" : "Copy"}</button>
     </div>
-    <button disabled={brief.disabled} onClick={brief.copy} aria-label={full ? "Copy WhatsApp Brief" : "Copy brief"}><Copy size={15}/>{full ? "Copy WhatsApp Brief" : "Copy"}</button>
+    {!brief.disabled && brief.audioDisabled && <small className="briefAudioNotice" role="status">{brief.audioUnavailable}</small>}
+    {!brief.disabled && brief.content && <details className="briefCopyPreview">
+      <summary>{hi ? "WhatsApp पूर्वावलोकन" : "WhatsApp preview"}</summary>
+      <textarea readOnly lang={brief.language} aria-label="WhatsApp preview" value={brief.content.share} rows={9}/>
+      <button type="button" onClick={brief.copy}><Copy size={15}/>{hi ? "पूर्वावलोकन कॉपी करें" : "Copy preview"}</button>
+    </details>}
   </div>;
 }
 export function AudioPanel({brief, inDriver}:{brief:Brief;inDriver:boolean}) {
@@ -102,7 +131,6 @@ export function AudioPanel({brief, inDriver}:{brief:Brief;inDriver:boolean}) {
         onPlaying={()=>brief.setPlaying(true)} onWaiting={()=>brief.setPlaying(false)}
         onPause={()=>brief.setPlaying(false)} onEnded={()=>brief.setPlaying(false)} onError={()=>brief.setPlaying(false)}/>
       {!inDriver && <div aria-live="polite">{brief.message}
-        {brief.reversed && <strong className="audioCaption">Corridor summary · Manali–Sissu</strong>}
         {brief.record && <><b>{brief.playing && <Equalizer/>}{brief.playing ? "Speaking · "+(brief.language==="hi" ? "हिन्दी" : "EN") : "Polly"} · {brief.record.cacheHit ? "S3 Cache HIT" : "Synthesized"}</b>
           <span lang={brief.language}>{brief.record.scriptText}</span></>}
       </div>}
@@ -112,36 +140,42 @@ export function AudioPanel({brief, inDriver}:{brief:Brief;inDriver:boolean}) {
 }
 
 export function Driver({head,brief}:{head:Head;brief:Brief}) {
-  if (brief.elapsed || head.isStale) return <section className="panel driver">
-    <h2>Driver brief paused</h2>
-    <p>{head.isStale ? "Waiting for a fresh forecast." : "This window has already started. Select an upcoming window."}</p>
+  const [compact,setCompact] = useState(false);
+  const hi = brief.language === "hi";
+  if (brief.disabled) return <section className="panel driver">
+    <h2>{hi ? "यात्रा की जानकारी रुकी हुई है" : "Driver brief paused"}</h2>
+    <p>{hi ? "नया, सत्यापित पूर्वानुमान या आगामी समय चुनें।" : "Select a current, verified forecast and upcoming window."}</p>
   </section>;
   const base = brief.baseline ?? head;
   const guide = readiness(base);
+  const gustCheckpoint = names[base.checkpoints.findIndex(point=>point.gustKmh===guide.gust)];
   const two = evaluateCorridorForVehicle(base,"2WD");
-  return <section className="panel driver">
+  return <section className="panel driver" data-compact={compact}>
+    <div className="driverHeading"><div><h2>{hi ? "यात्रा की जानकारी" : "Driver brief"}</h2>
+      <p>{brief.content?.route} · {head.windowDate} · {windows[head.slot]!.time} IST · {brief.vehicle}</p></div>
+      <button aria-pressed={compact} onClick={()=>setCompact(!compact)}>{compact ? (hi ? "विस्तृत दृश्य" : "Detailed view") : (hi ? "ड्राइवर मोड" : "Driver mode")}</button>
+    </div>
+    <div className="transcript">
+      <b>{hi ? "प्रस्थान से पहले" : "Before departure"} · {brief.language.toUpperCase()} · {brief.content?.signal}</b>
+      <blockquote lang={brief.language}>{brief.content?.script}</blockquote>
+      {brief.record && <progress className="scriptProgress" aria-label="Audio playback progress" max={1} value={brief.progress}/>}
+    </div>
+    <Controls brief={brief} full/>
+    {!compact && <div className="driverComparison">
     <h2>Vehicle readiness</h2>
     <div className="telemetry">
       <div><small>Portal low</small><b>{head.metrics.minPortalTempC.toFixed(1).replace("-","−")}°C</b><span>{guide.portal}</span></div>
       <div><small>Corridor low</small><b>{guide.low.toFixed(1).replace("-","−")}°C</b><span>{guide.coldest}</span></div>
-      <div data-gust={guide.gust>=40}><small>Peak 10m gust</small><b>{guide.gust.toFixed(1)} km/h</b></div>
+      <div data-gust={guide.gust>=40}><small>Peak 10m gust</small><b>{guide.gust.toFixed(1)} km/h</b><span>{gustCheckpoint}</span></div>
     </div>
     {guide.ice && <div className="ice flex items-center gap-2"><Snowflake size={18}/>{guide.warning}</div>}
     <div className="vehicles">
-      <div data-signal={two.signal}><b><Car size={20}/>2WD hatchback / sedan · {two.signal}</b>{two.signal==="GO" ?
+      <div data-signal={two.signal} data-selected={brief.vehicle==="2WD"}><b><Car size={20}/>2WD hatchback / sedan · {two.signal}</b>{two.signal==="GO" ?
         "Favourable forecast. Confirm local access before crossing." : two.adjusted ? two.verdictText : guide.two}</div>
-      <div data-signal={base.signal}><b><Truck size={20}/>4×4 · {base.signal}</b>{base.signal==="GO" ?
+      <div data-signal={base.signal} data-selected={brief.vehicle==="4X4"}><b><Truck size={20}/>4×4 · {base.signal}</b>{base.signal==="GO" ?
         "Favourable forecast. Confirm access and take standard mountain precautions." : guide.four}</div>
     </div>
-    <h2>Driver brief</h2>
-    <div className="transcript">
-      <b>{brief.reversed && "Corridor summary · Manali–Sissu · "}Audio script ({brief.language.toUpperCase()})</b>
-      <blockquote lang={brief.language}>{buildDriverBrief(base,brief.language,brief.vehicle)}</blockquote>
-      {brief.record && <progress className="scriptProgress" aria-label="Audio playback progress" max={1} value={brief.progress}/>}
-    </div>
-    <Controls brief={brief} full/>
-    <div className="audioCaption" role="status">{brief.message}{brief.record && <strong>
-      {brief.playing && <Equalizer/>}{brief.playing ? "Speaking · "+(brief.language==="hi" ? "हिन्दी" : "EN") : "Polly"} · {brief.record.cacheHit ? "S3 Cache HIT" : "Synthesized"}
-    </strong>}</div>
+    <p>{two.signal !== base.signal ? "2WD reaches a vehicle-specific threshold on the same forecast. 4×4 follows the base corridor rules." : "Both vehicles have the same planning verdict in this window."}</p>
+    </div>}
   </section>;
 }
