@@ -68,6 +68,12 @@ export function Range({ start, sweep, highlight, active, head, open, quiet, sele
       <path d="M103 50q82 0 101-4t60-2q38 9 75 7l-56 5-87-1ZM156 95l117-4 38 5Z"/>
       <path d="m446 70 47-4 13 1 52-9 34 6 23-3 95-14v10l-63 6-37 6-90 1zM438 97l51-7 3 2 72 4-76 3z"/>
     </g>
+    <g className="sceneStars" fill="#fff">
+      <circle cx="38" cy="26" r="1.2"/><circle cx="86" cy="64" r=".9"/><circle cx="132" cy="34" r="1"/>
+      <circle cx="184" cy="74" r=".8"/><circle cx="252" cy="30" r="1.1"/><circle cx="324" cy="58" r=".8"/>
+      <circle cx="566" cy="32" r="1"/><circle cx="618" cy="62" r=".8"/><circle cx="684" cy="28" r="1.1"/>
+      <circle cx="702" cy="82" r=".8"/><circle cx="74" cy="112" r=".8"/><circle cx="392" cy="24" r=".9"/>
+    </g>
     <path fill="var(--far)" d="M0 162 142 130 210 81 253 123 298 102 344 136 447 126 518 98 548 119 611 78 673 111 710 75V280H0Z"/>
     <path fill="#edf6fc" d="m180 103 30-22 43 42-29-21-5 5-9-16-15 12 5-9ZM535 133l76-55 62 33-45-14-17-13-15 21 4-11Z"/>
     <path fill="url(#shade)" d="m45 223 96-49 62-23 16-22 47-17 34-29 23 8 22-19 14 1 39-43 13 20 13 4 15 28 15 4 33 40 32-12 28 12 97-25 66 34v145H0Z"/>
@@ -92,6 +98,32 @@ export function Range({ start, sweep, highlight, active, head, open, quiet, sele
     <g fill="var(--pine)">
       <path d="M0 252Q100 287 240 254T490 258L710 196V280H0Z"/>
     </g>
+    <g className="sceneLodges">
+      <g transform="translate(138 235)">
+        <path d="M-3 15 12 1 27 15Z" fill="var(--shadow)"/>
+        <rect y="15" width="24" height="16" rx="1.5" fill="var(--glaze)"/>
+        <rect className="lodgeWindow" x="6" y="19" width="4" height="5.5" rx="1"/>
+        <rect className="lodgeWindow" x="14" y="19" width="4" height="5.5" rx="1"/>
+        <rect className="lodgeDoor" x="10" y="24" width="4" height="7" rx=".6"/>
+      </g>
+      <g transform="translate(632 184)">
+        <path d="M-3 14 11 1 25 14Z" fill="var(--shadow)"/>
+        <rect y="14" width="22" height="15" rx="1.5" fill="var(--glaze)"/>
+        <rect className="lodgeWindow" x="5" y="18" width="4" height="5" rx="1"/>
+        <rect className="lodgeWindow" x="13" y="18" width="4" height="5" rx="1"/>
+      </g>
+    </g>
+    <g className="scenePines" fill="var(--pine)">
+      <path d="M34 233l-11 21h22zM34 247l-14 25h28z"/>
+      <path d="M68 246l-9 17h18zM68 257l-12 20h24z" opacity=".9"/>
+      <path d="M102 251l-8 15h16zM102 260l-10 18h20z" opacity=".85"/>
+      <path d="M676 231l-10 19h20zM676 244l-13 24h26z"/>
+      <path d="M646 242l-8 16h16zM646 253l-11 20h22z" opacity=".9"/>
+      <path d="M603 252l-7 13h14zM603 260l-9 17h18z" opacity=".82"/>
+    </g>
+    <g className="scenePines" fill="var(--snowcap)" opacity=".55">
+      <path d="M34 233l-3 6h6zM68 246l-2.5 5h5zM102 251l-2 4h4zM676 231l-3 5.5h6zM646 242l-2 4h4z"/>
+    </g>
     <rect className="mist" width="710" height="280" fill="#aec2d2"/>
     <g strokeLinejoin="round" strokeLinecap="round">
       <path d="M212 229Q238 209 272 215T332 203Q338 196 315 194T319 185L429 164 553 181" stroke="#193c5a" strokeWidth="5" fill="none"/>
@@ -105,6 +137,7 @@ export function Range({ start, sweep, highlight, active, head, open, quiet, sele
       fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round"/>}
     </svg>
   </div>
+  <div className="sceneTint" aria-hidden="true"/>
   <div className="routePins" data-spotlight={selected!==undefined}>
   {head && snow>0 && <Snow key={head.runTimeUtc + head.slot} head={head}/>}
   {points.map(([x,y,name], index) => <button key={name} disabled={!head} aria-pressed={selected===index}

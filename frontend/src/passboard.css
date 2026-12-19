@@ -1,0 +1,325 @@
+/* Part 2 — Pass Board hero
+   Decision-first hierarchy, mobile answer-first ordering, and verdict-responsive winter scene. */
+
+.hero {
+  transition: background-color .45s ease, box-shadow .25s ease;
+}
+
+.hero[data-verdict="GO"] {
+  --air: #e8f4ef;
+  background-color: #e8f4ef;
+  background-image:
+    radial-gradient(520px 320px at 84% 10%, rgba(255, 188, 107, .28), transparent 65%),
+    linear-gradient(110deg, #fff 12%, rgba(255, 255, 255, .34) 44%, transparent 74%);
+}
+
+.hero[data-verdict="HOLD"] {
+  --air: #e5eef8;
+  background-color: #e5eef8;
+  background-image:
+    radial-gradient(520px 320px at 85% 12%, rgba(132, 183, 226, .30), transparent 64%),
+    linear-gradient(110deg, #fff 12%, rgba(255, 255, 255, .36) 44%, transparent 74%);
+}
+
+.hero[data-verdict="CAUTION"],
+.hero[data-verdict="STALE_LKG"] {
+  --air: #f1eee2;
+  background-color: #f1eee2;
+  background-image:
+    radial-gradient(520px 320px at 84% 10%, rgba(255, 201, 126, .26), transparent 64%),
+    linear-gradient(110deg, #fff 12%, rgba(255, 255, 255, .34) 44%, transparent 74%);
+}
+
+.hero[data-verdict="LOADING"] { --air: #e6eff6; }
+
+/* Scene atmosphere sits between the panorama and the interactive pins. */
+.range { isolation: isolate; }
+.range .routePins { z-index: 1; }
+
+.range .sceneTint {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+
+.hero[data-verdict="GO"] .sceneTint {
+  opacity: 1;
+  background:
+    radial-gradient(56% 88% at 76% 24%, rgba(255, 189, 104, .36), transparent 66%),
+    linear-gradient(180deg, transparent 55%, rgba(255, 188, 112, .12));
+}
+
+.hero[data-verdict="HOLD"] .sceneTint {
+  opacity: 1;
+  background:
+    linear-gradient(180deg, rgba(17, 42, 78, .30), rgba(24, 58, 96, .04) 55%, rgba(10, 28, 54, .28)),
+    radial-gradient(65% 90% at 78% 12%, rgba(172, 208, 240, .26), transparent 66%);
+}
+
+.hero[data-verdict="CAUTION"] .sceneTint,
+.hero[data-verdict="STALE_LKG"] .sceneTint {
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(96, 80, 52, .16), transparent 62%);
+}
+
+/* Scene art: stars for blue hour, warm lodges, snow-tipped deodar pines. */
+.sceneStars circle { opacity: 0; transition: opacity .5s ease; }
+.hero[data-verdict="HOLD"] .sceneStars circle { opacity: .55; }
+.hero[data-verdict="LOADING"] .sceneStars circle { opacity: .25; }
+
+.sceneLodges rect { transition: fill .4s ease, opacity .4s ease; }
+.sceneLodges .lodgeWindow {
+  fill: #ffd387;
+  filter: drop-shadow(0 0 4px rgba(255, 184, 92, .95));
+}
+.sceneLodges .lodgeDoor { fill: #17334d; opacity: .78; }
+.hero[data-verdict="HOLD"] .sceneLodges .lodgeWindow { opacity: .86; }
+.scenePines path { transition: fill .4s ease; }
+
+/* Story rhythm and display verdict. */
+.hero .story { padding: 24px 34px 18px; }
+.hero .story p { font-size: 16px; line-height: 1.5; font-weight: 600; color: #14263b; }
+.hero .signal {
+  margin: 12px 0 8px;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.hero .signal strong {
+  font-family: var(--display);
+  font-size: 68px;
+  font-weight: 800;
+  letter-spacing: -.055em;
+  line-height: .92;
+}
+
+/* Recommended / alternative window becomes the dominant CTA. */
+.hero .sceneAction {
+  min-height: 0;
+  margin-top: 10px;
+  display: flex;
+  align-items: flex-start;
+}
+
+.hero .sceneAction .alternative {
+  width: min(100%, 430px);
+  min-height: 64px;
+  margin: 0;
+  padding: 11px 12px 11px 16px;
+  border-radius: 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  color: #0a3f30;
+  background: linear-gradient(135deg, #f2fdf7, #d9f6e7);
+  border: 1px solid rgba(5, 150, 105, .26);
+  box-shadow: 0 14px 30px -20px rgba(5, 120, 86, .65), inset 0 1px 0 rgba(255, 255, 255, .8);
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+}
+
+.hero .sceneAction .alternative:not(:has(.GO)) {
+  color: #15324d;
+  background: linear-gradient(135deg, #fff, #eef7fc);
+  border-color: rgba(16, 35, 58, .12);
+  box-shadow: 0 14px 30px -20px rgba(16, 45, 72, .55), inset 0 1px 0 rgba(255, 255, 255, .85);
+}
+
+.hero .sceneAction .alternative:hover {
+  background: linear-gradient(135deg, #f7fffb, #e1f8ec);
+  box-shadow: 0 18px 36px -20px rgba(5, 120, 86, .75), inset 0 1px 0 rgba(255, 255, 255, .9);
+  transform: translateY(-1px);
+}
+
+.hero .sceneAction .alternative:not(:has(.GO)):hover {
+  background: linear-gradient(135deg, #fff, #f4fafd);
+}
+
+.alternativeCopy { display: grid; gap: 3px; min-width: 0; }
+.alternativeCopy small {
+  font: 800 10px/1 var(--body);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #0b7a56;
+}
+.alternative:not(:has(.GO)) .alternativeCopy small { color: #8a5312; }
+.alternativeCopy > span { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.alternativeCopy b { font-weight: 850; }
+
+.alternativeArrow {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #0f8a60;
+  color: #fff;
+  box-shadow: 0 6px 14px -8px rgba(10, 100, 70, .9);
+  transition: transform .2s ease;
+}
+.alternativeArrow svg { margin: 0; }
+.alternative:not(:has(.GO)) .alternativeArrow { background: #17324d; }
+.hero .sceneAction .alternative:hover .alternativeArrow { transform: translateX(2px); }
+.hero .sceneAction .alternative:hover svg { transform: none; }
+
+.hero .slotLabel {
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: var(--pill);
+  background: rgba(255, 255, 255, .65);
+  border: 1px solid rgba(16, 35, 58, .08);
+  color: #17324d;
+  font-size: 13px;
+  font-weight: 750;
+  box-shadow: 0 4px 14px -10px rgba(16, 45, 72, .4);
+}
+
+/* Compact action rail: brief quick controls + Plan return + More disclosure. */
+.hero .heroActions {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid rgba(16, 35, 58, .08);
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  max-width: none;
+}
+@media (min-width: 1201px) {
+  .hero .story { min-height: 308px; }
+  .hero .story p { max-width: min(46%, 448px); }
+  .hero .heroActions,
+  .hero .heroActions:has(.briefActions) { max-width: min(54%, 600px); }
+}
+
+.heroActions .briefActions { flex: 0 1 auto; min-width: 0; }
+.heroActions .briefQuickControls { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.heroActions .controls { gap: 2px; }
+.heroActions .controls button {
+  min-height: 40px;
+  border-radius: var(--pill);
+  padding: 0 10px;
+  font-size: 12.5px;
+  color: #17324d;
+  font-weight: 750;
+  background: rgba(255, 255, 255, .58);
+  border: 1px solid rgba(16, 35, 58, .07);
+}
+.heroActions .controls button:enabled:hover {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 4px 12px -8px rgba(16, 45, 72, .5);
+}
+.heroActions .briefAudioNotice { margin-top: 4px; font-size: 11.5px; line-height: 1.4; }
+.heroActions .briefCopyPreview { margin-top: 4px; }
+
+.heroSecondary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  position: relative;
+}
+
+.hero .heroSecondaryButton,
+.heroMore summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--pill);
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #17324d;
+  background: rgba(255, 255, 255, .72);
+  border: 1px solid rgba(16, 35, 58, .09);
+  box-shadow: 0 4px 14px -10px rgba(16, 45, 72, .45);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .18s, color .18s, box-shadow .18s;
+}
+.hero .heroSecondaryButton:enabled:hover,
+.heroMore summary:hover { background: #fff; color: var(--ink); }
+
+.heroMore { position: relative; pointer-events: auto; }
+.heroMore summary { list-style: none; pointer-events: auto; }
+.heroMore summary::-webkit-details-marker { display: none; }
+.heroMore summary svg { transition: transform .2s ease; }
+.heroMore[open] summary svg { transform: rotate(180deg); }
+.heroMoreMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  border-radius: 14px;
+  border: 1px solid rgba(16, 35, 58, .08);
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 14px 34px -18px rgba(11, 26, 45, .4);
+}
+.heroMoreMenu button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #17324d;
+  background: transparent;
+}
+.heroMoreMenu button:enabled:hover { background: #eef6fb; color: var(--ink); }
+
+/* Tablet and mobile: answer first, illustration after. */
+@media (max-width: 1200px) {
+  .heroScene { display: flex; flex-direction: column; }
+  .heroScene .story { order: -1; min-height: 0; padding: 20px 24px 16px; }
+  .heroScene .range {
+    order: 0;
+    width: 100%;
+    border-top: 1px solid rgba(16, 35, 58, .08);
+  }
+  .hero .signal strong { font-size: 64px; }
+}
+
+@media (max-width: 640px) {
+  .hero .story { padding: 16px var(--pad) 14px; }
+  .heroMoreMenu { left: auto; right: 0; }
+  .hero .signal { margin: 10px 0 6px; gap: 8px 10px; }
+  .hero .signal strong { font-size: 50px; }
+  .hero .sceneAction .alternative { width: 100%; min-height: 62px; padding: 10px 10px 10px 14px; }
+  .alternativeCopy > span { font-size: 14px; }
+  .hero .heroActions { margin-top: 12px; padding-top: 10px; gap: 8px; }
+  .hero .heroActions .controls { display: flex; flex-wrap: wrap; gap: 2px; }
+  .heroActions .controls button { min-height: 44px; padding: 0 8px; font-size: 12px; }
+  .hero .heroSecondaryButton,
+  .heroMore summary { min-height: 44px; }
+  .hero .story p { font-size: 14px; line-height: 1.45; }
+}
+
+@media (max-width: 360px) {
+  .hero .signal strong { font-size: 42px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .range .sceneTint,
+  .sceneStars circle,
+  .sceneLodges rect,
+  .scenePines path,
+  .hero .sceneAction .alternative,
+  .alternativeArrow { transition: none; }
+  .hero .sceneAction .alternative:hover { transform: none; }
+}

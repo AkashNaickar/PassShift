@@ -30,6 +30,7 @@ import "./landscape.css";
 import "./suite.css";
 import "./planner.css";
 import "./winter-theme.css";
+import "./passboard.css";
 
 const snowflakes = [
   {x:"4%",s:"4px",d:"21s",delay:"-3s",o:".5",drift:"22px"},
@@ -357,7 +358,7 @@ function App() {
         Your selected return needs review.<button onClick={()=>openTab(1)}>Review return</button></div>}
       {error && <div role="alert" className="error flex items-center gap-3"><TriangleAlert size={18}/>{error}
         <button disabled={!!busy} onClick={model.retry}>Retry</button></div>}
-      <section id="crossing" tabIndex={-1} data-slot={slot} className={"hero panel " + signal} aria-live="polite">
+      <section id="crossing" tabIndex={-1} data-slot={slot} data-verdict={signal ?? "LOADING"} className={"hero panel " + signal} aria-live="polite">
         <div className="heroScene">
         <Range start={trip.start} sweep={sweep} head={shown} highlight={highlight} active={tab===0 ? selected ?? hover : undefined}
           selected={selected} latestOnly={peek} quiet={signal==="STALE_LKG"}
@@ -382,16 +383,26 @@ function App() {
               <button type="button" onClick={()=>setComparison(undefined)}>Dismiss</button>
             </div>
           : alternative && !busy ? <button className="alternative" onClick={()=>recommend(alternative.slot)}>
-            {windows[alternative.slot]!.name} {windows[alternative.slot]!.time} is
-            <b className={alternative.signal}>{alternative.signal}</b><ArrowRight size={16}/>
+            <span className="alternativeCopy">
+              <small>{alternative.signal==="GO" ? "Best window" : "Alternative window"}</small>
+              <span>{windows[alternative.slot]!.name} {windows[alternative.slot]!.time} is <b className={alternative.signal}>{alternative.signal}</b></span>
+            </span>
+            <span className="alternativeArrow" aria-hidden="true"><ArrowRight size={18}/></span>
           </button> : head ? <div className="slotLabel"><Clock3 size={15}/>{windows[slot]!.name} · {windows[slot]!.time} IST</div> : null}
           </div>
           <div className="heroActions">
             <Controls brief={brief}/>
-            <button disabled={!head || !!preview} onClick={()=>setRules(true)} aria-haspopup="dialog"><Info size={16}/>Rules</button>
-            <button type="button" onClick={()=>openTab(1)}><CalendarClock size={16}/>Plan return</button>
-            {head && !preview && !head.isStale && !model.elapsed && (mode==="LIVE" || (mode==="REPLAY" && model.session)) &&
-              <button onClick={()=>setWatch(true)} aria-haspopup="dialog">Watch window</button>}
+            <div className="heroSecondary">
+              <button className="heroSecondaryButton" type="button" onClick={()=>openTab(1)}><CalendarClock size={16}/>Plan return</button>
+              <details className="heroMore">
+                <summary><ChevronDown size={15} aria-hidden="true"/>More</summary>
+                <div className="heroMoreMenu">
+                  <button disabled={!head || !!preview} onClick={()=>setRules(true)} aria-haspopup="dialog"><Info size={16}/>Rules</button>
+                  {head && !preview && !head.isStale && !model.elapsed && (mode==="LIVE" || (mode==="REPLAY" && model.session)) &&
+                    <button onClick={()=>setWatch(true)} aria-haspopup="dialog">Watch window</button>}
+                </div>
+              </details>
+            </div>
           </div>
         </div>
         </div>
