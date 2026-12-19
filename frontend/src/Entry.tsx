@@ -79,28 +79,17 @@ function Welcome({enter}:{enter:(user:Traveler)=>void}) {
   return <main className="entryPage">
     <AlpineStage/>
     <section className="entryStage">
-      <div className="entryTop">
-        <div className="entryBrand"><PortalMark/><span>PassShift</span><small>HIMACHAL PRADESH</small></div>
-        <div className="entryIntro">
-          <h1><span>Before you leave Manali,</span><span>know what's at the portal.</span></h1>
-          <p>Track overnight snowfall shifts across five elevations before you hit the tunnel.</p>
-        </div>
-      </div>
-      <div className="entryRuler">
-        <span>Manali (2,050 m)</span>
-        <span aria-hidden="true">—</span>
-        <span>South Portal (3,060 m)</span>
-        <span aria-hidden="true">—</span>
-        <span style={{ color: '#F59E0B', letterSpacing: '0.06em', fontSize: '11px' }}>··· ATAL TUNNEL 9.02 KM ···</span>
-        <span aria-hidden="true">—</span>
-        <span>Sissu (3,120 m)</span>
+      <div className="entryBrand"><PortalMark/><span>PassShift</span><small>HIMACHAL PRADESH</small></div>
+      <div className="entryIntro">
+        <h1><span>Before you leave Manali,</span><span>know what's at the portal.</span></h1>
+        <div className="entryHairline" aria-hidden="true"/>
+        <p>Track overnight snowfall shifts across five elevations before you hit the tunnel.</p>
       </div>
     </section>
     <section className="entryPane">
       <form className="entryCard" onSubmit={event=>void submit(event,(event.nativeEvent as SubmitEvent).submitter?.id==="googleEntry"?"google":"email")}>
         <div className="entryHeading">
           <h2>{signup?"Create your garage":"Access your corridor"}</h2>
-          <p>Save vehicle thresholds, crossings &amp; offline briefs.</p>
         </div>
         {cloud ? <>
           <p>Sign in or create an account with our secure sign-in page.</p>
@@ -121,12 +110,10 @@ function Welcome({enter}:{enter:(user:Traveler)=>void}) {
         {error && <p role="alert">{error}</p>}
         <div className="entryQuick">
           <button type="button" className="entryGuest" disabled={busy} onClick={()=>enter(enterGuest())}>
-            <span>Continue as Guest <ArrowRight size={18}/></span>
-            <small>Explore Live, Dec 10 Flip, Whipsaw &amp; AWS Proof</small>
+            <span>Continue as Guest</span><ArrowRight size={18}/>
           </button>
         </div>
       </form>
-      <small className="entryFoot">{!cloud && "On-device profile · "}No account required</small>
     </section>
   </main>;
 }
