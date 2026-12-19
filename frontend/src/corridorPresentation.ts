@@ -12,11 +12,17 @@ export function dayLabel(date:string,index:number,lang:Language) {
   return {name,calendar:new Intl.DateTimeFormat(locale,{...options,day:"numeric",month:"short"}).format(day)};
 }
 
+export function daySignal(head:Head|null|undefined,vehicle:VehicleProfile) {
+  if (!head?.windows.length) return "NONE";
+  if (head.isStale) return "STALE";
+  const signals=head.windows.map(window=>evaluateCorridorForVehicle(window,vehicle).signal);
+  return ["HOLD","CAUTION","GO"].find(signal=>signals.some(current=>current===signal)) ?? "NONE";
+}
+
 export function dayRisk(head:Head|null|undefined,vehicle:VehicleProfile,lang:Language) {
   if (!head?.windows.length) return lang==="hi" ? "अनुपलब्ध" : "Unavailable";
   if (head.isStale) return lang==="hi" ? "पुराना पूर्वानुमान" : "Stale forecast";
-  const signals=head.windows.map(window=>evaluateCorridorForVehicle(window,vehicle).signal);
-  const worst = ["HOLD","CAUTION","GO"].find(signal=>signals.some(current=>current===signal));
+  const worst = daySignal(head,vehicle);
   return (lang==="hi" ? "दिन का जोखिम: " : "Day risk: ")+worst;
 }
 

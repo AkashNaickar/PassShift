@@ -16,11 +16,11 @@ Goal: turn PassShift into a Winter Hacks–winning, Flighty-grade decision produ
 | Part | Status | Scope | Verification |
 | --- | --- | --- | --- |
 | **1** | **Done** `c9b1afd` | Winter design foundation: tokens, self-hosted Bricolage Grotesque + Noto Sans Devanagari, frosted header, snow layer, Winter Hacks header/footer badge, base panel elevation | Build, 171 backend + 61 frontend tests, fixture QA 390/1024/1440 |
-| **2** | **Done** | Pass Board hero: decision-first hierarchy, prominent Best Window CTA, stronger verdict typography, collapsed secondary actions into More disclosure, mobile/tablet story-before-scene order, verdict-responsive winter scene palette, pine/lodge/star scene art | Build, unit tests, fixture QA 390/1024/1440, HOLD-state + More-menu check |
+| **2** | **Done** | Pass Board hero: decision-first hierarchy, prominent Best Window CTA, stronger verdict typography, collapsed secondary actions into More disclosure, mobile/tablet story-before-scene order, verdict-responsive winter scene palette, pine/lodge/star scene art; follow-up: frosted forecast-day cards with risk signals and time-of-day tinted crossing-window stepper; removed Winter Hacks '26 header/footer marks | Build, unit tests, fixture QA 390/1024/1440, HOLD-state + More-menu check, 4-slot stepper screenshots |
 | **3** | Planned | Trust receipt + cleanup: fresh/published execution receipt with expandable proof route; move AWS Proof out of primary traveler tabs into Verify/Expedition Log access; scenario selector (Live default, Demo/Scenarios sheet) replacing equal replay buttons; local auth cleanup (hide dead provider buttons / relabel account entry when Cognito unavailable) | Build, tests, fixture QA, screenshots |
 | **4** | Planned | Why-this-verdict story strip: deciding checkpoint, three-run trend sparkline, biggest swing, what changed, grounded rule explanation; expandable full forecast matrix | Build, tests, fixture QA, screenshots |
 | **5** | Planned | Three-day Pass Strip + ranked alternatives: day-level risk/best window summary, one-tap switch, best upcoming recommendation when active day is HOLD | Build, tests, fixture QA, screenshots |
-| **6** | Planned | Winter Pass postcard: generated shareable/downloadable card with scene, verdict, best window, timestamp/provenance, Winter Hacks mark; WhatsApp/Web Share integration | Build, tests, fixture QA, screenshot of downloaded card |
+| **6** | Planned | Winter Pass postcard: generated shareable/downloadable card with scene, verdict, best window, timestamp/provenance; WhatsApp/Web Share integration | Build, tests, fixture QA, screenshot of downloaded card |
 | **7** | Planned | Mountain Mode: offline-ready saved trip card with provenance + freshness warning, reconnect revalidation, install prompt, driver-friendly departure view | Build, tests, offline/online fixture QA (network off/on) |
 | **8** | Planned | Expedition Log proof experience + guided Winter Hacks demo scenario: readable AWS execution timeline, copyable IDs/artifacts, clearly labelled deterministic replay walkthrough | Build, tests, fixture QA, screenshots |
 | **9** | Planned | Design-system sweep + accessibility polish: unify Planner, Driver Brief, TripTools, Forecast matrix, Account drawer, modals, language toggle, buttons/cards/forms; contrast/focus/reduced-motion/keyboard checks; final tracker updates | Build, tests, axe/Playwright at 390/1024/1440/1920, tracker update |
@@ -56,6 +56,20 @@ Goal: turn PassShift into a Winter Hacks–winning, Flighty-grade decision produ
   - Extra HOLD-state + More/Rules check passed (`verify-hold.mjs` temp harness); screenshots `part2-hold-1440.png`, `part2-more-1440.png`.
   - Screenshot review: mobile first viewport now shows verdict + Best Window CTA before illustration; GO/HOLD/CAUTION scenes shift mood; More opens Rules/Watch correctly; no overflow.
   - Note: pre-existing non-asserted `headerOverlap: true` at 390 (account button vs mode row bounding boxes) remains out of Part 2 scope; address in Part 3 header/account cleanup.
+
+### Part 2 follow-up — brand cleanup, day strip, time-of-day stepper
+
+- User feedback: remove the "Winter Hacks '26" mark; redesign the forecast-day selector; make the crossing-window picker follow the theme.
+- User chose **Time-of-day tint** for the crossing-window stepper (over verdict-only / hybrid / neutral).
+- Changes:
+  - Removed the Winter Hacks '26 header badge, footer signature, and their CSS.
+  - Rebuilt `.datePills` as frosted day cards: display-font day name, calendar date, risk dot + label, dashed unavailable state, deep-ink selected card with risk accent bar. Added `data-risk` via `daySignal()` (no change to accessible labels/text) and a unit test for unavailable/stale states.
+  - Crossing-window stepper now carries `data-slot` and takes dawn lavender, morning sky, midday gold, or dusk rose-berry tint across surface, border, ink, focus ring, arrows, and dropdown. Transition disabled under reduced motion.
+  - Hero scene tint remains driven by GO/HOLD/CAUTION verdict; stepper follows time of day, so the two signals stay distinguishable.
+- Verified:
+  - `npm run build` passes; backend 171/171; frontend 62/62; `git diff --check` clean.
+  - `verify-phase4/polish/upgrade-qa/verify.mjs` passes 390/1024/1440 with zero console/network errors.
+  - Extra 4-slot check (`verify-slots.mjs` temp harness): stepper colors, dropdown tint, selected option, and risk dots render correctly at 1440 and 390; screenshots `slot-0..3-1440.png`, `slots-dropdown-1440.png`, `slot-3-390.png`, `dates-1440.png`.
 
 ## Notes / constraints
 

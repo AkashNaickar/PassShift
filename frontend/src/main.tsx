@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type SetStateAction } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowRight, ArrowRightLeft, ChevronDown, Clock3, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, Cloud, UserRound, Snowflake } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, ChevronDown, Clock3, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, Cloud, UserRound } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/noto-sans-devanagari";
@@ -314,13 +314,7 @@ function App() {
   return <>
     <Snowfield/>
     <header data-scrolled={scrolled}><div className="wrap relative flex items-center justify-between">
-      <div className="brand flex items-center gap-2"><img src="/pass.svg" width="40" height="34" alt=""/>PassShift
-        <span className="winterBadge" title="Built for WeMakeDevs Winter Hacks 2026" aria-label="Winter Hacks 2026">
-          <Snowflake size={12} aria-hidden="true"/>
-          <span className="winterLong">Winter Hacks ’26</span>
-          <span className="winterShort">WH ’26</span>
-        </span>
-      </div>
+      <div className="brand flex items-center gap-2"><img src="/pass.svg" width="40" height="34" alt=""/>PassShift</div>
       <div className="switch" data-mode={mode} role="group" aria-label="Forecast mode">
         {modes.map(([key,label])=><button key={key} disabled={!!busy} aria-pressed={mode===key}
           onClick={()=>{setComparison(undefined);select(key);}}>{key==="LIVE"? <i className="liveDot" aria-hidden="true"/>: <History size={14}/>}{label}</button>)}
@@ -433,7 +427,6 @@ function App() {
           <span>·</span><a href="https://hplahaulspiti.nic.in/lahaul-spiti-police/" target="_blank" rel="noopener noreferrer">Himachal Police ↗</a>
           <span>·</span><button type="button" onClick={()=>setShortcuts(true)}>Keyboard shortcuts</button></div>
         <div>ECMWF IFS HRES · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Data via Open-Meteo ↗</a></div>
-        <div className="footerWinter"><Snowflake size={11} aria-hidden="true"/>Built for WeMakeDevs Winter Hacks ’26</div>
       </footer>
     </main>}
     {account && <AccountPanel context={context} close={()=>setAccount(false)}/>}

@@ -323,3 +323,270 @@
   .alternativeArrow { transition: none; }
   .hero .sceneAction .alternative:hover { transform: none; }
 }
+
+/* Part 2 follow-up — forecast day strip
+   Frosted day cards with a clear selected day and risk signal, replacing the plain pill tabs. */
+.datePills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin-block-end: 14px;
+}
+
+.datePills button {
+  --risk: #94a3b8;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-height: 58px;
+  padding: 9px 18px 10px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(16, 35, 58, .08);
+  background: rgba(255, 255, 255, .52);
+  color: #17324d;
+  text-align: left;
+  box-shadow: 0 10px 24px -22px rgba(16, 45, 72, .5), inset 0 1px 0 rgba(255, 255, 255, .75);
+  backdrop-filter: blur(10px);
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.datePills button[data-risk="GO"] { --risk: #109a6d; }
+.datePills button[data-risk="CAUTION"] { --risk: #d98315; }
+.datePills button[data-risk="HOLD"] { --risk: #d63d34; }
+.datePills button[data-risk="STALE"] { --risk: #7b8b9c; }
+
+.datePills button[data-risk="NONE"] {
+  background: rgba(255, 255, 255, .28);
+  border-style: dashed;
+  border-color: rgba(16, 35, 58, .12);
+  box-shadow: none;
+  color: #5b7086;
+}
+
+.datePills .dateName {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 760;
+  letter-spacing: -.015em;
+  line-height: 1.15;
+  white-space: nowrap;
+  color: inherit;
+}
+
+.datePills .dateName span {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0;
+  color: #5f7890;
+}
+
+.datePills .dateRisk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 780;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #556b80;
+}
+
+.datePills .dateRisk::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--risk);
+}
+
+.datePills button:not(:disabled):not([aria-pressed="true"]):hover {
+  background: rgba(255, 255, 255, .86);
+  border-color: rgba(16, 35, 58, .13);
+  box-shadow: 0 16px 28px -22px rgba(16, 45, 72, .55), inset 0 1px 0 #fff;
+  transform: translateY(-1px);
+}
+
+.datePills button[aria-pressed="true"] {
+  background: linear-gradient(155deg, #142c44 0%, #0b1728 100%);
+  border-color: rgba(255, 255, 255, .14);
+  color: #fff;
+  box-shadow: 0 16px 32px -20px rgba(6, 18, 33, .85), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+
+.datePills button[aria-pressed="true"] .dateName span {
+  color: rgba(255, 255, 255, .68);
+}
+
+.datePills button[aria-pressed="true"] .dateRisk {
+  color: rgba(255, 255, 255, .84);
+}
+
+.datePills button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--risk);
+  opacity: .92;
+}
+
+/* Part 2 follow-up — crossing-window stepper follows the selected time of day. */
+.windowStepper {
+  --stepper-bg: #fff;
+  --stepper-border: rgba(16, 35, 58, .1);
+  --stepper-ink: #17324d;
+  --stepper-soft: #f1f6fa;
+  --stepper-hover: rgba(255, 255, 255, .6);
+  --stepper-glow: rgba(16, 45, 72, .4);
+  border-color: var(--stepper-border);
+  background-color: var(--stepper-bg);
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, .5), transparent 58%);
+  box-shadow: 0 12px 28px -22px var(--stepper-glow), inset 0 1px 0 rgba(255, 255, 255, .75);
+  transition: background-color .4s ease, border-color .4s ease, box-shadow .4s ease;
+}
+
+.windowStepper[data-slot="0"] {
+  --stepper-bg: #e9e7f6;
+  --stepper-border: rgba(84, 74, 136, .28);
+  --stepper-ink: #2c295c;
+  --stepper-soft: #f1eefb;
+  --stepper-hover: rgba(255, 255, 255, .55);
+  --stepper-glow: rgba(86, 74, 144, .55);
+}
+
+.windowStepper[data-slot="1"] {
+  --stepper-bg: #dcf1fa;
+  --stepper-border: rgba(32, 128, 166, .28);
+  --stepper-ink: #0d4360;
+  --stepper-soft: #ecf8fd;
+  --stepper-hover: rgba(255, 255, 255, .58);
+  --stepper-glow: rgba(24, 117, 154, .5);
+}
+
+.windowStepper[data-slot="2"] {
+  --stepper-bg: #fff1d4;
+  --stepper-border: rgba(196, 134, 36, .34);
+  --stepper-ink: #5b3c0a;
+  --stepper-soft: #fff8e8;
+  --stepper-hover: rgba(255, 255, 255, .62);
+  --stepper-glow: rgba(184, 123, 28, .5);
+}
+
+.windowStepper[data-slot="3"] {
+  --stepper-bg: #f7e0d8;
+  --stepper-border: rgba(170, 94, 86, .3);
+  --stepper-ink: #592a39;
+  --stepper-soft: #fcefe9;
+  --stepper-hover: rgba(255, 255, 255, .58);
+  --stepper-glow: rgba(153, 81, 76, .5);
+}
+
+.windowStepper > button {
+  color: var(--stepper-ink);
+  background: transparent;
+  transition: background-color .2s ease, color .2s ease, opacity .2s ease;
+}
+
+.windowStepper > button:hover:not(:disabled) {
+  background: var(--stepper-hover);
+}
+
+.windowStepper > button:focus-visible {
+  outline: 2px solid var(--stepper-ink);
+  outline-offset: 1px;
+}
+
+.windowStepper > button:disabled {
+  opacity: .4;
+}
+
+.windowStepper > button:nth-child(2) {
+  font-weight: 800;
+  letter-spacing: .005em;
+}
+
+.windowStepper > button > svg {
+  color: currentColor;
+  opacity: .78;
+}
+
+.windowStepper .windowOptions {
+  border-color: var(--stepper-border);
+  background: linear-gradient(170deg, #fff 0%, var(--stepper-soft) 100%);
+  color: var(--stepper-ink);
+}
+
+.windowStepper .windowOptions button {
+  color: var(--stepper-ink);
+}
+
+.windowStepper .windowOptions button:hover,
+.windowStepper .windowOptions button[aria-selected="true"] {
+  background: var(--stepper-hover);
+}
+
+@media (max-width: 640px) {
+  .datePills {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-block-end: 12px;
+  }
+  .datePills button {
+    flex: 1;
+    min-width: 0;
+    min-height: 62px;
+    padding: 9px 9px 10px;
+    gap: 3px;
+    border-radius: 14px;
+  }
+  .datePills .dateName {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    font-size: 13px;
+    white-space: normal;
+  }
+  .datePills .dateName span {
+    display: block;
+    font-size: 11px;
+  }
+  .datePills .dateRisk {
+    gap: 4px;
+    font-size: 8.5px;
+    letter-spacing: .025em;
+    white-space: normal;
+  }
+  .datePills .dateRisk::before {
+    width: 5px;
+    height: 5px;
+  }
+  .datePills button[aria-pressed="true"]::after {
+    left: 10px;
+    right: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .datePills button,
+  .windowStepper,
+  .windowStepper > button {
+    transition: none;
+  }
+  .datePills button:not(:disabled):not([aria-pressed="true"]):hover {
+    transform: none;
+  }
+}

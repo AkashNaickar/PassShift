@@ -4,7 +4,7 @@ import { windowPhase, windows } from "@passshift/shared/driver";
 import { Modal } from "./Details";
 import { watchWindow } from "./api";
 import type { Corridor } from "./useCorridor";
-import { dayLabel, dayRisk, phaseLabel } from "./corridorPresentation";
+import { dayLabel, dayRisk, daySignal, phaseLabel } from "./corridorPresentation";
 import "./crossing-controls.css";
 
 export function WindowPicker({model,choose,lang="en"}:{model:Corridor;choose:(slot:number)=>void;lang?:"en"|"hi"}) {
@@ -29,7 +29,7 @@ export function WindowPicker({model,choose,lang="en"}:{model:Corridor;choose:(sl
     setOpen(false);
     control.current?.focus();
   }
-  return <div className="windowStepper">
+  return <div className="windowStepper" data-slot={slot}>
     <button aria-label="Previous crossing window" disabled={disabled || slot===0} onClick={()=>choose(slot-1)}>‹</button>
     <button ref={control} aria-label={"Crossing window, "+selectedTime} aria-expanded={open} aria-haspopup="listbox"
       aria-controls={open ? "window-options" : undefined} disabled={disabled} onClick={()=>setOpen(!open)}>
@@ -68,7 +68,8 @@ export function Horizon({model,lang="en"}:{model:Corridor;lang?:"en"|"hi"}) {
       const forecast = model.horizon[index];
       const {name,calendar}=dayLabel(date,index,lang);
       const risk=dayRisk(forecast,model.vehicle,lang);
-      return <button key={date} title={date} disabled={!!model.busy} aria-pressed={model.day===index} onClick={()=>model.selectDay(index)}>
+      const riskState=daySignal(forecast,model.vehicle);
+      return <button key={date} title={date} disabled={!!model.busy} aria-pressed={model.day===index} data-risk={riskState} onClick={()=>model.selectDay(index)}>
         <span className="dateName">{name} <span>{calendar}</span></span>
         <span className="dateRisk">{risk}</span>
       </button>;
