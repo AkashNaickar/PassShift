@@ -59,6 +59,7 @@ Goal: turn PassShift into a Winter Hacks–winning, Flighty-grade decision produ
 
 ### Part 2 follow-up — brand cleanup, day strip, time-of-day stepper
 
+- `9638a36` feat(ui): polish forecast days and tint time picker by time of day
 - User feedback: remove the "Winter Hacks '26" mark; redesign the forecast-day selector; make the crossing-window picker follow the theme.
 - User chose **Time-of-day tint** for the crossing-window stepper (over verdict-only / hybrid / neutral).
 - Changes:
