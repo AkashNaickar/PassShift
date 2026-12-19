@@ -50,5 +50,5 @@ export function driverContent(head: Head, base: Head["windows"][number], trip: J
   const share = [localizedShare,returnLine,(hi ? "प्रकाशित " : "Published ") + head.publishedAtUtc,
     hi ? "सड़क पर प्रवेश की पुष्टि नहीं हुई है।" : "Road access unverified."].filter(Boolean).join("\n");
   return { available, share: available ? share : "", script: available ? datedScript : "", canonicalScript, route, signal,
-    audioSupported: available && !trip.reversed && !hasReturn && head.mode !== "LIVE" };
+    audioSupported: available && !trip.reversed && !hasReturn };
 }

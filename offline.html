@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eff4f8">
+  <link rel="icon" href="/pass.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/offline.css">
+  <title>PassShift — Saved offline trip</title>
+</head>
+<body class="offlineShell">
+  <main class="offlineCard">
+    <a href="/" class="offlineBrand"><img src="/pass.svg" width="40" height="34" alt="">PassShift</a>
+    <p class="offlineWarning" role="status">Offline or connection unavailable · Forecast unverified</p>
+    <h1>Saved guest trip</h1>
+    <p>Check the connection and current official road restrictions before travelling. The saved plan cannot clear a crossing.</p>
+    <section id="saved-trip" aria-label="Last saved guest trip"><p>Reading your saved plan…</p></section>
+    <button type="button" id="retry-online">Reconnect and check forecast</button>
+    <p id="connection" role="status"></p>
+  </main>
+  <script type="module" src="/offline-shell.js"></script>
+</body>
+</html>

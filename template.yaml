@@ -7,6 +7,56 @@ Parameters:
     Type: String
     Default: 'http://localhost:5173'
     Description: Exact origin of the PassShift frontend
+  EnableCloudFront:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Set false only for a stack without CloudFront while account verification is pending.
+  EnableCopilotAudio:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Opt in to Copilot speech synthesis and its associated usage costs.
+  EnableBedrock:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Opt in to Bedrock phrasing. Deterministic templates are always used when false or unavailable.
+  BedrockModelId:
+    Type: String
+    Default: ''
+    Description: Bedrock model or inference-profile ID for optional copilot phrasing (empty keeps deterministic fallback).
+  BedrockGuardrailId:
+    Type: String
+    Default: ''
+    Description: Optional Bedrock guardrail identifier applied to copilot phrasing.
+  BedrockGuardrailVersion:
+    Type: String
+    Default: 'DRAFT'
+    Description: Bedrock guardrail version paired with BedrockGuardrailId.
+  PollyVoiceId:
+    Type: String
+    Default: ''
+    Description: Optional Polly voice override; empty uses Kajal neural.
+  PollyEngine:
+    Type: String
+    Default: ''
+    Description: Optional Polly engine override (neural or generative for Kiara/Arjun).
+  DailyRequestCap:
+    Type: String
+    Default: '2000'
+    AllowedPattern: '^[1-9][0-9]*$'
+    Description: Daily request cap shown and enforced by FinOps counters.
+  DailyTokenCap:
+    Type: String
+    Default: '50000'
+    AllowedPattern: '^[1-9][0-9]*$'
+    Description: Daily token cap shown by /api/system-health.
+  MonthlySpendAlarmThresholdUsd:
+    Type: Number
+    Default: 5
+    MinValue: 0
+    Description: Planning-only monthly spend threshold estimate in USD for docs/dashboard; not an AWS Billing alarm (AWS/Billing EstimatedCharges is only published in us-east-1, while this stack runs in ap-south-1).
   EnableAccounts:
     Type: String
     Default: 'false'
@@ -46,6 +96,8 @@ Rules:
         AssertDescription: Supply both Google OAuth parameters or leave both empty.
 
 Conditions:
+  CloudFrontEnabled: !Equals [!Ref EnableCloudFront, 'true']
+  LegacySiteEnabled: !Not [!Condition CloudFrontEnabled]
   AccountsEnabled: !Equals [!Ref EnableAccounts, 'true']
   GoogleEnabled: !And
     - !Condition AccountsEnabled
@@ -254,6 +306,7 @@ Resources:
 
   SiteOriginAccess:
     Type: AWS::CloudFront::OriginAccessControl
+    Condition: CloudFrontEnabled
     Properties:
       OriginAccessControlConfig:
         Name: !Sub '${AWS::StackName}-${AWS::Region}-site'
@@ -263,6 +316,7 @@ Resources:
 
   SiteFallback:
     Type: AWS::CloudFront::Function
+    Condition: CloudFrontEnabled
     Properties:
       Name: !Sub '${AWS::StackName}-${AWS::Region}-spa'
       AutoPublish: true
@@ -287,6 +341,7 @@ Resources:
 
   SiteHeaders:
     Type: AWS::CloudFront::ResponseHeadersPolicy
+    Condition: CloudFrontEnabled
     Properties:
       ResponseHeadersPolicyConfig:
         Name: !Sub '${AWS::StackName}-${AWS::Region}-site'
@@ -310,11 +365,12 @@ Resources:
         CustomHeadersConfig:
           Items:
             - Header: Permissions-Policy
-              Value: 'camera=(), geolocation=(), microphone=(), payment=(), usb=()'
+              Value: 'camera=(self), geolocation=(), microphone=(self), payment=(), usb=()'
               Override: true
 
   SiteCache:
     Type: AWS::CloudFront::CachePolicy
+    Condition: CloudFrontEnabled
     Properties:
       CachePolicyConfig:
         Name: !Sub '${AWS::StackName}-${AWS::Region}-site'
@@ -330,6 +386,7 @@ Resources:
 
   SiteDistribution:
     Type: AWS::CloudFront::Distribution
+    Condition: CloudFrontEnabled
     Properties:
       DistributionConfig:
         Enabled: true
@@ -383,9 +440,31 @@ Resources:
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
             ResponseHeadersPolicyId: !Ref SiteHeaders
+          - PathPattern: '/api/hazards'
+            TargetOriginId: Api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: !Ref SiteHeaders
+          - PathPattern: '/api/copilot'
+            TargetOriginId: Api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: !Ref SiteHeaders
+          - PathPattern: '/api/system-health'
+            TargetOriginId: Api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: !Ref SiteHeaders
 
   SiteBucketPolicy:
     Type: AWS::S3::BucketPolicy
+    Condition: CloudFrontEnabled
     Properties:
       Bucket: !Ref ForecastBucket
       PolicyDocument:
@@ -402,6 +481,29 @@ Resources:
   WatchTopic:
     Type: AWS::SNS::Topic
 
+  # FinOps kill-switches read by /api/system-health and optional AI/Polly/hazard paths.
+  KillSwitchEnableBedrock:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /passshift/prod/ENABLE_BEDROCK
+      Type: String
+      Value: 'true'
+      Description: Set false to skip Bedrock phrasing immediately and use deterministic templates.
+  KillSwitchEnablePolly:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /passshift/prod/ENABLE_POLLY
+      Type: String
+      Value: 'true'
+      Description: Set false to disable Copilot speech synthesis and its usage costs.
+  KillSwitchEnableHazardWrites:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /passshift/prod/ENABLE_HAZARD_WRITES
+      Type: String
+      Value: 'true'
+      Description: Set false to pause crowdsourced field hazard writes during incidents or abuse.
+
   ForecastApi:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -415,6 +517,18 @@ Resources:
         ThrottlingBurstLimit: 10
         ThrottlingRateLimit: 5
       RouteSettings:
+        'POST /api/copilot':
+          ThrottlingBurstLimit: 2
+          ThrottlingRateLimit: 1
+        'GET /api/system-health':
+          ThrottlingBurstLimit: 10
+          ThrottlingRateLimit: 5
+        'POST /api/hazards':
+          ThrottlingBurstLimit: 3
+          ThrottlingRateLimit: 1
+        'GET /api/hazards':
+          ThrottlingBurstLimit: 10
+          ThrottlingRateLimit: 5
         'POST /v1/ingest/trigger':
           ThrottlingBurstLimit: 3
           ThrottlingRateLimit: 1
@@ -424,6 +538,39 @@ Resources:
         'GET /v1/brief/audio':
           ThrottlingBurstLimit: 3
           ThrottlingRateLimit: 1
+
+  SiteFunction:
+    Type: AWS::Serverless::Function
+    Condition: LegacySiteEnabled
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Minify: true
+        EntryPoints: [handlers/site.ts]
+    Properties:
+      Handler: site.handler
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref ForecastBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${ForecastBucket.Arn}/site/*'
+      Events:
+        Index:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /, Method: GET }
+        Icon:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /pass.svg, Method: GET }
+        Assets:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: '/assets/{file}', Method: GET }
+        PublicFile:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: '/{file}', Method: GET }
 
   FetchForecastFunction:
     Type: AWS::Serverless::Function
@@ -582,6 +729,16 @@ Resources:
           MACHINE_ARN: !Ref PassShiftIngestStateMachine
           BUCKET_NAME: !Ref ForecastBucket
           WATCH_TOPIC_ARN: !Ref WatchTopic
+          ENABLE_BEDROCK: !Ref EnableBedrock
+          ENABLE_COPILOT_AUDIO: !Ref EnableCopilotAudio
+          SSM_PARAM_PREFIX: /passshift/prod/
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_GUARDRAIL_ID: !Ref BedrockGuardrailId
+          BEDROCK_GUARDRAIL_VERSION: !Ref BedrockGuardrailVersion
+          POLLY_VOICE_ID: !Ref PollyVoiceId
+          POLLY_ENGINE: !Ref PollyEngine
+          DAILY_REQUEST_CAP: !Ref DailyRequestCap
+          DAILY_TOKEN_CAP: !Ref DailyTokenCap
       Policies:
         - Statement:
             - Effect: Allow
@@ -594,6 +751,19 @@ Resources:
             - Effect: Allow
               Action: polly:SynthesizeSpeech
               Resource: '*'
+            - Effect: Allow
+              Action:
+                - ssm:GetParameter
+                - ssm:GetParameters
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/passshift/prod/*'
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:ApplyGuardrail
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail/*'
+                - !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*'
+                - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/*'
             - Effect: Allow
               Action: [s3:GetObject, s3:PutObject]
               Resource: !Sub '${ForecastBucket.Arn}/audio/*'
@@ -613,6 +783,19 @@ Resources:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys: ['WATCH#*', 'COOLDOWN#*']
             - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt PassShiftTable.Arn
+              Condition:
+                ForAllValues:StringEquals:
+                  dynamodb:LeadingKeys: ['HAZARD#CORRIDOR']
+            # FinOps counters: daily Copilot request/token budget and audio cache metrics.
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt PassShiftTable.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['BUDGET#*', 'METRICS#*']
+            - Effect: Allow
               Action: sns:Subscribe
               Resource: !Ref WatchTopic
               Condition:
@@ -625,6 +808,18 @@ Resources:
               Action: [states:DescribeExecution, states:GetExecutionHistory]
               Resource: !Sub 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:execution:${PassShiftIngestStateMachine.Name}:*'
       Events:
+        PostCopilot:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /api/copilot, Method: POST }
+        GetHazards:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /api/hazards, Method: GET }
+        PostHazard:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /api/hazards, Method: POST }
+        GetSystemHealth:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ForecastApi, Path: /api/system-health, Method: GET }
         GetDatedCorridor:
           Type: HttpApi
           Properties: { ApiId: !Ref ForecastApi, Path: /v1/corridor, Method: GET }
@@ -841,6 +1036,86 @@ Resources:
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
 
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: API Gateway 5XX spike on the PassShift HTTP API
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref ForecastApi
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  Api4xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: API Gateway 4XX / 429 burst on the PassShift HTTP API
+      Namespace: AWS/ApiGateway
+      MetricName: 4xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref ForecastApi
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 25
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  LambdaDurationAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: PassShift API Lambda p95 duration exceeds 4 seconds
+      Namespace: AWS/Lambda
+      MetricName: Duration
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ApiFunction
+      ExtendedStatistic: p95
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 4000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  DynamoDbThrottleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: PassShift DynamoDB table throttled requests (on-demand capacity)
+      Namespace: AWS/DynamoDB
+      MetricName: ThrottledRequests
+      Dimensions:
+        - Name: TableName
+          Value: !Ref PassShiftTable
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  DailyBudgetCapAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Bedrock/Polly/copilot daily cap counter reached the configured budget
+      Namespace: PassShift
+      MetricName: DailyBudgetCapExceeded
+      Dimensions:
+        - Name: service
+          Value: copilot
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
   PassShiftDashboard:
     Type: AWS::CloudWatch::Dashboard
     Properties:
@@ -849,7 +1124,7 @@ Resources:
         {
           "widgets": [
             {"type":"alarm","x":0,"y":0,"width":24,"height":3,"properties":{
-              "title":"PassShift alarms","alarms":["${IngestFailuresAlarm.Arn}","${LambdaErrorsAlarm.Arn}","${IngestDeliveryAlarm.Arn}"]
+              "title":"PassShift alarms","alarms":["${IngestFailuresAlarm.Arn}","${LambdaErrorsAlarm.Arn}","${IngestDeliveryAlarm.Arn}","${Api5xxAlarm.Arn}","${Api4xxAlarm.Arn}","${LambdaDurationAlarm.Arn}","${DynamoDbThrottleAlarm.Arn}","${DailyBudgetCapAlarm.Arn}"]
             }},
             {"type":"metric","x":0,"y":3,"width":12,"height":6,"properties":{
               "title":"Ingestion executions","region":"${AWS::Region}","stat":"Sum","period":300,
@@ -911,6 +1186,12 @@ Outputs:
   BucketName:
     Value: !Ref ForecastBucket
   SiteUrl:
-    Value: !Sub 'https://${SiteDistribution.DomainName}'
+    Value: !If
+      - CloudFrontEnabled
+      - !Sub 'https://${SiteDistribution.DomainName}'
+      - !Sub 'https://${ForecastApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   SiteDistributionId:
+    Condition: CloudFrontEnabled
     Value: !Ref SiteDistribution
+  KillSwitchParameterPrefix:
+    Value: /passshift/prod/

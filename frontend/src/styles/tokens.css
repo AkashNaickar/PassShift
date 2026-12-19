@@ -31,7 +31,7 @@
   --ps-four-by-four: #1d4ed8;
 
   /* Type: Manrope for UI/headings, JetBrains Mono for tabular telemetry */
-  --ps-font-ui: "Manrope Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
+  --ps-font-ui: "Plus Jakarta Sans Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, sans-serif;
   --ps-font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Linear spacing scale: 4 / 8 / 12 / 16 / 24 / 32 / 48 */

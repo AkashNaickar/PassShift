@@ -14,10 +14,12 @@
     "dev": "npm run dev -w frontend",
     "evaluate:fixtures": "esbuild scripts/evaluate-fixtures.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/passshift/evaluate-fixtures.mjs && node node_modules/.cache/passshift/evaluate-fixtures.mjs",
     "build": "npm run typecheck && npm run lint && npm run build -w frontend",
-    "sam:build": "sam build --parallel"
+    "sam:build": "sam build --parallel",
+    "e2e": "playwright test tests/e2e/passshift-100x.spec.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/aws-lambda": "^8.10.152",
     "@types/node": "^24.0.0",
     "esbuild": "^0.27.0",

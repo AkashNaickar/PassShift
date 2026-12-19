@@ -1,11 +1,22 @@
 /* Increment the cache revision whenever a fallback asset changes. */
 const CACHE = "passshift-offline-v1";
 const SHELL = ["/offline.html", "/offline-shell.js", "/offline.css", "/pass.svg", "/manifest.webmanifest", "/pass-192.png", "/pass-512.png"];
+const PRECACHE_CONCURRENCY = 2;
+
+async function precache(cache) {
+  const queue = SHELL.slice();
+  const worker = async () => {
+    for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
+      const response = await fetch(new Request(path, { cache: "reload", credentials: "omit" }));
+      if (!response.ok) throw new Error(`Precache failed: ${path} (${response.status})`);
+      await cache.put(path, response);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PRECACHE_CONCURRENCY, queue.length) }, worker));
+}
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(path, {
-    cache: "reload", credentials: "omit"
-  })))));
+  event.waitUntil(caches.open(CACHE).then(precache));
 });
 
 self.addEventListener("activate", event => {

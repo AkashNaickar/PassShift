@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { CloudDownload, LoaderCircle, RadioTower, WifiOff } from "lucide-react";
 import { windows } from "@passshift/shared/driver";
 import type { VehicleProfile } from "@passshift/shared/traveler";
@@ -10,19 +10,48 @@ import {
 } from "./instruments";
 import type { TunnelCacheState } from "./tunnelCache";
 
+function Reading({value, digits}:{value:number; digits:number}) {
+  const output = useRef<HTMLSpanElement>(null);
+  const previous = useRef(value);
+  useEffect(()=>{
+    const element = output.current;
+    const from = previous.current;
+    previous.current = value;
+    if (!element || from === value || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const start = performance.now();
+    let frame = 0;
+    const draw = (now:number) => {
+      const t = Math.min(1, Math.max(0,(now-start)/280));
+      element.textContent = (value + (from-value)*(1-t)**3).toFixed(digits);
+      if (t<1) frame = requestAnimationFrame(draw);
+    };
+    draw(start);
+    return ()=>cancelAnimationFrame(frame);
+  },[value,digits]);
+  return <span ref={output}>{value.toFixed(digits)}</span>;
+}
+
+export function CrossingMetrics({snow,gust}:{snow:number; gust:number}) {
+  return <dl className="crossingMetrics">
+    <div><dt>Portal snow</dt><dd><Reading value={snow} digits={2}/> cm</dd></div>
+    <div><dt>Peak gust</dt><dd><Reading value={gust} digits={1}/> km/h</dd></div>
+  </dl>;
+}
+
 export function ThresholdGauge({ snowCm, vehicle }: { snowCm: number; vehicle: VehicleProfile }) {
   const gauge = snowGauge(snowCm, vehicle);
-  const label = `Distance to flip: portal snow ${gauge.value.toFixed(2)} cm. CAUTION at ${gauge.caution.toFixed(2)} cm, HOLD at ${gauge.hold.toFixed(2)} cm. ${gauge.margin}.`;
+  const visibleMargin = `Snow · ${gauge.margin}`;
+  const label = `Snow threshold gauge. Portal snow ${gauge.value.toFixed(2)} cm, current signal ${gauge.signal}. Snow thresholds: CAUTION at ${gauge.caution.toFixed(2)} cm, HOLD at ${gauge.hold.toFixed(2)} cm. ${visibleMargin}.`;
   return <div className="thresholdGauge" role="img" aria-label={label} data-vehicle={vehicle} data-signal={gauge.signal}>
     <div className="thresholdPlot" aria-hidden="true">
       <div className="thresholdTrack">
-        <span className="thresholdFill" style={{ width: gauge.valuePct + "%" }} />
+        <span className="thresholdFill" style={{ transform: "scaleX(" + gauge.valuePct / 100 + ")" }} />
       </div>
-      <span className="thresholdLimit thresholdCaution" style={{ left: gauge.cautionPct + "%" }}><i/><b>CAUTION</b></span>
-      <span className="thresholdLimit thresholdHold" style={{ left: gauge.holdPct + "%" }}><i/><b>HOLD</b></span>
-      <span className="thresholdNeedle" style={{ left: gauge.valuePct + "%" }} />
+      <span className="thresholdLimit thresholdCaution" style={{ transform: "translateX(calc(" + gauge.cautionPct + "cqw - 50%))" }}><i/><b>CAUTION</b></span>
+      <span className="thresholdLimit thresholdHold" style={{ transform: "translateX(calc(" + gauge.holdPct + "cqw - 50%))" }}><i/><b>HOLD</b></span>
+      <span className="thresholdNeedle" style={{ transform: "translateX(calc(" + gauge.valuePct + "cqw - 50%))" }} />
     </div>
-    <span className="thresholdMargin" aria-hidden="true">{gauge.margin}</span>
+    <span className="thresholdMargin" aria-hidden="true">{visibleMargin}</span>
   </div>;
 }
 
@@ -75,6 +104,27 @@ export function DaylightRibbon({ head, activeSlot, destination, disabled, onChoo
   const bracket = `M ${x1} 2 V 10 Q ${x1} 23 ${x1 + r} 23 H ${x2 - r} Q ${x2} 23 ${x2} 10 V 2`;
   return <div className="daylightRibbon" data-pair={dwell ? dwell.tone : undefined}>
     <div className="daylightMeta"><span>Daylight <b>05:30 – 17:30 IST</b></span><small>Tap a slot to change departure</small></div>
+    <svg className="sunTransit" viewBox="0 0 400 48" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="passDay" x2="1" y2="0">
+          <stop stopColor="#364c79"/><stop offset=".32" stopColor="#b6daf2"/>
+          <stop offset=".64" stopColor="#fff2cd"/><stop offset="1" stopColor="#f8ac78"/>
+        </linearGradient>
+      </defs>
+      <rect width="400" height="48" fill="url(#passDay)"/>
+      <path d="M0 34 22 16 39 26 60 13 95 40 126 28 158 41 215 36 255 43 293 21 326 37 372 13 400 29V48H0Z" fill="#5f789a" opacity=".5"/>
+      <path d="M0 28 42 42 66 30 130 46 181 42 244 48 321 35 360 40 400 24V48H0Z" fill="#284665"/>
+      <path d="M0 44 Q200 -28 400 44" fill="none" stroke="#fff" strokeDasharray="4 4" vectorEffect="non-scaling-stroke"/>
+      {windows.map((window,i)=>{
+        const t=(i+.5)/4;
+        const y=44-144*t*(1-t);
+        return <g key={window.id} transform={`translate(${400*t} ${y})`}>
+          <path d={`M0 0V${48-y}`} stroke="white" opacity={activeSlot===i ? .9 : .24} vectorEffect="non-scaling-stroke"/>
+          <circle r={activeSlot===i ? 6 : 2} fill={activeSlot===i ? "#ffb543" : "white"} stroke="white" strokeWidth="1.5"/>
+        </g>;
+      })}
+      {pair && <path d={`M${4*x1} 45H${4*x2}`} stroke="#94efd2" strokeWidth="3"/>}
+    </svg>
     <div className="daylightSegments" role="group" aria-label="Daylight crossing slots">
       {windows.map((window, slot) => {
         const leg = head.windows[slot];
@@ -101,16 +151,34 @@ export function DaylightRibbon({ head, activeSlot, destination, disabled, onChoo
   </div>;
 }
 
-export function CorridorSignalStrip({ cache, caching, canCache, error, onCache }: {
-  cache: TunnelCacheState | "checking"; caching: boolean; canCache: boolean; error: string; onCache: () => void;
+export function CorridorSignalStrip({ reversed, cache, caching, canCache, error, onCache }: {
+  reversed: boolean; cache: TunnelCacheState | "checking"; caching: boolean; canCache: boolean; error: string; onCache: () => void;
 }) {
   const ready = cache === "ready";
   const checking = cache === "checking";
   return <section className="signalZone" aria-label="Corridor signal zones">
+    <svg className="tunnelCutaway" viewBox="0 0 600 76" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="tunnelLight" x2="0" y2="1">
+        <stop stopColor="#d8e9f7"/><stop offset="1" stopColor="#fff0ce"/>
+      </linearGradient></defs>
+      <rect width="600" height="76" fill="url(#tunnelLight)"/>
+      <g transform={reversed ? "translate(600) scale(-1 1)" : undefined}>
+        <path d="M101 36Q132 16 163 36Z" fill="#ffcd80"/>
+        <path fill="#8da5c2" d="M0 23 40 49 114 35 160 48 230 24 264 43 340 8 406 33 452 13 534 43 577 20 600 28V76H0Z"/>
+        <path fill="#344f6b" d="M0 45 94 60 166 51 194 40 239 58 302 32 334 21 370 3 421 26 439 20 492 51 548 41 600 48V76H0Z"/>
+        <path fill="#fff8e9" d="M302 32 334 21 370 3 421 26 439 20 457 31 439 26 424 34 391 19 395 26 370 10 346 30 354 19Z"/>
+        <path fill="#10283f" d="M0 65 200 56 243 60 330 39 390 33 482 53 600 43V76H0Z"/>
+        <g fill="none" strokeLinecap="round" vectorEffect="non-scaling-stroke">
+          <path d="M0 71 90 67 214 57 276 57M468 57 600 51" stroke="#9fe5cd" strokeWidth="3"/>
+          <path d="M276 57H468" stroke="#ffcf8d" strokeWidth="3" strokeDasharray="6 6"/>
+          <path d="M272 61V55a5 5 0 0 1 10 0v6M462 61V55a5 5 0 0 1 10 0v6" stroke="#fff" strokeWidth="3"/>
+        </g>
+      </g>
+    </svg>
     <div className="signalZones" aria-label="Typical corridor coverage">
-      {CORRIDOR_SIGNAL_ZONES.map((zone, index) => <Fragment key={zone.name}>
+      {(reversed ? [...CORRIDOR_SIGNAL_ZONES].reverse() : CORRIDOR_SIGNAL_ZONES).map((zone, index) => <Fragment key={zone.name}>
         {index > 0 && <span className="signalArrow" aria-hidden="true">→</span>}
-        <span className={"signalZoneItem zone-" + zone.tone}>
+        <span data-zone={zone.name} className={"signalZoneItem zone-" + zone.tone}>
           <span className="signalZoneName">{zone.name}{"detail" in zone && <small> ({zone.detail})</small>}</span>
           <span className="signalZoneStatus">
             {zone.tone === "none" ? <WifiOff size={12} aria-hidden="true"/> : zone.tone === "good" ? <RadioTower size={12} aria-hidden="true"/> : <span className="signalBars" aria-hidden="true"><i/><i/><i/></span>}
@@ -195,16 +263,13 @@ export function ElevationProfile({ roadM, gridM }: { roadM: number; gridM: numbe
   return <figure className="elevationProfile" data-delta={summary.deltaM}>
     <div className="elevRows" role="img"
       aria-label={`Road elevation ${road} versus ECMWF 9 km grid cell ${grid}. ${summary.label}.`}>
-      <div className="elevRow">
-        <span className="elevRowLabel">Road elevation</span>
-        <span className="elevTrack" aria-hidden="true"><i className="elevBar elevRoad" style={{ width: roadPct + "%" }}/></span>
-        <b className="elevValue">{road}</b>
-      </div>
-      <div className="elevRow">
-        <span className="elevRowLabel">ECMWF 9 km grid cell</span>
-        <span className="elevTrack" aria-hidden="true"><i className="elevBar elevGrid" style={{ width: gridPct + "%" }}/></span>
-        <b className="elevValue">{grid}</b>
-      </div>
+      <div className="elevationText"><span>Road</span><span>ECMWF · 9 km</span></div>
+      <svg width="100%" height="52" viewBox="0 0 100 52" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 13H100 M0 39H100" stroke="#edf1f5" strokeWidth="8"/>
+        <rect y="9" width={roadPct} height="8" rx="2" fill="#0b121e"/>
+        <rect y="35" width={gridPct} height="8" rx="2" fill="#7395ac"/>
+      </svg>
+      <div className="elevationText"><b>{road}</b><b>{grid}</b></div>
     </div>
     <figcaption>
       <span className="elevDelta">{summary.label}</span>

@@ -1,0 +1,60 @@
+PassShift UI Audit final — Capture Summary
+Timestamp: 2026-12-19T11:15:25.726Z
+URL: http://127.0.0.1:4317/
+PDF: D:\Projekt\WinterHacks\audit-screens\passshift-ui-audit-final.pdf
+PDF size: 7.41 MB (7774147 bytes)
+PDF pages: 17
+Captured PNGs: 17
+Console errors (total): 0
+Page errors (total): 0
+Failed requests (total): 0
+HTTP >=400 responses (total): 0
+Mobile horizontal overflow: NO
+Mobile checks: 12:false, 13:false, 14:false, 15:false, 16:false
+
+Pages (exact PDF order):
+  01 | Desktop 1440px | Live Default — Above the Fold | 01-desktop-live-default-above-the-fold.png | 1440x900 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  02 | Desktop 1440px | Live Default — Full Page | 02-desktop-live-default-full-page.png | 1440x1369 | fullPage | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  03 | Desktop 1440px | Replay Warning State — Full Page | 03-desktop-replay-warning-state-full-page.png | 1440x1310 | fullPage | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  04 | Desktop 1440px | 4×4 + Flipped Direction — Above the Fold | 04-desktop-4x4-flipped-direction-above-the-fold.png | 1440x900 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  05 | Desktop 1440px | Audit & Proof Drawer Open | 05-desktop-audit-proof-drawer-open.png | 1440x900 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  06 | Desktop 1440px | Plan Return Open — Full Page | 06-desktop-plan-return-open-full-page.png | 1440x1660 | fullPage | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  07 | Desktop 1440px | Share / WhatsApp Modal Open | 07-desktop-share-whatsapp-modal-open.png | 1440x900 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  08 | Desktop 1440px | Forecast Mode Menu Open | 08-desktop-forecast-mode-menu-open.png | 1440x900 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  09 | Desktop 1440px | Saved Trips Drawer Open | 09-desktop-saved-trips-drawer-open.png | 1440x900 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  10 | Desktop 1440px | Road Access Dialog Open | 10-desktop-road-access-dialog-open.png | 1440x900 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  11 | Desktop 1440px | Day-Trip Planner Selected Round Trip + Calendar | 11-desktop-planner-selected-round-trip-calendar.png | 1440x900 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+  12 | Mobile 390px | Live Default — Above the Fold | 12-mobile-live-default-above-the-fold.png | 390x844 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0 | overflow=false
+  13 | Mobile 390px | Live Default — Full Page | 13-mobile-live-default-full-page.png | 390x1756 | fullPage | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0 | overflow=false
+  14 | Mobile 390px | Audit & Proof Drawer Open — Bottom Sheet | 14-mobile-audit-proof-drawer-open.png | 390x844 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0 | overflow=false
+  15 | Mobile 390px | Share / WhatsApp Modal Open | 15-mobile-share-whatsapp-modal-open.png | 390x844 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0 | overflow=false
+  16 | Mobile 390px | Simulated Scenario — Above the Fold | 16-mobile-simulated-scenario-above-the-fold.png | 390x844 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0 | overflow=false
+  17 | Desktop 1920px | Live Default — Above the Fold | 17-desktop-1920-live-default-above-the-fold.png | 1920x1080 | viewport | console.errors=0 | pageerrors=0 | failedRequests=0 | httpErrors=0
+
+Per-page error detail:
+  01 | Desktop 1440px | Live Default — Above the Fold: no errors
+  02 | Desktop 1440px | Live Default — Full Page: no errors
+  03 | Desktop 1440px | Replay Warning State — Full Page: no errors
+  04 | Desktop 1440px | 4×4 + Flipped Direction — Above the Fold: no errors
+  05 | Desktop 1440px | Audit & Proof Drawer Open: no errors
+  06 | Desktop 1440px | Plan Return Open — Full Page: no errors
+  07 | Desktop 1440px | Share / WhatsApp Modal Open: no errors
+  08 | Desktop 1440px | Forecast Mode Menu Open: no errors
+  09 | Desktop 1440px | Saved Trips Drawer Open: no errors
+  10 | Desktop 1440px | Road Access Dialog Open: no errors
+  11 | Desktop 1440px | Day-Trip Planner Selected Round Trip + Calendar: no errors
+  12 | Mobile 390px | Live Default — Above the Fold: mobileOverflow=false (scrollWidth=390, innerWidth=390)
+  13 | Mobile 390px | Live Default — Full Page: mobileOverflow=false (scrollWidth=390, innerWidth=390)
+  14 | Mobile 390px | Audit & Proof Drawer Open — Bottom Sheet: mobileOverflow=false (scrollWidth=390, innerWidth=390)
+  15 | Mobile 390px | Share / WhatsApp Modal Open: mobileOverflow=false (scrollWidth=390, innerWidth=390)
+  16 | Mobile 390px | Simulated Scenario — Above the Fold: mobileOverflow=false (scrollWidth=390, innerWidth=390)
+  17 | Desktop 1920px | Live Default — Above the Fold: no errors
+
+Console.error messages:
+  (none)
+Pageerror messages:
+  (none)
+Failed request messages:
+  (none)
+HTTP >=400 messages:
+  (none)

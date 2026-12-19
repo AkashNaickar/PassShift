@@ -8,16 +8,16 @@ export type { ProfileData, Preferences, SavedTrip, TripStatus, TripAssessment, G
 
 type Session = Awaited<ReturnType<typeof getSession>>;
 type SyncStatus = "guest" | "loading" | "synced" | "saving" | "error";
-function localGuest() {
-  try { return readGuest(window.localStorage); }
+function localGuest(key:string) {
+  try { return readGuest(window.localStorage,key); }
   catch { return emptyProfile(); }
 }
-function persistGuest(data: ProfileData) {
-  try { return writeGuest(window.localStorage,data); }
+function persistGuest(data: ProfileData,key:string) {
+  try { return writeGuest(window.localStorage,data,key); }
   catch { return false; }
 }
-export function useProfile() {
-  const [guest,setGuest] = useState(localGuest);
+export function useProfile(storageKey=guestKey) {
+  const [guest,setGuest] = useState(()=>localGuest(storageKey));
   const guestRef = useRef(guest);
   const [data,setData] = useState<ProfileData>(emptyProfile);
   const [session,setSession] = useState<Session>(null);
@@ -145,7 +145,7 @@ export function useProfile() {
       const updated = operation(guestRef.current);
       guestRef.current = updated;
       setGuest(updated);
-      setStorageAvailable(persistGuest(updated));
+      setStorageAvailable(persistGuest(updated,storageKey));
       return;
     }
     if (!ready.current) { setError("Reload your account before editing."); return; }
@@ -184,7 +184,7 @@ export function useProfile() {
     const blank = emptyProfile();
     guestRef.current = blank;
     setGuest(blank);
-    try { window.localStorage.removeItem(guestKey); setStorageAvailable(true); }
+    try { window.localStorage.removeItem(storageKey); setStorageAvailable(true); }
     catch { setStorageAvailable(false); }
   }
   async function login(provider: "email" | "google") {

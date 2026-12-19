@@ -12,6 +12,26 @@ import { returnTrap } from "@passshift/shared/driver";
 import { ExecutionWaterfall, PredicateDiffCard } from "./InstrumentViews";
 import { executionWaterfall } from "./instruments";
 
+function ReceiptPath({local}:{local:boolean}) {
+  return <figure className="receiptPath" aria-label={local ? "Local forecast preview" : "Forecast verification path"}>
+    <svg viewBox="0 0 336 64" aria-hidden="true">
+      <path d="M54 32H282" stroke="#93adbf" strokeDasharray="4 4" strokeWidth="1.5"/>
+      <path d="m102 28 5 4-5 4m122-8 5 4-5 4" stroke="#4c738e" fill="none" strokeWidth="2"/>
+      {[48,168,288].map(x=><circle key={x} cx={x} cy="32" r="24" fill="#e1ecf3"/>)}
+      <circle cx="55" cy="26" r="8" fill="#ffbf69"/>
+      <g fill="white" stroke="#163c56" strokeWidth="1.8" strokeLinejoin="round">
+        <path d="M39 42a6 6 0 1 1 0-12 9 9 0 0 1 17 2 5 5 0 1 1 0 10Z"/>
+        <path d="M155 24v16c0 8 26 8 26 0V24Z"/>
+        <ellipse cx="168" cy="24" rx="13" ry="5"/>
+        <path d="M155 32c0 7 26 7 26 0" fill="none"/>
+        <rect x="274" y="21" width="28" height="22" rx="3"/>
+        <path d="M274 27h28m-17 3-2 10m10-10-2 10m-11-7h16m-17 4h16"/>
+      </g>
+    </svg>
+    <figcaption><span>Forecast</span><span>{local ? "Local copy" : "S3 archive"}</span><span>Browser hash</span></figcaption>
+  </figure>;
+}
+
 export function ProofReceipt({model,openProof,embedded=false}:{model:Corridor;openProof?:(()=>void)|undefined;embedded?:boolean}) {
   return <Receipt key={model.head?.s3DiffKey+":"+model.slot+":"+model.baseline?.decisionDigest} model={model} openProof={openProof} embedded={embedded}/>;
 }
@@ -56,6 +76,7 @@ function Receipt({model,openProof,embedded=false}:{model:Corridor;openProof?:(()
     </div>
     {(open || embedded) && <div className={"receiptDetails" + (embedded ? " receiptDetailsEmbedded" : "")} id={detailsId}>
       {head ? <>
+        <ReceiptPath local={state.local}/>
         <dl className="receiptFacts">
           <div><dt>Publication time</dt><dd>{publishedAt}{head.isStale && " · Stale"}</dd></div>
           <div><dt>Model run</dt><dd>{run!.date} · {run!.time} IST <small>{run!.utc.slice(0,3)}</small></dd></div>
@@ -130,7 +151,11 @@ function DecisionProof({model,original}:{model:Corridor;original:()=>void}) {
     setState("Checking raw forecasts and S3 evidence…");
     setVerification(undefined);
     try {
-      setVerification(await verifyArchive(published,active,session,model.dated));
+      const [result] = await Promise.all([
+        verifyArchive(published,active,session,model.dated),
+        new Promise<void>(resolve=>setTimeout(resolve,matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350))
+      ]);
+      setVerification(result);
       setState("");
     } catch (error) {
       setState(error instanceof Error ? error.message : "Evidence unavailable");
@@ -142,7 +167,7 @@ function DecisionProof({model,original}:{model:Corridor;original:()=>void}) {
       <button disabled={!baseline.decisionDigest || state.startsWith("Checking")} onClick={verify}>Verify in browser</button>
     </div>
     {!baseline.decisionDigest && <p>Sealed evidence is unavailable for this publication.</p>}
-    <div role="status">{state}{verification && <>
+    <div role="status" className="proofResult" aria-busy={state.startsWith("Checking")}>{state}{verification && <>
       <strong className="proofStamp" data-ok={verification.match}>{verification.match ? "LOCAL === S3 · SHA-256 MATCH" : "SHA-256 MISMATCH"}</strong>
       <p>Local <code>{verification.local.slice(0,12)}…</code> · S3 <code>{verification.archive.slice(0,12)}…</code></p>
     </>}</div>

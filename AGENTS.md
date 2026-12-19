@@ -37,6 +37,11 @@ Never start feature N+1 until feature N is deployed and verified end-to-end on r
 
 ## Codex workflow
 
-- Use Standard speed with Persistent off. Choose the lightest model that can verify the result. Use Low or Light effort for narrow changes, Medium for normal multi-file work, and High for a specific blocker or risky cross-service change.
-- Keep orchestration in the main chat. Give each fresh worker chat one scoped outcome and its verification criteria. Workers complete their tasks directly without delegating. Batch related mechanical checks and use direct automation where possible.
-- Start with the relevant files and one reproduction when applicable. Make the smallest sound patch, verify the changed behavior, and stop. Report failing test names, relevant error lines, and anything that was not verified.
+- Use Standard speed with Persistent off.
+- The main Codex chat (preferred `gpt-6.3-astra`) owns planning, decisions, architecture, task boundaries, review, independent verification, and final communication.
+- Delegate investigation, implementation, docs, testing, and fixes to fresh DeepSeek V4.1 Flash Max workers via OpenCode.
+- Read-only PowerShell: `opencode run --agent plan --model "opencode-go/deepseek-v4.1-flash#max" "<task>"`
+- Edits PowerShell: `opencode run --agent build --model "opencode-go/deepseek-v4.1-flash#max" "<task>"`
+- Give each worker one scoped outcome, owned paths, constraints, and pass criteria. Workers never delegate and must preserve existing work. They report changed paths, checks, named failures, relevant error lines, and unverified items.
+- Batch related mechanical checks and use direct automation where possible. Start with the relevant files and one reproduction when applicable. Make the smallest sound patch, verify the changed behavior, and stop.
+- Main chat reviews diffs and verifies pass criteria before accepting results. Report routing failures and do not silently switch models.

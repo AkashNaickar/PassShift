@@ -48,6 +48,13 @@ const reached = (m: Metrics, c: Condition) => {
 const matching = (m: Metrics, rules: Rule[]) => rules.filter(r => r.conditions.every(c => reached(m, c)));
 export const matchedTwoWheelRule = (m: Metrics) => matching(m, twoWheelRules)[0];
 
+// Snow-only thresholds shown by the distance-to-flip gauge. 2WD rules tighten both limits.
+export function portalSnowThresholds(profile: "2WD" | "4X4") {
+  return profile === "2WD"
+    ? { caution: twoWheelLimits.snow, hold: twoWheelLimits.heavy }
+    : { caution: limits.advisoryCm, hold: limits.heavyCm };
+}
+
 export const isVolatileFlip = (m:Metrics) => m.maxSnowfallDeltaCm >= limits.flipCm;
 export const isShifting = (m:Metrics) =>
   m.maxSnowfallDeltaCm >= limits.riseCm || Math.abs(m.tempDeltaC) >= limits.temperatureChangeC;

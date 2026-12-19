@@ -8,4 +8,5 @@ export * from "./driver";
 export * from "./badges";
 export * from "./traveler";
 export * from "./canonical";
+export * from "./domain";
 export { default as fixtureBacktest } from "./fixtures/backtest.json";

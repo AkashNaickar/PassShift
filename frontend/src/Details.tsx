@@ -4,6 +4,7 @@ import { artifact, type Head } from "./api";
 import { hourRange, names, signed } from "@passshift/shared/driver";
 
 import { formatRunIST } from "@passshift/shared/traveler";
+import { ElevationProfile } from "./InstrumentViews";
 import "./detail-modal.css";
 
 export { names };
@@ -58,6 +59,31 @@ export function Modal({ title, close, action, children, checkpoint = false }: {
 
 const hours = [0,1,2];
 
+function AirProfile({values,slot}:{values:number[];slot:number}) {
+  const high=Math.max(0,...values)+1;
+  const low=Math.min(0,...values)-1;
+  const y=(v:number)=>24+(high-v)*52/(high-low);
+  const readings=values.map((v,i)=>({
+    x:48+i*112, y:y(v), label:v.toFixed(1).replace("-","−")+"°",
+    time:hourRange(slot,i).slice(-5)
+  }));
+  const line=readings.map(p=>p.x+","+p.y).join(" ");
+  return <figure className="airProfile">
+    <figcaption>Latest air temperature <span>IST · End of hour</span></figcaption>
+    <svg viewBox="0 0 320 106" role="img" aria-label={readings.map(p=>p.time+" "+p.label+"C").join(", ")}>
+      <path d={`M0 ${y(0)}H320V82H0Z`} fill="#e7f4fc"/>
+      <path d={`M0 ${y(0)}H320`} stroke="#5093ac" strokeDasharray="4 4"/>
+      <text x="5" y={y(0)-5} fill="#356781">0°</text>
+      <polyline points={line} fill="none" stroke="#183b57" strokeWidth="2.5" strokeLinejoin="round"/>
+      {readings.map(p=><g key={p.time} textAnchor="middle">
+        <circle cx={p.x} cy={p.y} r="5" fill={p.label.startsWith("−") ? "#2876a1" : "#cd731d"} stroke="white" strokeWidth="2"/>
+        <text x={p.x} y={p.y-11} fill="#0f263e" fontWeight="700">{p.label}</text>
+        <text x={p.x} y="100" fill="#475569">{p.time}</text>
+      </g>)}
+    </svg>
+  </figure>;
+}
+
 export function Hourly({ head, index, close, latestOnly }: { head: Head; latestOnly:boolean; index: number; close: () => void }) {
   const runs = latestOnly ? head.comparisonRuns.slice(-1) : head.comparisonRuns;
   const point = head.checkpoints[index]!;
@@ -73,9 +99,11 @@ export function Hourly({ head, index, close, latestOnly }: { head: Head; latestO
       <div><small>Temp range</small><b>{temp(Math.min(...temps))} to {temp(Math.max(...temps))} °C</b></div>
       <div data-gust={point.gustKmh>=40}><small>Peak gust</small><b>{point.gustKmh.toFixed(1)} km/h</b></div>
     </div>
+    <AirProfile values={temps} slot={head.slot}/>
     <p className="gridNote">Model grid · {point.grid[0].toFixed(4)}° N, {point.grid[1].toFixed(4)}° E
-      {grid ? " · Model elevation "+grid.elevationM.toLocaleString("en-US")+" m · Road minus model "+signed(grid.roadMinusGridM)+" m" : " · Elevation bias unavailable"}
+      {grid ? " · Model elevation "+grid.elevationM.toLocaleString("en-US")+" m · Road minus model "+signed(grid.roadMinusGridM)+" m" : " · Elevation bias unavailable"}
       {shared && " · Shared cell with "+shared}</p>
+    {grid && <ElevationProfile roadM={grid.elevationM + grid.roadMinusGridM} gridM={grid.elevationM}/>}
     {runs.length>1 && <div className="hourHistory" aria-label="Window snow by forecast run">{runs.map(run=>{
       const {date,time} = formatRunIST(run.runTimeUtc);
       return <span key={run.runTimeUtc}>{date} {time} · <b>{run.checkpoints[index]!.snowfallCm.toFixed(2)} cm</b></span>;

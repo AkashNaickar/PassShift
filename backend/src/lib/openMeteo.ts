@@ -21,12 +21,12 @@ export function validateForecast(raw: unknown, time: string, targetDay: string,
     throw new Error("Unexpected checkpoint order");
   const expectedLength = points[0]!.hourly.time.length;
   let observedLength = expectedLength;
-  if (archived) {
-    // Older responses could pad beyond the end of the model run with nulls at all locations.
-    const endIsPadding = (index:number) => points.every(({hourly}) =>
-      [hourly.temperature_2m,hourly.snowfall,hourly.wind_gusts_10m].every(readings => readings[index] === null));
-    while (observedLength > 0 && endIsPadding(observedLength - 1)) observedLength--;
-  }
+  const endIsPadding = (index:number) => points.every(({hourly}) =>
+    [hourly.temperature_2m,hourly.snowfall,hourly.wind_gusts_10m].every(readings => readings[index] === null));
+  // Archived responses keep their legacy padding behavior.
+  while (observedLength > 0 && endIsPadding(observedLength - 1)) observedLength--;
+  // Fresh responses may carry a contiguous synchronized all-null tail only after 73 complete hours.
+  if (!archived && observedLength < 73) throw new Error("Inadequate forecast coverage");
   const start = Date.parse(time);
   for (const { hourly } of points) {
     if (hourly.time.length !== expectedLength ||

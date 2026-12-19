@@ -7,8 +7,17 @@ import { env } from "./logger";
 import { emitMetric } from "./logger";
 import { digest, type EvidenceIds } from "./evidence";
 import { enforceCooldown } from "./cooldown";
+import { killSwitchEnabled } from "./killSwitches";
+import { recordAudioMetric } from "./budget";
 
 const polly = new PollyClient({});
+
+export class KillSwitchError extends Error {
+  override name = "KillSwitchError";
+  constructor(message = "Polly speech is temporarily disabled.") {
+    super(message);
+  }
+}
 
 function speechOptions(lang:Lang) {
   return {VoiceId:"Aditi", Engine:"standard", LanguageCode:lang === "hi" ? "hi-IN" : "en-IN",
@@ -29,6 +38,11 @@ export async function audioBrief(diff: CorridorDiff & Partial<EvidenceIds>, lang
   let cacheHit = existing.Contents?.[0]?.Key === s3Key;
   emitMetric("PollyCacheHitRatio", cacheHit ? 1 : 0, "None", {language:lang});
   if (!cacheHit) {
+    // Cached audio remains playable; only new synthesis is gated by the SSM kill switch.
+    if (!(await killSwitchEnabled("ENABLE_POLLY"))) {
+      await recordAudioMetric(false);
+      throw new KillSwitchError();
+    }
     if (caller) await enforceCooldown("POLLY",caller.sourceIp);
     const voice = await polly.send(new SynthesizeSpeechCommand({
       ...speechOptions(lang), Text:scriptText
@@ -42,6 +56,7 @@ export async function audioBrief(diff: CorridorDiff & Partial<EvidenceIds>, lang
       cacheHit = true;
     }
   }
+  await recordAudioMetric(cacheHit);
   const audioUrl = await getSignedUrl(s3,new GetObjectCommand({ Bucket,Key:s3Key }),{ expiresIn:300 });
   return { audioUrl,cacheHit,s3Key,scriptText,runTimeUtc:diff.runTimeUtc,mode:diff.mode };
 }

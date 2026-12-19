@@ -1,14 +1,17 @@
 import { DescribeExecutionCommand, GetExecutionHistoryCommand, SFNClient,
   StartExecutionCommand } from "@aws-sdk/client-sfn";
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
-import { Mode, ReplayId, TargetDate, Trigger, replayTimes, windows, canPlan, withCheckpointFlags, type CorridorDiff } from "@passshift/shared";
-import { audioBrief } from "../lib/audio";
+import { Mode, ReplayId, TargetDate, Trigger, copilotForecastFromHead, replayTimes, windows, canPlan, withCheckpointFlags, type CorridorDiff } from "@passshift/shared";
+import { audioBrief, KillSwitchError } from "../lib/audio";
 import { history, latest, servingHead, type Published } from "../lib/dynamo";
 import { verifyWindow } from "../lib/evidence";
 import { emitMetric, env, log } from "../lib/logger";
 import { readJson } from "../lib/s3";
 import { CooldownError, enforceCooldown } from "../lib/cooldown";
 import { createWatch, parseWatch } from "../lib/watches";
+import { createHazardReport, listHazardReports } from "../lib/hazards";
+import { processCopilotRequest, CopilotForecastConflictError } from "../lib/copilot";
+import { getSystemHealth } from "../lib/systemHealth";
 
 export const sfn = new SFNClient({});
 type Query = Record<string, string | undefined>;
@@ -18,6 +21,35 @@ const response = (code: number, value: unknown) => ({
   body: JSON.stringify(value)
 });
 const problem = (code: number, error: string) => response(code, { error });
+
+type HistoryEventLike = {
+  timestamp?: Date | string;
+  stateEnteredEventDetails?: { name?: string } | null;
+  stateExitedEventDetails?: { name?: string } | null;
+  lambdaFunctionFailedEventDetails?: { error?: string } | null;
+};
+const eventTime = (value: Date | string | undefined) => value === undefined ? undefined : new Date(value).getTime();
+
+// Derived directly from Step Functions history timestamps; never synthesized for live runs.
+function stepTimingsFrom(events: HistoryEventLike[]) {
+  const entered = new Map<string, number>();
+  const timings: { name: string; durationMs: number }[] = [];
+  for (const event of events) {
+    const enteredName = event.stateEnteredEventDetails?.name;
+    const started = eventTime(event.timestamp);
+    if (enteredName && started !== undefined) entered.set(enteredName, started);
+    const exitedName = event.stateExitedEventDetails?.name;
+    const ended = eventTime(event.timestamp);
+    if (exitedName && ended !== undefined) {
+      const start = entered.get(exitedName);
+      if (start !== undefined && ended >= start) {
+        timings.push({ name: exitedName, durationMs: Math.round(ended - start) });
+        entered.delete(exitedName);
+      }
+    }
+  }
+  return timings;
+}
 
 async function status(query: Query): Promise<ReturnType<typeof response>> {
   if (query.peerExecutionArn !== undefined) {
@@ -46,13 +78,13 @@ async function status(query: Query): Promise<ReturnType<typeof response>> {
     sfn.send(new GetExecutionHistoryCommand({ executionArn: arn, includeExecutionData: false,
       reverseOrder: true, maxResults: 80 }))
   ]);
-  const events = historyPage.events ?? [];
+  const events = [...(historyPage.events ?? [])].reverse() as HistoryEventLike[];
   const steps = events.flatMap(e =>
-    e.stateEnteredEventDetails?.name ? [e.stateEnteredEventDetails.name] : []).reverse();
+    e.stateEnteredEventDetails?.name ? [e.stateEnteredEventDetails.name] : []);
   const failures = events.flatMap(e => e.lambdaFunctionFailedEventDetails?.error
-    ? [e.lambdaFunctionFailedEventDetails.error] : []).reverse();
+    ? [e.lambdaFunctionFailedEventDetails.error] : []);
   return response(200, {
-    executionArn: arn, status: execution.status, steps, failures,
+    executionArn: arn, status: execution.status, steps, stepTimings: stepTimingsFrom(events), failures,
     output: execution.output ? JSON.parse(execution.output) : null,
     error: execution.error ?? null
   });
@@ -73,6 +105,41 @@ function displayRun(run: Published) {
 }
 
 export async function route(routeKey: string, query: Query, body: string, caller?:{sourceIp?:string}) {
+  if (routeKey === "GET /api/system-health") {
+    return response(200, await getSystemHealth());
+  }
+  if (routeKey === "POST /api/copilot") {
+    if (Buffer.byteLength(body) > 8 * 1024) return problem(413, "Copilot request is too large");
+    let value: unknown;
+    try { value = JSON.parse(body); } catch { return problem(400, "Invalid JSON"); }
+    const outcome = await processCopilotRequest(value, {
+      ...(caller ? { caller } : {}),
+      loadForecast: async context => {
+        const head = context.mode === "LIVE"
+          ? await latest("LIVE", undefined, context.date)
+          : await latest(context.mode, context.replayId, undefined);
+        if (!head || head.windowDate !== context.date || !head.windows?.[context.slot]) return null;
+        if (context.runTimeUtc && head.runTimeUtc !== context.runTimeUtc) {
+          throw new CopilotForecastConflictError();
+        }
+        const forecast = copilotForecastFromHead(head);
+        return forecast.hours.length ? forecast : null;
+      }
+    });
+    if (!outcome.ok) return problem(outcome.code, outcome.error);
+    return response(200, outcome.response);
+  }
+  if (routeKey === "POST /api/hazards") {
+    let value: unknown;
+    try { value = JSON.parse(body); } catch { return problem(400, "Invalid JSON"); }
+    const created = await createHazardReport(value, { ...(caller ? { caller } : {}) });
+    if (!created.ok) return problem(created.code, created.error);
+    return response(200, { report: created.report, ttlSeconds: created.ttlSeconds, source: "DYNAMODB" });
+  }
+  if (routeKey === "GET /api/hazards") {
+    const reports = await listHazardReports();
+    return response(200, { reports, ttlSeconds: 6 * 60 * 60, source: "DYNAMODB" });
+  }
   if (routeKey === "GET /v1/artifact") {
     const key = query.key ?? "";
     const match = /^(?:(?:snapshots|diffs)\/(?:LIVE|REPLAY|WHIPSAW)\/suite|diffs\/LIVE\/date\/\d{4}-\d\d-\d\d)\/\d{4}-\d\d-\d\dT\d\d:00:00Z(?:-[a-f0-9]{64})?\.json$/.exec(key);
@@ -210,6 +277,8 @@ export async function handler(event: APIGatewayProxyEventV2) {
     result = await route(event.routeKey, query, body, {sourceIp:event.requestContext.http?.sourceIp});
   } catch (e) {
     result = e instanceof CooldownError ? problem(429,"Wait briefly before trying again.") :
+      e instanceof KillSwitchError ? problem(503, "Polly speech is temporarily disabled.") :
+      e instanceof CopilotForecastConflictError ? problem(409, e.message) :
       e instanceof Error && e.name === "ExecutionDoesNotExist" ?
       problem(404, "Execution not found") : problem(502, "AWS operation failed");
   }

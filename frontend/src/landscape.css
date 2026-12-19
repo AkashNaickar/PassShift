@@ -1,20 +1,20 @@
 /* Art-directed lighting by departure slot. The sun is illustrative, not an ephemeris. */
-[data-slot="0"] {
+.crossingBoard[data-slot="0"] {
   --sky:#646fa3;--air:#deddee;--horizon:#ffcbab;--disc:#ffb76d;--arc:-32deg;
   --summit:#ffcca6;--snowcap:#fff1e7;--glaze:#c3cde8;--far:#999fc4;--east:#626e9c;
   --shadow:#344674;--grove:#243d64;--pine:#162c4a;
 }
-[data-slot="1"] {
+.crossingBoard[data-slot="1"] {
   --sky:#4ba9d9;--air:#bde8f6;--horizon:#ffebc8;--disc:#ffbd5c;--arc:-22deg;
   --summit:#ffdeab;--snowcap:#fffdf5;--glaze:#c7e6ee;--far:#76b6cd;--east:#437b9c;
   --shadow:#2b597e;--grove:#146073;--pine:#0b3e54;
 }
-[data-slot="2"] {
+.crossingBoard[data-slot="2"] {
   --sky:#1f97d5;--air:#9ddeef;--horizon:#cbf4fa;--disc:#fff6c2;--arc:5deg;
   --summit:#fff;--snowcap:#f6feff;--glaze:#bce7fa;--far:#78c5dc;--east:#4285a6;
   --shadow:#155784;--grove:#10646a;--pine:#093e4b;
 }
-[data-slot="3"] {
+.crossingBoard[data-slot="3"] {
   --sky:#9d72a3;--air:#ffdbc0;--horizon:#ffaf65;--disc:#ffdf83;--arc:26deg;
   --summit:#ffb167;--snowcap:#ffe0b1;--glaze:#edbfbb;--far:#be909e;--east:#986985;
   --shadow:#583d70;--grove:#463d67;--pine:#27284f;
@@ -25,8 +25,8 @@
 .heroScene .story{position:relative;z-index:1}
 .terrain stop {transition:stop-color var(--skyTime) ease}
 .terrain :is(path,circle,g),.foothills path {transition:fill var(--skyTime) ease,opacity .7s ease}
-#sky stop:first-child {stop-color:var(--sky)}
-#sky stop:nth-child(2) {stop-color:var(--horizon)}
+.sunrise stop:first-child {stop-color:var(--sky)}
+.sunrise stop:nth-child(2) {stop-color:var(--horizon)}
 .terrain .solarArc {transform-origin:456px 355px;transform:rotate(var(--arc));
   transition:transform var(--skyTime) ease,opacity .6s ease}
 .terrain .sun {transform-origin:456px 44px;transform:scaleX(.89)}

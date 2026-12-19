@@ -93,10 +93,17 @@ The property checks hold the revision trigger fixed when testing the effect of c
 
 ## Production Hardening Roadmap
 
-- Require Cognito or IAM authorization on mutation and Polly endpoints and apply AWS WAF rules at the edge.
-- Serve static assets from private S3 through CloudFront with Origin Access Control (OAC).
-- Set S3 lifecycle rules for cached audio and archived artifacts, retaining evidence referenced by active forecasts.
-- Configure AWS Budgets alerts and CloudWatch alarms for errors, throttling and stale forecasts.
+Done in this stack:
+
+- Static assets are served from private S3 through CloudFront with Origin Access Control (OAC).
+- Demo test-bench mutation and fault controls are hidden in default production builds; only builds with `VITE_ENABLE_DEMO_CONTROLS=true` (such as the local fixture `--build`) expose them.
+- Daily request and token counters are capped in DynamoDB by `DailyRequestCap` and `DailyTokenCap`, SSM kill switches gate optional Bedrock phrasing, Polly synthesis and hazard writes, and CloudWatch alarms cover API errors, Lambda errors/duration, DynamoDB throttling and daily budget caps.
+
+Still open:
+
+- Apply AWS WAF rules and require Cognito or IAM authorization on the public mutation, Copilot, hazard, audio and watch endpoints.
+- Review S3 lifecycle rules so cached audio, replay sessions and archived evidence are retained or expired as intended.
+- Add a stale-forecast CloudWatch alarm and confirm monthly billing alerting (for example an AWS Budget or a `us-east-1` Billing alarm).
 - Run tests, frontend builds and SAM validation in GitHub Actions CI.
 
 ## Reproduce
@@ -118,10 +125,24 @@ The last command loads all six bundles, reads the fixtures and contacts Open-Met
 
 The stack provisions AWS resources and exposes public, throttled HTTP routes. The schedule starts four workflows daily. Manual triggers, retries, logs, storage and traffic can consume credits. Check your plan before deploying. The template defaults to Node.js 24. See the [AWS runtime lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html).
 
+`EnableCloudFront` defaults to `true` to preserve existing distributions. Use `true` for the full release after AWS confirms account verification, and keep it `true` on stacks that already have CloudFront. If an update rolled back with the CloudFront verification error, wait for `UPDATE_ROLLBACK_COMPLETE` before retrying. [CloudFormation condition behavior](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/conditions-section-structure.html)
+
+While verification is pending, check the existing stack before selecting the temporary guest-site path. Run both commands with the `hackathon` profile in `ap-south-1`.
+
 ```powershell
+aws cloudformation describe-stacks --stack-name passshift --profile hackathon --region ap-south-1 --query 'Stacks[0].StackStatus' --output text
+aws cloudformation list-stack-resources --stack-name passshift --profile hackathon --region ap-south-1 --query "StackResourceSummaries[?ResourceType=='AWS::CloudFront::Distribution'].[LogicalResourceId,ResourceStatus]" --output table
+```
+
+Set `$enableCloudFront = "false"` below only for a new guest stack or an existing guest stack with no active CloudFront distribution. Review the change set before accepting it. In this mode the change set should contain no CloudFront additions or removals. The HTTP API and its read-only site Lambda serve the private S3 `site/` prefix at the API URL. Once AWS clears verification, rerun with `$enableCloudFront = "true"` and use the new `SiteUrl`. Treat the CloudFront release gate as pending until that deployment and smoke check pass.
+
+```powershell
+$ErrorActionPreference = "Stop"
+$PSNativeCommandUseErrorActionPreference = $true
 $env:AWS_PROFILE = "hackathon"
 $env:AWS_REGION = "ap-south-1"
-sam deploy --no-confirm-changeset --no-fail-on-empty-changeset
+$enableCloudFront = "true"
+sam deploy --confirm-changeset --no-fail-on-empty-changeset --parameter-overrides "EnableCloudFront=$enableCloudFront"
 $stack = (aws cloudformation describe-stacks --stack-name passshift --output json | ConvertFrom-Json).Stacks[0]
 $out = @{}
 $stack.Outputs | ForEach-Object { $out[$_.OutputKey] = $_.OutputValue }
@@ -139,7 +160,28 @@ Write-Output $siteUrl
 
 Only publish the site after the gate and build succeed. The gate initializes missing canonical replay steps, runs a live ingest and checks a disposable replay with a 429 after 18Z, recovery at 00Z and a rejected older write. Bash users can run `bash scripts/verify-gate.sh "$apiUrl" --proof`.
 
-For local UI work set `VITE_API_BASE_URL` to the API URL and run `npm run dev`. The default allowed origin is `http://localhost:5173`. The deployed CloudFront site uses same-origin `/v1/*` API routes and serves the private S3 `site/` prefix through origin access control. `ApiBaseUrl` remains the direct API endpoint for smoke checks. Upload immutable hashed assets before the no-cache HTML entry, then use the CloudFront `SiteUrl`.
+Both serving modes use same-origin `/v1/*` API routes. `ApiBaseUrl` is the direct API endpoint for smoke checks. `SiteUrl` points to CloudFront in the full release and equals `ApiBaseUrl` in legacy mode. `SiteDistributionId` appears only in the full release. After uploading, open `SiteUrl` and confirm the page, its hashed assets, `/sw.js`, and the latest forecast load successfully.
+
+For local UI work set `VITE_API_BASE_URL` to the API URL and run `npm run dev`. The default allowed origin is `http://localhost:5173`.
+
+### Optional accounts
+
+Accounts are off by default (`EnableAccounts=false`): the app runs guest-only and keeps trip state in browser `localStorage`. To enable Cognito accounts, deploy with `EnableAccounts=true`, `AccountSiteOrigin=https://<site-origin>` (the exact existing site origin, no trailing slash) and `AccountDomainPrefix=<unique-prefix>`. To add Google federation, set both `GoogleOAuthClientId` and `GoogleOAuthSecretId` (the ID of a Secrets Manager secret containing the Google `client_secret` JSON field). Build the frontend with `VITE_COGNITO_DOMAIN` (the hosted UI domain), `VITE_COGNITO_CLIENT_ID`, and `VITE_COGNITO_GOOGLE_ENABLED=true` when Google federation is configured. The frontend enables sign-in only when `VITE_COGNITO_DOMAIN` and `VITE_COGNITO_CLIENT_ID` are set.
+
+### Optional AI and speech
+
+Copilot phrasing and speech are opt-in. `EnableBedrock` with `BedrockModelId` (and optional `BedrockGuardrailId`/`BedrockGuardrailVersion`) enables Bedrock phrasing over the deterministic ground truth; `EnableCopilotAudio` with optional `PollyVoiceId`/`PollyEngine` enables Polly synthesis. Both default to `false`, so Copilot uses deterministic templates and returns no audio. The `/passshift/prod/ENABLE_BEDROCK` and `/passshift/prod/ENABLE_POLLY` SSM kill switches pause those paths; the `ENABLE_POLLY` switch gates Polly synthesis. Daily limits `DailyRequestCap` (default 2000) and `DailyTokenCap` (default 50000) are enforced in DynamoDB and emit `DailyBudgetCapExceeded` when reached. The monthly spend estimate is planning-only; this stack does not create a `us-east-1` Billing alarm.
+
+### Local fixture preview
+
+Run `node scripts/start-local-100x.mjs --port 4317 --build` to build the frontend and serve it with the local fixture API at `http://127.0.0.1:4317/`. The `--build` step sets `VITE_ENABLE_DEMO_CONTROLS=true`; default production builds omit it and hide the demo test-bench mutation and fault controls.
+
+The fixture is for UI and workflow rehearsal, not a forecast or messaging service:
+
+- Live mode uses shifted archived fixtures, not a fresh Open-Meteo fetch.
+- Copilot replies are deterministic templates with a silent local `/clip.wav` clip, not Bedrock phrasing or Polly speech.
+- Watch requests are local stubs: the test channel returns `TEST_SINK`, and a Live email request returns `CONFIRMATION_REQUIRED`, without sending any email.
+- Hazards, counters, budgets, kill switches and `/api/system-health` are in-memory fixture values, not DynamoDB or AWS telemetry.
 
 ### HTTP contract
 

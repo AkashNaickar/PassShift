@@ -1,0 +1,179 @@
+/* Snow & Visibility Lens — alpine twilight HUD, scoped to .snowLens (no !important). */
+.snowLens .lensStage {
+  background: #101a2b;
+  box-shadow: inset 0 1px 0 rgba(226, 232, 240, .12), 0 20px 38px -26px rgba(2, 6, 23, .92);
+}
+
+/* One top glass strip: Snow, Temp, Wind, Vis, Verdict. */
+.snowLens .lensHud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  width: auto;
+  max-width: none;
+  padding: 3px;
+  border: 1px solid rgba(203, 213, 225, .2);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, .78), rgba(15, 23, 42, .66));
+  color: #f1f5f9;
+  box-shadow: 0 12px 26px -18px rgba(2, 6, 23, .95), inset 0 1px 0 rgba(226, 232, 240, .14);
+  backdrop-filter: blur(10px) saturate(1.15);
+  pointer-events: none;
+}
+
+.snowLens .lensHud .hudCell {
+  flex: 1 1 0;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  padding: 4px 10px;
+  border: 0;
+  border-left: 1px solid rgba(203, 213, 225, .12);
+  border-radius: 0;
+  background: transparent;
+  color: #f1f5f9;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.snowLens .lensHud .hudCell:first-child { border-left: 0; }
+
+.snowLens .lensHud .hudCell small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #94a3b8;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.snowLens .lensHud .hudCell b {
+  overflow: hidden;
+  font: 700 12.5px/1.15 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snowLens .lensHud .hudCell b span { font-size: 9px; color: #cbd5e1; font-weight: 600; }
+.snowLens .lensHud .hudCell[data-status="GO"] b { color: #6ee7b7; }
+.snowLens .lensHud .hudCell[data-status="CAUTION"] b { color: #fcd34d; }
+.snowLens .lensHud .hudCell[data-status="NO_GO"] b,
+.snowLens .lensHud .hudCell[data-status="CLOSED_LIKELY"] b { color: #fca5a5; }
+
+/* One bottom-left surface badge (hosts the freezing-level readout inline). */
+.snowLens .lensSurfacePill {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  right: auto;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: min(340px, calc(100% - 24px));
+  padding: 8px 11px;
+  border: 1px solid rgba(203, 213, 225, .22);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, .78), rgba(15, 23, 42, .7));
+  color: #f1f5f9;
+  box-shadow: 0 12px 24px -18px rgba(2, 6, 23, .95), inset 0 1px 0 rgba(226, 232, 240, .12);
+  backdrop-filter: blur(10px) saturate(1.1);
+  pointer-events: none;
+}
+
+.snowLens .lensSurfacePill span {
+  color: #94a3b8;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.snowLens .lensSurfacePill b {
+  font: 800 14px/1.15 var(--display);
+  letter-spacing: -.01em;
+  color: #f8fafc;
+}
+
+.snowLens .lensSurfacePill small { color: #cbd5e1; font-size: 9.5px; line-height: 1.35; }
+.snowLens .lensSurfacePill[data-surface="GLAZED_BLACK_ICE"] { border-color: rgba(125, 211, 232, .48); }
+.snowLens .lensSurfacePill[data-surface="PACKED_SNOW"] { border-color: rgba(203, 213, 225, .46); }
+
+.snowLens .lensSurfacePill .hudCell {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  margin-top: 3px;
+  padding: 4px 0 0;
+  border: 0;
+  border-top: 1px solid rgba(203, 213, 225, .14);
+  border-radius: 0;
+  background: transparent;
+  color: #e2e8f0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.snowLens .lensSurfacePill .hudCell small {
+  color: #94a3b8;
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.snowLens .lensSurfacePill .hudCell b {
+  font: 700 10.5px/1.2 var(--mono);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .snowLens .lensHud {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    padding: 2px;
+    border-radius: 12px;
+  }
+  .snowLens .lensHud .hudCell { padding: 3px 4px; }
+  .snowLens .lensHud .hudCell small { font-size: 7px; letter-spacing: .02em; gap: 2px; }
+  .snowLens .lensHud .hudCell b {
+    overflow: visible;
+    font-size: 10px;
+    line-height: 1.12;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .snowLens .lensHud .hudCell b span { font-size: 7.5px; }
+  .snowLens .lensHud .hudCell[data-metric="verdict"] b { font-size: 9.5px; letter-spacing: -.02em; }
+  .snowLens .lensSurfacePill {
+    left: 8px;
+    bottom: 8px;
+    padding: 6px 9px;
+    max-width: calc(100% - 16px);
+  }
+  .snowLens .lensSurfacePill b { font-size: 12px; }
+  .snowLens .lensSurfacePill small { font-size: 8.5px; }
+  .snowLens .lensSurfacePill .hudCell { padding-top: 3px; }
+  .snowLens .lensSurfacePill .hudCell small { font-size: 7px; }
+  .snowLens .lensSurfacePill .hudCell b { font-size: 9.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowLens .lensHud,
+  .snowLens .lensSurfacePill { backdrop-filter: none; }
+}

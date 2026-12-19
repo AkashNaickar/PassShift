@@ -17,7 +17,7 @@
   color:var(--ink);
   background:#f4f6f8;
   accent-color:var(--glacier);
-  --mono:"IBM Plex Mono",monospace;
+  --mono:var(--ps-font-mono,"JetBrains Mono Variable",monospace);
   --gap:20px;
   --pad:24px;
   --pill:999px;
@@ -327,9 +327,9 @@ footer a:hover {text-decoration:underline}
 .gridTable .row:has(.delta.severe) .spark{color:#d92d20!important}
 .gridTable .row:has(.delta.moderate) .spark{color:#d97706!important}
 .gridTable .row:has(.hiddenSwing) .spark{color:#b45309!important}
-.delta b{background:#f1f5f9;border-radius:999px;padding:5px 9px;color:#334155!important}
-.delta.moderate b{background:#fffbeb;color:#b45309!important}
-.delta.severe b{background:#fef2f2;color:#b91c1c!important}
+.delta b{background:#f1f5f9;border-radius:999px;padding:5px 9px;color:#334155}
+.delta.moderate b{background:#fffbeb;color:#b45309}
+.delta.severe b{background:#fef2f2;color:#b91c1c}
 .outcomeBanner{border:1px solid #cbd5e1;border-left:4px solid #0b121e;background:#f8fafc;border-radius:12px;padding:14px 16px;color:#0b121e;font-size:15px;font-weight:650}
 .proofButtons button,.proofButtons a{background:#0b121e;color:#fff;border-radius:999px;padding:10px 16px;min-height:44px;font-weight:700;box-shadow:0 3px 10px #0b121e20}
 .proofButtons button:disabled{opacity:.5;box-shadow:none}

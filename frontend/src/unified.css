@@ -1,0 +1,740 @@
+/* Unified PassShift surface: shared vehicle control, one navigation, painted scenario hero and risk table. */
+
+/* Route bar: global 4-class vehicle selector in both live and scenario modes. */
+.route[data-scenario-mode] {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  grid-template-areas: "title controls";
+  align-items: center;
+  justify-content: normal;
+  gap: 8px 14px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.route[data-scenario-mode] > h1 {
+  grid-area: title;
+  justify-self: start;
+  min-width: 0;
+  margin: 0;
+}
+.route > .tripControls {
+  grid-area: controls;
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.route > .tripControls > .windowStepper,
+.route > .tripControls > .scenarioRouteMeta { flex: none; }
+.route .scenarioRouteMeta { min-height: 42px; }
+.route .vehicleClassSelector { flex: 1 1 360px; max-width: 540px; min-width: 0; }
+
+/* Vehicle selector: four buttons on desktop, compact native select on mobile. */
+.vehicleClassSelector { display: block; min-width: 0; }
+.vehicleClassSelector .vehicleClassButtons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  min-width: 0;
+}
+.vehicleClassSelector .vehicleClassButtons button { min-height: 42px; padding: 5px 7px; min-width: 0; }
+.vehicleClassSelector .vehicleClassLabel { display: block; line-height: 1.15; overflow-wrap: anywhere; }
+.vehicleClassSelector .vehicleClassButtons small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.vehicleClassMobile { display: none; min-width: 0; }
+.vehicleClassMobile select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 8px;
+  border: 1px solid rgba(16, 35, 58, .16);
+  border-radius: 12px;
+  background: #fff;
+  color: #10233a;
+  font: 700 12px/1.2 var(--body);
+}
+
+/* Unified navigation: no clipped tabs, grid on mobile. */
+.navTrustBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.navTrustBar .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: visible;
+  overscroll-behavior: auto;
+  scrollbar-width: auto;
+  padding-inline-end: 0;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+.navTrustBar .tabs button {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 4px;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.navTrustBar .tabs button:last-child { margin-left: 0; }
+.navTrustBar .proofPill,
+.navTrustBar .scenarioTrustChip { margin-bottom: 5px; }
+
+/* Scenario hero shares the live heroScene / story layout and painted Range artwork. */
+.scenarioHero.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 464px;
+  padding: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  --ridge: 210px;
+  --sky: #58b4e3;
+  --horizon: #ffe9c6;
+  --air: #d7edf9;
+  --disc: #ffc76b;
+  --arc: -18deg;
+  --summit: #ffeed2;
+  --snowcap: #fffdf6;
+  --glaze: #c9e8f1;
+  --far: #7fbdd4;
+  --east: #4b86a5;
+  --shadow: #2c5b80;
+  --grove: #146073;
+  --pine: #0b3e54;
+  background:
+    radial-gradient(520px 280px at 88% 0%, var(--status-soft, #e6f8ef), transparent 65%),
+    linear-gradient(120deg, #fff 8%, rgba(255, 255, 255, .72) 46%, rgba(228, 243, 251, .78));
+}
+.scenarioHero[data-verdict="GO"] { --status-color: #059669; --status-soft: #e6f8ef; }
+.scenarioHero[data-verdict="CAUTION"] { --status-color: #d97706; --status-soft: #fff3df; }
+.scenarioHero[data-verdict="NO_GO"] { --status-color: #b91c1c; --status-soft: #fdeaea; }
+.scenarioHero[data-verdict="CLOSED_LIKELY"] { --status-color: #7f1d1d; --status-soft: #f6e2e0; }
+.scenarioHero::before { z-index: 3; width: 4px; pointer-events: none; background: var(--status-color); }
+
+/* Black-ice scenes get a bright blue sky and snow palette. */
+.scenarioHero[data-scenario-id="BLACK_ICE_MORNING"],
+.scenarioHero[data-black-ice="HIGH"] {
+  --sky: #3fa9e0;
+  --horizon: #d9f2ff;
+  --air: #e9f7ff;
+  --disc: #fff8dd;
+  --arc: 8deg;
+  --summit: #ffffff;
+  --snowcap: #ffffff;
+  --glaze: #c7eafc;
+  --far: #86c8e4;
+  --east: #4c96bb;
+  --shadow: #1e5e83;
+  --grove: #0f6174;
+  --pine: #0a3d51;
+}
+
+.scenarioHero .heroScene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  isolation: isolate;
+  min-height: 0;
+}
+.scenarioHero .story {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  gap: 8px;
+  min-height: 288px;
+  padding: 20px 28px 18px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 88%) 0%, rgb(250 253 255 / 74%) 32%, transparent 56%);
+}
+.scenarioHero .scenarioMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  min-width: 0;
+  white-space: normal;
+}
+.scenarioHero .replayBadge { padding: 2px 7px; font-size: 8px; letter-spacing: .06em; }
+.scenarioHero .scenarioHourStamp {
+  margin-left: auto;
+  padding: 2px 7px;
+  background: rgba(16, 35, 58, .045);
+  font-size: 9.5px;
+}
+.scenarioHero .freezePill { display: none; }
+.scenarioHero .historyReading { display: grid; gap: 3px; width: min(100%, 430px); }
+.scenarioHero .historyReading > p {
+  margin: 0;
+  max-width: min(100%, 430px);
+  color: #14263b;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.44;
+}
+.scenarioHero .scenarioSignal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.scenarioHero .scenarioSignal strong {
+  color: var(--status-color);
+  font: 800 clamp(42px, 4.9vw, 58px)/0.95 var(--display);
+  letter-spacing: -.055em;
+  white-space: nowrap;
+}
+.scenarioHero .scenarioSignal > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--status-soft);
+  color: #243f57;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .045em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.scenarioHero .bestWindowCard,
+.scenarioHero .clearanceCard {
+  width: min(100%, 430px);
+  max-width: 430px;
+  min-width: 0;
+  gap: 2px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .66);
+  box-shadow: none;
+  pointer-events: auto;
+}
+.scenarioHero .clearanceCard {
+  grid-column: auto;
+  background: rgba(240, 248, 253, .72);
+}
+.scenarioHero .story .bestWindowCard p {
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  color: #4a6177;
+  font-size: 10.5px;
+  font-weight: 550;
+  line-height: 1.36;
+}
+.scenarioHero .story .clearanceCard p {
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  color: #17324d;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.42;
+}
+.scenarioHero .cardDetails { min-width: 0; }
+.scenarioHero .cardDetails > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  min-height: 30px;
+  color: #3d5f79;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .03em;
+  line-height: 1.2;
+  list-style: none;
+  cursor: pointer;
+}
+.scenarioHero .cardDetails > summary::-webkit-details-marker { display: none; }
+.scenarioHero .cardDetails > summary::marker { content: ""; }
+.scenarioHero .cardDetails > summary::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+  transition: transform .16s ease;
+}
+.scenarioHero .cardDetails[open] > summary::after { transform: rotate(225deg) translateY(-1px); }
+.scenarioHero .cardDetails .bestWindowMeta,
+.scenarioHero .cardDetails .clearanceMeta { margin-top: 2px; padding-bottom: 2px; }
+.scenarioHero .scenarioHeroActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: min(100%, 470px);
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(16, 35, 58, .07);
+}
+.scenarioHero .scenarioAction { min-height: 44px; }
+
+/* Painted scenario range, markers, departure ring and direction. */
+.scenarioHero .scenarioRange { z-index: 0; }
+.scenarioHero .scenarioRange .sceneTint {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .5s ease;
+}
+.scenarioHero[data-verdict="GO"] .sceneTint {
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(5, 150, 105, .10), transparent 58%, rgba(5, 150, 105, .12));
+}
+.scenarioHero[data-verdict="CAUTION"] .sceneTint {
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(217, 119, 6, .12), transparent 58%, rgba(217, 119, 6, .15));
+}
+.scenarioHero[data-verdict="NO_GO"] .sceneTint {
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(185, 28, 28, .12), transparent 58%, rgba(185, 28, 28, .16));
+}
+.scenarioHero[data-verdict="CLOSED_LIKELY"] .sceneTint {
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(127, 29, 29, .14), transparent 58%, rgba(127, 29, 29, .18));
+}
+.scenarioHero .scenarioRange .routePins { pointer-events: none; }
+.scenarioHero .scenarioRange .routePins .pin { pointer-events: auto; }
+.scenarioHero .scenarioRange .scenarioMarker {
+  --marker-tone: #64748b;
+  --marker-soft: rgba(100, 116, 139, .28);
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+}
+.scenarioHero .scenarioRange .scenarioMarker:is(.selected, :focus-visible) { z-index: 4; }
+.scenarioHero .scenarioRange .scenarioMarker[data-status="GO"] {
+  --marker-tone: #059669;
+  --marker-soft: rgba(5, 150, 105, .32);
+}
+.scenarioHero .scenarioRange .scenarioMarker[data-status="CAUTION"] {
+  --marker-tone: #d97706;
+  --marker-soft: rgba(217, 119, 6, .34);
+}
+.scenarioHero .scenarioRange .scenarioMarker[data-status="NO_GO"] {
+  --marker-tone: #b91c1c;
+  --marker-soft: rgba(185, 28, 28, .32);
+}
+.scenarioHero .scenarioRange .scenarioMarker[data-status="CLOSED_LIKELY"] {
+  --marker-tone: #7f1d1d;
+  --marker-soft: rgba(127, 29, 29, .32);
+}
+.scenarioHero .scenarioRange .pin.scenarioMarker::after {
+  background: var(--marker-tone);
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(6, 20, 36, .5), 0 0 0 5px var(--marker-soft);
+}
+.scenarioHero .scenarioRange .pin.scenarioMarker:is(:hover, :focus-visible, .selected)::after {
+  transform: scale(1.32);
+  box-shadow: 0 0 0 3px #6ec8ff, 0 0 0 5px #123650;
+}
+.scenarioHero .scenarioRange .scenarioMarker[aria-current]::before,
+.scenarioHero .scenarioRange .scenarioMarker[data-departure="true"]::before {
+  content: "";
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 2.5px var(--marker-tone), 0 0 0 4px rgba(255, 255, 255, .32);
+  z-index: -1;
+}
+.scenarioHero .scenarioRange .scenarioMarker span {
+  left: 50%;
+  right: auto;
+  bottom: calc(100% - 2px);
+  top: auto;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.scenarioHero .scenarioRange .scenarioMarker[data-checkpoint="manali"] span,
+.scenarioHero .scenarioRange .scenarioMarker[data-checkpoint="dhundi"] span,
+.scenarioHero .scenarioRange .scenarioMarker[data-checkpoint="north_portal"] span {
+  bottom: auto;
+  top: calc(100% - 4px);
+}
+.scenarioHero .scenarioRange .scenarioMarker[data-checkpoint="dhundi"] span {
+  transform: translateX(calc(-50% - 4px));
+}
+.scenarioHero .scenarioRange .scenarioMarker[data-checkpoint="south_portal"] span {
+  transform: translateX(calc(-50% + 12px));
+}
+
+/* Scenario overview: hour scrubber header + six-row risk table + trend. */
+.scenarioOverview .riskTableWrap { width: 100%; min-width: 0; overflow-x: auto; }
+.scenarioOverview .riskTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: #17324d;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.scenarioOverview .riskTable caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.scenarioOverview .riskTable col:nth-child(1) { width: 19%; }
+.scenarioOverview .riskTable col:nth-child(2) { width: 18%; }
+.scenarioOverview .riskTable col:nth-child(3) { width: 15%; }
+.scenarioOverview .riskTable col:nth-child(4) { width: 14%; }
+.scenarioOverview .riskTable col:nth-child(5) { width: 16%; }
+.scenarioOverview .riskTable col:nth-child(6) { width: 18%; }
+.scenarioOverview .riskTable thead th {
+  padding: 4px 6px 6px;
+  color: #5c7288;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+.scenarioOverview .riskRow {
+  cursor: pointer;
+  border-bottom: 1px solid rgba(16, 35, 58, .07);
+  transition: background-color .16s ease;
+}
+.scenarioOverview .riskRow:hover { background: #f2f9fd; }
+.scenarioOverview .riskRow[data-selected="true"] { background: #e8f4fb; }
+.scenarioOverview .riskRow th,
+.scenarioOverview .riskRow td {
+  padding: 8px 6px;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.scenarioOverview .riskRow th { font-weight: 800; }
+.scenarioOverview .riskRow[data-status="GO"] { --row-tone: #059669; }
+.scenarioOverview .riskRow[data-status="CAUTION"] { --row-tone: #d97706; }
+.scenarioOverview .riskRow[data-status="NO_GO"] { --row-tone: #b91c1c; }
+.scenarioOverview .riskRow[data-status="CLOSED_LIKELY"] { --row-tone: #7f1d1d; }
+.scenarioOverview .riskCheckpoint {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #17324d;
+  font: 800 12px/1.25 var(--display);
+  letter-spacing: -.01em;
+  text-align: left;
+}
+.scenarioOverview .riskCheckpoint::before {
+  content: "";
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--row-tone, #64748b);
+  flex: none;
+}
+.scenarioOverview .riskCheckpoint[aria-pressed="true"] {
+  color: #0b121e;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.scenarioOverview .riskStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--row-tone, #64748b);
+  font-size: 9.5px;
+  font-weight: 850;
+  letter-spacing: .02em;
+  line-height: 1.2;
+}
+.scenarioOverview .riskStatus i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--row-tone, #64748b);
+  flex: none;
+}
+.scenarioOverview .riskRow td:nth-child(3),
+.scenarioOverview .riskRow td:nth-child(4),
+.scenarioOverview .riskRow td:nth-child(5) { font-family: var(--mono); font-size: 10px; }
+
+/* Trip & Map local subcontrols and explicit simulation gates. */
+.localTools { display: grid; gap: 0; min-width: 0; }
+.localToolTabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  min-width: 0;
+}
+.localToolTabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(16, 35, 58, .1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .72);
+  color: #35536d;
+  font-size: 11.5px;
+  font-weight: 780;
+  white-space: nowrap;
+}
+.localToolTabs button:hover { background: #fff; color: #17324d; }
+.localToolTabs button[aria-pressed="true"] {
+  border-color: #17324d;
+  background: #17324d;
+  color: #fff;
+}
+.localTools > .panel,
+.localTools > .simulationGate { margin-top: 10px; }
+
+.simulationGate { display: grid; gap: 12px; margin-top: 14px; padding: 18px; border-radius: 20px; min-width: 0; }
+.simulationGateHead { display: grid; gap: 6px; justify-items: start; }
+.simulationGateHead h2 { margin: 0; color: #10233a; font: 800 19px/1.15 var(--display); letter-spacing: -.02em; }
+.simulationGateHead p { margin: 0; max-width: 72ch; color: #4a6177; font-size: 12px; line-height: 1.45; }
+.simulationGateOptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.simulationGateOptions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 9px 12px;
+  border: 1px solid rgba(16, 35, 58, .1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .72);
+  color: #17324d;
+  text-align: left;
+}
+.simulationGateOptions button:hover { background: #fff; border-color: rgba(16, 35, 58, .2); }
+.simulationGateOptions button span { display: grid; gap: 2px; min-width: 0; }
+.simulationGateOptions b { font-size: 12px; font-weight: 800; }
+.simulationGateOptions small { color: #5c7288; font-size: 10px; line-height: 1.35; }
+.simulationGate svg { flex: none; }
+
+.simulator .simVehicleNote { color: #5c7288; font-size: 10.5px; font-weight: 650; line-height: 1.4; }
+
+@media (max-width: 1200px) {
+  .scenarioHero.panel { min-height: 0; }
+  .scenarioHero .story { order: -1; min-height: 0; padding: 20px 24px 16px; }
+}
+
+@media (max-width: 980px) {
+  .route .vehicleClassSelector { flex-basis: 300px; }
+}
+
+@media (max-width: 800px) {
+  .scenarioHero .story {
+    padding: 18px 20px 14px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .94), rgba(247, 252, 255, .82));
+  }
+  .navTrustBar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 8px;
+  }
+  .navTrustBar .tabs {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    padding-inline-end: 0;
+  }
+  .navTrustBar .tabs button {
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 5px 4px;
+    gap: 4px;
+    font-size: 11px;
+    line-height: 1.15;
+    white-space: normal;
+    text-align: center;
+  }
+  .navTrustBar .tabs button svg { width: 15px; height: 15px; }
+  .navTrustBar .proofPill { grid-column: 2; justify-self: end; min-height: 44px; margin-bottom: 0; }
+  .navTrustBar .scenarioTrustChip {
+    grid-column: 1;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .route[data-scenario-mode] {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas: "title controls";
+    gap: 6px;
+    margin: 10px 0;
+  }
+  .route > .tripControls {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .route .vehicleClassSelector { flex: 0 1 auto; max-width: none; }
+  .route .scenarioRouteMeta {
+    min-height: 44px;
+    padding: 4px 8px;
+    gap: 4px;
+    font-size: 8.5px;
+  }
+  .scenarioRouteMetaLong { display: none; }
+  .vehicleClassSelector .vehicleClassButtons { display: none; }
+  .vehicleClassSelector .vehicleClassMobile { display: block; }
+  .vehicleClassMobile select {
+    appearance: auto;
+    width: clamp(96px, 30vw, 118px);
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 4px;
+    border-radius: 10px;
+    font-size: 10.5px;
+  }
+}
+
+@media (max-width: 640px) {
+  .scenarioHero.panel { --ridge: clamp(154px, 42vw, 205px); border-radius: 20px; }
+  .scenarioHero .story { padding: 15px var(--pad) 12px; gap: 8px; }
+  .scenarioHero .scenarioHourStamp { margin-left: 0; }
+  .scenarioHero .historyReading > p { font-size: 13.5px; line-height: 1.42; }
+  .scenarioHero .scenarioSignal strong { font-size: 42px; }
+  .scenarioHero .scenarioSignal > span { font-size: 9.5px; }
+  .scenarioHero .bestWindowCard, .scenarioHero .clearanceCard { padding: 8px 10px; }
+  .scenarioHero .cardDetails > summary { min-height: 44px; font-size: 10.5px; }
+  .scenarioHero .scenarioRange { flex: none; width: 100%; height: 208px; }
+  .scenarioHero .scenarioHeroActions { padding-top: 8px; }
+  .scenarioHero .scenarioAction { min-height: 44px; padding: 0 12px; font-size: 10.5px; }
+  .scenarioHero .scenarioRange .scenarioMarker span { font-size: 10.5px; }
+  .scenarioHero .scenarioRange .scenarioMarker[aria-current]::before,
+  .scenarioHero .scenarioRange .scenarioMarker[data-departure="true"]::before { width: 22px; height: 22px; }
+  .scenarioOverview .riskTable { font-size: 9.5px; }
+  .scenarioOverview .riskTable thead th { padding: 3px 3px 5px; font-size: 7.5px; }
+  .scenarioOverview .riskRow th { padding: 3px 3px; }
+  .scenarioOverview .riskRow td { padding: 5px 3px; }
+  .scenarioOverview .riskCheckpoint { gap: 3px; min-height: 36px; width: 100%; padding: 0; font-size: 10px; }
+  .scenarioOverview .riskCheckpoint::before { width: 2px; height: 14px; }
+  .scenarioOverview .riskStatus { gap: 3px; font-size: 8px; }
+  .scenarioOverview .riskRow td:nth-child(3),
+  .scenarioOverview .riskRow td:nth-child(4),
+  .scenarioOverview .riskRow td:nth-child(5) { font-size: 8.5px; }
+
+  /* Mobile touch targets remain at least 44px across the tools. */
+  .trendCheckpoints button,
+  .lensCheckpoints button,
+  .sensorCheckpoints button { min-height: 44px; min-width: 44px; padding-inline: 12px; }
+  .mapEmergencyBtn, .cameraBtn, .sensorSimBtn, .sensorBleBtn { min-height: 44px; }
+  .mapCheckpointPin { min-height: 44px; min-width: 44px; justify-content: center; padding: 4px 6px; }
+  .elevationPin { width: 44px; height: 44px; }
+  .lensSpeed button { min-height: 44px; min-width: 44px; padding: 0 12px; }
+  .archControls > button:not(.archAuto) { width: 44px; height: 44px; }
+  .archAuto { min-height: 44px; }
+  .archStepDots { gap: 6px; }
+  .archStepDots button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .dwellPresets { gap: 6px; }
+  .dwellPresets button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  .identifier button {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .receiptDisclosure { min-height: 44px; }
+  .copilotLang button { min-height: 44px; min-width: 44px; font-size: 11px; }
+  .copilotSamples button { min-height: 44px; padding-inline: 12px; }
+  .copilotDrawer .copilotReplay { min-height: 44px; }
+  .copilotDrawer .copilotTrace > summary { min-height: 44px; }
+  .copilotClose { min-width: 44px; min-height: 44px; }
+  input[type="range"] { min-height: 44px; }
+  .footerInner button, .footerInner a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+
+  .localToolTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .localToolTabs button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 5px 4px;
+    gap: 3px;
+    font-size: 10.5px;
+    line-height: 1.15;
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+  .localToolTabs button svg { width: 14px; height: 14px; }
+  .simulationGate { padding: 13px; border-radius: 18px; }
+  .simulationGateOptions { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 365px) {
+  .route > .tripControls { gap: 3px; }
+  .vehicleClassMobile select { width: clamp(86px, 30vw, 104px); font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scenarioHero .scenarioRange .sceneTint,
+  .scenarioHero .cardDetails > summary::after,
+  .scenarioOverview .riskRow,
+  .scenarioOverview .riskCheckpoint { transition: none; }
+}

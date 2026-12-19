@@ -17,5 +17,5 @@
     "types": ["node","aws-lambda"],
     "jsx": "react-jsx"
   },
-  "include": ["packages/shared/src", "backend/src", "backend/tests", "frontend/src", "frontend/vite.config.ts", "scripts/evaluate-fixtures.ts"]
+  "include": ["packages/shared/src", "backend/src", "backend/tests", "frontend/src", "frontend/vite.config.ts", "scripts/evaluate-fixtures.ts", "scripts/local-100x-server.ts", "playwright.config.ts", "tests/e2e"]
 }

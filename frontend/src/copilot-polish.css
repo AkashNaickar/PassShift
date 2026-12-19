@@ -1,0 +1,226 @@
+/* PassShift local polish: compact Copilot answers, native Trace, mode fit and mobile hero actions. */
+
+.copilotDrawer .copilotMsg.assistant { min-width: 0; }
+
+.copilotDrawer .copilotProvenance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+.copilotDrawer .copilotVerified {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 24px;
+  padding: 0 7px;
+  border: 1px solid rgba(13, 138, 94, .22);
+  border-radius: 999px;
+  background: #e3f6ee;
+  color: #0d6f4c;
+  font-size: 9.5px;
+  font-weight: 850;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.copilotDrawer .copilotReplay {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(16, 35, 58, .12);
+  border-radius: 999px;
+  background: #17324d;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.copilotDrawer .copilotReplay:hover:enabled { background: #214663; }
+
+.copilotDrawer .copilotAudioLang {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .18);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: .01em;
+  line-height: 1;
+}
+
+.copilotDrawer .copilotTrace {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(16, 35, 58, .1);
+  min-width: 0;
+}
+
+.copilotDrawer .copilotTrace > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 4px 0 0;
+  color: #4c6880;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.copilotDrawer .copilotTrace > summary:hover,
+.copilotDrawer .copilotTrace[open] > summary { color: #17324d; }
+
+.copilotDrawer .copilotTraceBody {
+  display: grid;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border: 1px solid rgba(16, 35, 58, .07);
+  border-radius: 10px;
+  background: #f5f9fc;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.copilotDrawer .copilotTraceChecks {
+  margin: 0;
+  color: #3f5d76;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.copilotDrawer .copilotTraceMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.copilotDrawer .copilotTrace .copilotSource,
+.copilotDrawer .copilotTrace .copilotDetected {
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+.copilotDrawer .copilotTrace .copilotApplied {
+  margin-top: 0;
+  gap: 4px;
+}
+
+.copilotDrawer .copilotTrace .copilotApplied li { font-size: 9px; }
+
+.copilotDrawer .copilotTrace .copilotAudioRow {
+  margin-top: 0;
+  gap: 2px 6px;
+}
+
+.copilotDrawer .copilotTrace .copilotAudioRow small {
+  color: #5c7288;
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+@media (max-width: 640px) {
+  header .wrap.appBar .appBarActions { min-width: 0; }
+  header .wrap.appBar .modeSwitcher { max-width: 100%; min-width: 0; }
+  header .wrap.appBar .modeTrigger {
+    min-width: 44px;
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  header .wrap.appBar .modeTrigger > svg:last-child { display: none; }
+
+  #crossing.hero .heroActions.cleanActions {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    justify-items: stretch;
+    gap: 6px 4px;
+    max-width: 100%;
+    min-width: 0;
+    margin: 10px 0 0;
+    padding: 8px 0 0;
+  }
+  #crossing.hero .heroActions.cleanActions:has(.heroAudioGroup) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #crossing.hero .heroActions.cleanActions .heroActionBtn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 2px;
+    gap: 3px;
+    box-sizing: border-box;
+    font-size: clamp(10px, 2.75vw, 11px);
+    line-height: 1.12;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+  #crossing.hero .heroActions.cleanActions .heroActionBtn svg { flex: none; }
+  #crossing.hero .heroActions.cleanActions .heroAudioGroup {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 2px;
+    box-sizing: border-box;
+  }
+  #crossing.hero .heroActions.cleanActions .heroAudioGroup .heroListen {
+    flex-direction: row;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    gap: 5px;
+    font-size: 11px;
+  }
+  #crossing.hero .heroActions.cleanActions .heroLangToggle { flex: none; }
+  #crossing.hero .heroActions.cleanActions .heroLangToggle button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 10.5px;
+  }
+  #crossing.hero .heroActions.cleanActions:has(.heroAudioGroup) .heroInfoBtn { grid-column: auto; }
+  #crossing.hero .heroActions.cleanActions .heroInfoBtn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-self: center;
+    align-self: center;
+  }
+
+  .copilotDrawer .copilotReplay {
+    min-height: 40px;
+    padding: 0 11px;
+    font-size: 10.5px;
+  }
+  .copilotDrawer .copilotTrace > summary { min-height: 36px; }
+}

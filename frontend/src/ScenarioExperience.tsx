@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Snowflake } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CarFront, ChevronDown, Snowflake } from "lucide-react";
 import {
   CORRIDOR_CHECKPOINTS, STATUS_SEVERITY, VEHICLE_PROFILES, VEHICLE_PROFILE_IDS,
   computeBestCrossingWindow, corridorCheckpoint, evaluateCorridorHour, findHourPoint, formatIstClock,
@@ -45,23 +45,39 @@ export function vehicleClassLabel(id: VehicleClassId) {
 export function VehicleClassSelector({ value, onChange }: {
   value: VehicleClassId; onChange: (next: VehicleClassId) => void;
 }) {
-  return <div className="vehicleClassSelector" role="group" aria-label="Vehicle profile">
-    <div className="vehicleClassButtons">
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    if (!open) return;
+    const outside = (event:PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown",outside);
+    return ()=>document.removeEventListener("pointerdown",outside);
+  },[open]);
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+  return <div className="vehicleClassSelector" ref={root} role="group" aria-label="Vehicle profile"
+    onKeyDown={event=>{
+      if (event.key==="Escape" && open) {event.stopPropagation(); close();}
+    }} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)) setOpen(false);}}>
+    <button ref={trigger} type="button" className="vehicleTrigger" aria-expanded={open}
+      aria-controls="vehicle-options" onClick={()=>setOpen(!open)}>
+      <CarFront size={17} aria-hidden="true"/>{vehicleClassLabel(value)}<ChevronDown size={15} aria-hidden="true"/>
+    </button>
+    <div className="vehicleClassButtons" hidden={!open} id="vehicle-options">
       {VEHICLE_PROFILE_IDS.map(id => {
         const profile = VEHICLE_PROFILES[id];
         return <button key={id} type="button" data-vehicle-class={id} aria-pressed={value === id}
           title={`${profile.clearanceLabel} · max snow ${profile.maxSnowCm} cm · max wind ${profile.maxWindKmh} km/h`}
-          onClick={() => onChange(id)}>
+          onClick={() => {onChange(id); close();}}>
           <span className="vehicleClassLabel">{vehicleClassLabel(id)}</span>
           <small>{profile.maxSnowCm} cm · {profile.maxWindKmh} km/h</small>
         </button>;
       })}
-    </div>
-    <div className="vehicleClassMobile">
-      <select aria-label="Vehicle profile" value={value}
-        onChange={event => onChange(event.target.value as VehicleClassId)}>
-        {VEHICLE_PROFILE_IDS.map(id => <option key={id} value={id}>{vehicleClassLabel(id)}</option>)}
-      </select>
     </div>
   </div>;
 }
@@ -144,8 +160,8 @@ export function ScenarioHero({ forecast, vehicleClass, hourOffset, selectedCheck
   const startPoint = corridorCheckpoint(startCheckpoint);
   const vehicleText = vehicleClassLabel(vehicleClass);
 
-  return <section className={"scenarioHero panel status-" + statusTone(hourRisk.worstStatus)}
-    id="scenario-hero" data-scenario-id={forecast.id} data-verdict={hourRisk.worstStatus}
+  return <section className={"scenarioHero panel crossingBoard status-" + statusTone(hourRisk.worstStatus)}
+    id="scenario-hero" data-slot={Math.min(3, Math.max(0, Math.floor((parseInt(clock, 10) - 5) / 3)))} data-scenario-id={forecast.id} data-verdict={hourRisk.worstStatus}
     data-vehicle-class={vehicleClass} data-black-ice={hourRisk.blackIceRisk} data-direction={directionKey}
     aria-label={`${summary.label} scenario overview`}>
     <div className="heroScene">
@@ -176,19 +192,29 @@ export function ScenarioHero({ forecast, vehicleClass, hourOffset, selectedCheck
       </div>
       <div className="story scenarioStory">
         <div className="scenarioMeta eyebrow">
-          <span className="scenarioMetaName">{summary.label}</span>
+          <span className="scenarioMetaName">Simulation · {summary.label}</span>
           <span className="scenarioHourStamp">{clock} IST · +{hourOffset}h</span>
         </div>
         <div className="historyReading">
           <div className="scenarioSignal signal" data-status={hourRisk.worstStatus}>
             <strong>{STATUS_LABEL[hourRisk.worstStatus]}</strong>
-            <span>Worst checkpoint · {corridorCheckpoint(hourRisk.worstCheckpoint).shortName}</span>
+            <span>At {corridorCheckpoint(hourRisk.worstCheckpoint).shortName}</span>
           </div>
           <p>{summary.description}</p>
         </div>
+        <div className="scenarioHeroActions">
+          <button type="button" className="scenarioAction primary" onClick={() => onNavigate("simulator")}>Plan round trip</button>
+          <button type="button" className="scenarioAction ghost" aria-pressed={showClearance}
+            onClick={() => setShowClearance(!showClearance)}>
+            {showClearance ? "Hide details" : "Show details"}
+          </button>
+        </div>
+      </div>
+    </div>
+    <div className="scenarioReport">
         <div className={"bestWindowCard" + (best.hasPlanableWindow ? "" : " unavailable")} data-status={best.status}
           data-has-window={best.hasPlanableWindow}>
-          <small>Best crossing window · {vehicleText}</small>
+          <small>Best window in forecast · {vehicleText}</small>
           <b>{humanizeStatusText(best.headline)}</b>
           <p>{humanizeStatusText(best.reason)}</p>
           <details className="cardDetails">
@@ -216,14 +242,6 @@ export function ScenarioHero({ forecast, vehicleClass, hourOffset, selectedCheck
             </div>
           </details>
         </div>}
-        <div className="scenarioHeroActions">
-          <button type="button" className="scenarioAction primary" onClick={() => onNavigate("simulator")}>Plan round trip</button>
-          <button type="button" className="scenarioAction ghost" aria-pressed={showClearance}
-            onClick={() => setShowClearance(!showClearance)}>
-            {showClearance ? "Hide details" : "Show details"}
-          </button>
-        </div>
-      </div>
     </div>
   </section>;
 }

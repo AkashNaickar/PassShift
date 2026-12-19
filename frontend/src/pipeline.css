@@ -1,0 +1,267 @@
+/* Responsive orthogonal five-stage Architecture & FinOps pipeline. */
+
+.archPipeline,
+.archPipeline * {
+  box-sizing: border-box;
+}
+
+.archPipeline {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) 42px minmax(0, 1fr) 42px minmax(0, 1fr) 42px minmax(0, 1fr) 42px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+}
+
+.archStage {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(16, 35, 58, .09);
+  border-radius: 16px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, .88), rgba(235, 245, 252, .72));
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+
+.archStage[data-active="true"] {
+  border-color: rgba(180, 83, 9, .42);
+  background: linear-gradient(165deg, #fffaf1, #eff7fc);
+  box-shadow: 0 10px 22px -20px rgba(180, 83, 9, .55);
+}
+
+.archStageHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.archStageNum {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #17324d;
+  color: #fff;
+  font: 750 9.5px/1 var(--mono);
+}
+
+.archStage[data-active="true"] .archStageNum {
+  background: #b45309;
+}
+
+.archStageLabel {
+  min-width: 0;
+  color: #10233a;
+  font-size: 10.5px;
+  font-weight: 850;
+  letter-spacing: .01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.archStageNodes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.archPipeline .archNode {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(16, 35, 58, .12);
+  border-radius: 13px;
+  background: linear-gradient(140deg, #ffffff, #edf5fb);
+  color: #10233a;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease, background-color .16s ease;
+}
+
+.archPipeline .archNode + .archNode::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 18px;
+  width: 2px;
+  height: 10px;
+  background: #c3d4e2;
+}
+
+.archPipeline .archNode:hover {
+  border-color: #1c6f8a;
+  transform: translateY(-1px);
+}
+
+.archPipeline .archNode:focus-visible {
+  outline: 2px solid #1c6f8a;
+  outline-offset: 2px;
+}
+
+.archPipeline .archNode[data-active="true"] {
+  border-color: #ffb65c;
+  background: linear-gradient(140deg, #18344f, #0b1728);
+  box-shadow: 0 10px 20px -16px rgba(6, 18, 33, .85);
+}
+
+.archPipeline .archNode[data-active="true"]:hover {
+  border-color: #ffd29a;
+}
+
+.archNodeLabel {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+.archNodeSub {
+  display: block;
+  min-width: 0;
+  color: #5c7288;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+
+.archPipeline .archNode[data-active="true"] .archNodeLabel {
+  color: #fff;
+}
+
+.archPipeline .archNode[data-active="true"] .archNodeSub {
+  color: #c9e2f2;
+}
+
+.archFlowLink {
+  --flow-line: #9fb4c5;
+  --flow-text: #5c7288;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 2px;
+}
+
+.archFlowLink[data-active="true"] {
+  --flow-line: #d97706;
+  --flow-text: #9a5b0b;
+}
+
+.archFlowLink::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--flow-line);
+  transform: translateY(-50%);
+}
+
+.archFlowLink::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid var(--flow-line);
+  transform: translateY(-50%);
+}
+
+.archFlowLink span {
+  position: relative;
+  z-index: 1;
+  display: block;
+  max-width: 100%;
+  padding: 2px 3px;
+  border-radius: 6px;
+  background: #f2f8fc;
+  color: var(--flow-text);
+  font-size: 7.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .archPipeline {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px;
+  }
+
+  .archFlowLink {
+    width: 100%;
+    height: 34px;
+    padding: 0;
+  }
+
+  .archFlowLink::before {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    height: auto;
+    transform: translateX(-50%);
+  }
+
+  .archFlowLink::after {
+    top: auto;
+    right: auto;
+    bottom: 0;
+    left: 50%;
+    border-top: 6px solid var(--flow-line);
+    border-right: 4px solid transparent;
+    border-bottom: 0;
+    border-left: 4px solid transparent;
+    transform: translateX(-50%);
+  }
+
+  .archFlowLink span {
+    max-width: 82%;
+    padding: 2px 7px;
+  }
+}
+
+@media (max-width: 640px) {
+  .archPipeline {
+    padding: 8px;
+  }
+
+  .archStage {
+    padding: 9px 10px;
+    border-radius: 14px;
+  }
+
+  .archPipeline .archNode {
+    min-height: 52px;
+    padding: 8px 9px;
+  }
+}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { computeSuite, FENCE, partition, REPLAY_TIMES, Trigger } from "@passshift/shared";
+import { CHECKPOINTS, computeSuite, FENCE, partition, REPLAY_TIMES, Trigger, windowFor } from "@passshift/shared";
 import { replayRaw } from "@passshift/shared/replay";
 import { db, latestKey } from "../src/lib/dynamo";
 import { s3 } from "../src/lib/s3";
@@ -10,7 +10,7 @@ import { handler as stale } from "../src/handlers/markStaleLkg";
 import { route, sfn } from "../src/handlers/api";
 import workflow from "../../statemachine/ingest.asl.json";
 import { emitMetric } from "../src/lib/logger";
-import { fetchOpenMeteo } from "../src/lib/openMeteo";
+import { fetchOpenMeteo, validateForecast } from "../src/lib/openMeteo";
 import { createWatch, parseWatch, sns, watchPartition } from "../src/lib/watches";
 import { evaluate, flip, handler as alertStream } from "../src/handlers/alertEvaluator";
 import { unmarshall } from "@aws-sdk/util-dynamodb";
@@ -165,6 +165,85 @@ describe("fetch and recovery", () => {
     intercept(db).mockRejectedValueOnce(failure("ConditionalCheckFailedException"));
     await expect(stale({ ...base, failure: { Error: "UpstreamTimeoutError" } }))
       .resolves.toMatchObject({ status: "UNAVAILABLE" });
+  });
+});
+
+describe("fresh forecast padding", () => {
+  const freshRunTime = "2026-12-19T06:00:00Z";
+  const freshTargetDay = windowFor("LIVE", freshRunTime);
+  type LivePoint = {
+    location_id: number;
+    latitude: number; longitude: number; elevation: number; utc_offset_seconds: number;
+    hourly_units: { time: string; snowfall: string; temperature_2m: string; wind_gusts_10m: string };
+    hourly: {
+      time: string[];
+      temperature_2m: (number | null)[];
+      snowfall: (number | null)[];
+      wind_gusts_10m: (number | null)[];
+    };
+  };
+  const freshForecast = (): LivePoint[] => {
+    const start = Date.parse(freshRunTime);
+    const stamps = Array.from({ length: 120 }, (_, hour) =>
+      new Date(start + hour * 3_600_000).toISOString().slice(0, 16));
+    return CHECKPOINTS.map((site, siteIndex) => ({
+      location_id: siteIndex,
+      latitude: site.lat, longitude: site.lon, elevation: site.elevation,
+      utc_offset_seconds: 0,
+      hourly_units: {
+        time: "iso8601", snowfall: "cm", temperature_2m: "°C", wind_gusts_10m: "km/h"
+      },
+      hourly: {
+        time: [...stamps],
+        temperature_2m: stamps.map((_, hour) => hour <= 72 ? 2 + siteIndex + hour / 100 : null),
+        snowfall: stamps.map((_, hour) => hour === 0 || hour > 72 ? null : 0.1 + siteIndex / 10),
+        wind_gusts_10m: stamps.map((_, hour) => hour === 0 || hour > 72 ? null : 12 + siteIndex + hour / 100)
+      }
+    }));
+  };
+  const clearHours = (raw: LivePoint[], from: number, to = from) => {
+    for (const point of raw) for (const variable of
+      ["temperature_2m", "snowfall", "wind_gusts_10m"] as const)
+      for (let hour = from; hour <= to; hour++) point.hourly[variable][hour] = null;
+  };
+
+  it("accepts the real 120-hour 06Z layout with a synchronized all-null tail after 73 hours", async () => {
+    const raw = freshForecast();
+    expect(() => validateForecast(raw, freshRunTime, freshTargetDay, "2026-12-19")).not.toThrow();
+    const result = await fetchOpenMeteo(freshRunTime, async () => Response.json(raw), undefined,
+      { attemptedAt: "2026-12-19T07:00:00.000Z", executionArn, firstDate: "2026-12-19" });
+    expect(result).toEqual(raw);
+    expect((result as LivePoint[])[0]!.hourly.temperature_2m[119]).toBeNull();
+  });
+
+  it("keeps archived padding behavior unchanged", () => {
+    const raw = freshForecast();
+    clearHours(raw, 60, 119);
+    expect(() => validateForecast(raw, freshRunTime, freshTargetDay, undefined, true)).not.toThrow();
+    expect(() => validateForecast(raw, freshRunTime, freshTargetDay, "2026-12-19"))
+      .toThrow("Inadequate forecast coverage");
+  });
+
+  const rejections: readonly [string, (raw: LivePoint[]) => void][] = [
+    ["a gap before the tail", raw => clearHours(raw, 60)],
+    ["a mixed site in the tail", raw => { raw[1]!.hourly.temperature_2m[100] = 5; }],
+    ["a non-contiguous tail", raw => {
+      for (const point of raw) {
+        point.hourly.temperature_2m[100] = 1;
+        point.hourly.snowfall[100] = 0.1;
+        point.hourly.wind_gusts_10m[100] = 10;
+      }
+    }],
+    ["inadequate coverage", raw => clearHours(raw, 72, 119)],
+    ["a negative gust", raw => { raw[0]!.hourly.wind_gusts_10m[40] = -1; }],
+    ["wrong units", raw => { raw[0]!.hourly_units.snowfall = "inches"; }],
+    ["wrong timestamp", raw => { raw[0]!.hourly.time[60] = raw[0]!.hourly.time[61]!; }],
+    ["wrong checkpoint order", raw => { raw[2]!.location_id = 1; }]
+  ];
+  it.each(rejections)("rejects fresh forecasts with %s", (_name, mutate) => {
+    const raw = freshForecast();
+    mutate(raw);
+    expect(() => validateForecast(raw, freshRunTime, freshTargetDay, "2026-12-19")).toThrow();
   });
 });
 

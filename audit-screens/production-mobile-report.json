@@ -1,0 +1,183 @@
+{
+  "checks": [
+    {
+      "name": "mobile fresh live usable",
+      "ok": true,
+      "detail": "{\"verdict\":\"CAUTION\",\"slot\":\"0\",\"eyebrow\":\"Live · 20 Dec06Z run · Published 1h 43m agoRoad access: Unknown\",\"activeDay\":\"Tomorrow20 DecCAUTIONDay high 0.00 cm\",\"window\":\"05:30–08:30 IST\",\"proof\":\"Audit & Proof · Verified\",\"route\":\"Manali2,050 mSissu3,120 m\",\"triangle\":\"44px\"}"
+    },
+    {
+      "name": "mobile fresh selects available day matching hero",
+      "ok": true,
+      "detail": "{\"activeDay\":\"Tomorrow20 DecCAUTIONDay high 0.00 cm\",\"eyebrow\":\"Live · 20 Dec06Z run · Published 1h 43m agoRoad access: Unknown\"}"
+    },
+    {
+      "name": "overflow mobile live",
+      "ok": true,
+      "detail": "{\"sw\":390,\"iw\":390}"
+    },
+    {
+      "name": "mobile tap targets >=44px live",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "service worker active and offline shell cached",
+      "ok": true,
+      "detail": "{\"scriptURL\":\"https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/sw.js\",\"keys\":[\"passshift-offline-v1\",\"passshift-tunnel-v1\"],\"cached\":[\"/offline.html\",\"/offline-shell.js\",\"/offline.css\",\"/pass.svg\",\"/manifest.webmanifest\",\"/pass-192.png\",\"/pass-512.png\"]}"
+    },
+    {
+      "name": "mobile audit proof genuine AWS",
+      "ok": true,
+      "detail": "Audit & Proof06Z run · 19 Dec · 11:30 AM ISTForecast verified06Z run · Published 1h 43m agoPublishedPublication time19/12/2026, 17:45:30 IST"
+    },
+    {
+      "name": "mobile audit body fits",
+      "ok": true,
+      "detail": "{\"sw\":388,\"cw\":388}"
+    },
+    {
+      "name": "overflow mobile scenario",
+      "ok": true,
+      "detail": "{\"sw\":390,\"iw\":390}"
+    },
+    {
+      "name": "mobile scenario hero replay labels and markers",
+      "ok": true,
+      "detail": "{\"verdict\":\"CLOSED_LIKELY\",\"meta\":\"Atal Tunnel Blizzard\",\"source\":\"Simulated replay\",\"replayBadges\":0,\"markers\":6,\"range\":[13,721,377,929],\"clipped\":[]}"
+    },
+    {
+      "name": "mobile tap targets >=44px scenario",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "mobile tap targets >=44px trip simulator",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "overflow mobile map",
+      "ok": true,
+      "detail": "{\"sw\":390,\"iw\":390}"
+    },
+    {
+      "name": "mobile corridor map renders",
+      "ok": true,
+      "detail": "{\"pins\":6,\"segments\":5,\"elevationPins\":6,\"hazards\":0}"
+    },
+    {
+      "name": "mobile tap targets >=44px map",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "overflow mobile lens",
+      "ok": true,
+      "detail": "{\"sw\":390,\"iw\":390}"
+    },
+    {
+      "name": "mobile snow lens canvas renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile tap targets >=44px lens",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "overflow mobile sensor",
+      "ok": true,
+      "detail": "{\"sw\":390,\"iw\":390}"
+    },
+    {
+      "name": "mobile field sensor streams",
+      "ok": true,
+      "detail": "22"
+    },
+    {
+      "name": "mobile tap targets >=44px sensor",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "overflow mobile architecture",
+      "ok": true,
+      "detail": "{\"sw\":390,\"iw\":390}"
+    },
+    {
+      "name": "mobile tap targets >=44px architecture",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "overflow mobile copilot",
+      "ok": true,
+      "detail": "{\"sw\":390,\"iw\":390}"
+    },
+    {
+      "name": "mobile live Copilot Hindi verified/collapsed trace",
+      "ok": true,
+      "detail": "{\"text\":\"Atal Tunnel South Portal पर 4×4 + Chains के लिए स्थिति सावधानी आवश्यक है (05:30 IST)। बर्फबारी 0.00 सेमी/घंटा, तापमान −4.2°C, हवा 28 किमी/घंटा और दृश्यता इस लाइव स्नैपशॉट में दर्ज नहीं है। ब्लैक आइस जोखिम उच्च है। 0 सेमी सक्रिय बर्फ, −4.2°C पर रिफ्रीज़/नमी के साथ = आईने जैसी फिसलन वाली ब्लैक आइस; केवल चेन और 4×4। आधिकारिक सड़क सलाह जाँचें।\",\"verified\":\"true\",\"source\":\"DETERMINISTIC_FALLBACK\",\"toggle\":\"false\",\"panels\":0,\"devanagari\":true,\"rawEnum\":false}"
+    },
+    {
+      "name": "mobile tap targets >=44px copilot",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "returning visitor old preferences auto-resolve",
+      "ok": true,
+      "detail": "{\"verdict\":\"CAUTION\",\"activeDay\":\"Tomorrow20 DecCAUTIONDay high 0.00 cm\",\"eyebrow\":\"Live · 20 Dec06Z run · Published 1h 44m agoRoad access: Unknown\",\"route\":\"Sissu3,120 mManali2,050 m\",\"notice\":[\"Saved date is outside the forecast horizon. Review the available forecast.\"],\"retry\":false,\"vehicle\":\"AWD_4X4_CHAINS\",\"stored\":\"{\\\"preferences\\\":{\\\"vehicle\\\":\\\"4X4\\\",\\\"selection\\\":{\\\"mode\\\":\\\"LIVE\\\",\\\"date\\\":\\\"2026-12-18\\\",\\\"slot\\\":2,\\\"vehicle\\\":\\\"4X4\\\",\\\"direction\\\":\\\"SISSU_TO_MANALI\\\"}},\\\"trips\\\":[],\\\"garage\\\":[],\\\"alerts\\\":[],\\\"changes\\\":[]}\"}"
+    },
+    {
+      "name": "returning visitor today-missing preference resolves",
+      "ok": true,
+      "detail": "{\"verdict\":\"CAUTION\",\"activeDay\":\"Tomorrow20 DecCAUTIONDay high 0.00 cm\",\"eyebrow\":\"Live · 20 Dec06Z run · Published 1h 44m agoRoad access: Unknown\",\"route\":\"Manali2,050 mSissu3,120 m\",\"notice\":[],\"retry\":false,\"vehicle\":\"2WD_HATCHBACK\",\"stored\":\"{\\\"preferences\\\":{\\\"vehicle\\\":\\\"2WD\\\",\\\"selection\\\":{\\\"mode\\\":\\\"LIVE\\\",\\\"date\\\":\\\"2026-12-19\\\",\\\"slot\\\":1,\\\"vehicle\\\":\\\"2WD\\\",\\\"direction\\\":\\\"MANALI_TO_SISSU\\\"}},\\\"trips\\\":[],\\\"garage\\\":[],\\\"alerts\\\":[],\\\"changes\\\":[]}\"}"
+    },
+    {
+      "name": "explicit unavailable shared day not substituted",
+      "ok": true,
+      "detail": "{\"verdict\":\"UNAVAILABLE\",\"activeDay\":\"Today19 DecUnavailableNo data\",\"eyebrow\":\"Live · 19 DecRoad access: Unknown\",\"route\":\"Manali2,050 mSissu3,120 m\",\"notice\":[\"No verified forecast is available for this date. Retry the forecast request.Retry\"],\"retry\":true,\"vehicle\":\"2WD_HATCHBACK\",\"stored\":null}"
+    },
+    {
+      "name": "zero console errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "zero page errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "zero failed requests",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "zero HTTP errors",
+      "ok": true,
+      "detail": "[]"
+    }
+  ],
+  "errors": [],
+  "httpErrors": [],
+  "failedRequests": [],
+  "sw": {
+    "scriptURL": "https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/sw.js",
+    "keys": [
+      "passshift-offline-v1",
+      "passshift-tunnel-v1"
+    ],
+    "cached": [
+      "/offline.html",
+      "/offline-shell.js",
+      "/offline.css",
+      "/pass.svg",
+      "/manifest.webmanifest",
+      "/pass-192.png",
+      "/pass-512.png"
+    ]
+  }
+}

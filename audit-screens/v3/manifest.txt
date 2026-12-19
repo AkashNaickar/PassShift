@@ -1,0 +1,32 @@
+PassShift 100X UI Audit v3 - Capture Summary
+Timestamp: 2026-12-19T11:25:34.941Z
+URL: http://127.0.0.1:4330/
+PDF: D:\Projekt\WinterHacks\audit-screens\passshift-ui-audit-v3.pdf
+Captured PNGs: 23
+Errors: none
+Mobile horizontal overflow: NO
+
+Pages (exact PDF order):
+  01 | Desktop 1440px | Live Forecast Tomorrow (HOLD) — Above the Fold | 01-desktop-live-above-fold.png | 2880x1800 | viewport
+  02 | Desktop 1440px | Live Forecast — Full Page | 02-desktop-live-full-page.png | 2880x2756 | fullPage
+  03 | Desktop 1440px | Audit & Proof Drawer — Receipt, Changes & Expedition Log | 03-desktop-audit-proof-drawer.png | 2880x1800 | viewport
+  04 | Desktop 1440px | Bluebird Clear Scenario — Hero, Risk Board & 48h/36h Trend | 04-desktop-bluebird-clear-full-page.png | 2880x3030 | fullPage
+  05 | Desktop 1440px | Black Ice Morning — 2WD Hatchback NO-GO at 0 cm Snow (+ Clearance Equivalents) | 05-desktop-black-ice-hatchback.png | 2880x1800 | viewport
+  06 | Desktop 1440px | Forecast Whipsaw — 4×4 + Chains Hero, Risk Board & Trend | 06-desktop-whipsaw-full-page.png | 2880x3192 | fullPage
+  07 | Desktop 1440px | Trip Simulator — Return-Trip Trap & Safe Turn-Back Control | 07-desktop-trip-simulator-trap.png | 2880x1800 | viewport
+  08 | Desktop 1440px | Emergency & Field Sheet — Verified Contacts, GPS Copy, Fuel Warning & SOS Template | 08-desktop-emergency-sheet.png | 2880x1800 | viewport
+  09 | Desktop 1440px | Corridor Map & Elevation Profile — Synced Freezing Level + Reported Hazard Pin | 09-desktop-corridor-map.png | 2240x1698 | element:.corridorMapPanel
+  10 | Desktop 1440px | Snow & Visibility Lens — +16h Heavy Snow, Whiteout HUD & Packed Snow Surface | 10-desktop-snow-lens.png | 2240x1224 | element:.snowLens
+  11 | Desktop 1440px | Bilingual Copilot Drawer — Deterministic Rules ✓ | Numbers Verified ✓ + State Mutation | 11-desktop-copilot-drawer.png | 2880x1800 | viewport
+  12 | Desktop 1440px | Field Sensor (BLE) — Simulated 1 Hz Stream, Model Lag Delta & Local Squall Alert | 12-desktop-field-sensor.png | 2240x1096 | element:.fieldSensor
+  13 | Desktop 1440px | System Details — AWS Architecture & FinOps Walkthrough, Health Strip & Cost Estimate | 13-desktop-architecture-finops.png | 2240x2518 | element:.archFinOps
+  14 | Mobile 390px | Live Forecast Tomorrow (HOLD) — Above the Fold | 14-mobile-live-above-fold.png | 780x1688 | viewport | overflow=false
+  15 | Mobile 390px | Live Forecast — Full Mobile Vertical Scroll | 15-mobile-live-full-page.png | 780x3512 | fullPage | overflow=false
+  16 | Mobile 390px | Forecast Whipsaw — Hero, Vehicle Selector & Checkpoints | 16-mobile-scenario-hero.png | 780x1688 | viewport | overflow=false
+  17 | Mobile 390px | Trip Simulator — Return-Trip Trap Banner & Controls | 17-mobile-trip-simulator-trap.png | 780x1688 | viewport | overflow=false
+  18 | Mobile 390px | Emergency & Field Sheet — Mobile Bottom Sheet | 18-mobile-emergency-sheet.png | 780x1688 | viewport | overflow=false
+  19 | Mobile 390px | Corridor Map & Elevation Profile — Full Mobile Panel | 19-mobile-corridor-map.png | 732x1802 | element:.corridorMapPanel | overflow=false
+  20 | Mobile 390px | Snow & Visibility Lens — +16h Whiteout Canvas & HUD | 20-mobile-snow-lens.png | 732x1500 | element:.snowLens | overflow=false
+  21 | Mobile 390px | Bilingual Copilot — Bottom Sheet, Verified & State Mutation | 21-mobile-copilot-drawer.png | 780x1688 | viewport | overflow=false
+  22 | Mobile 390px | Field Sensor — Simulated Stream & Local Squall Alert | 22-mobile-field-sensor.png | 732x2048 | element:.fieldSensor | overflow=false
+  23 | Mobile 390px | System Details — Architecture, Health Strip & Cost Table | 23-mobile-architecture-finops.png | 732x3572 | element:.archFinOps | overflow=false

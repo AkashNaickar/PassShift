@@ -77,12 +77,12 @@ export function parseProfile(value: unknown): ProfileData {
     changes: list(value.changes, (item): item is ProfileChange => record(item) && str(item.id) && str(item.tripId) && str(item.message) && timestamp(item.at))
   };
 }
-export function readGuest(storage: Pick<Storage,"getItem">): ProfileData {
-  try { return parseProfile(JSON.parse(storage.getItem(guestKey) ?? "null")); }
+export function readGuest(storage: Pick<Storage,"getItem">, key=guestKey): ProfileData {
+  try { return parseProfile(JSON.parse(storage.getItem(key) ?? "null")); }
   catch { return emptyProfile(); }
 }
-export function writeGuest(storage: Pick<Storage,"setItem">, data: ProfileData): boolean {
-  try { storage.setItem(guestKey, JSON.stringify(data)); return true; }
+export function writeGuest(storage: Pick<Storage,"setItem">, data: ProfileData, key=guestKey): boolean {
+  try { storage.setItem(key, JSON.stringify(data)); return true; }
   catch { return false; }
 }
 export function tripId(s: TripSelection) {

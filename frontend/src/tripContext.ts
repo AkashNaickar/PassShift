@@ -19,7 +19,12 @@ export interface TripSelection {
 // useCorridor(initial?) and select(mode, requested?) accept the requested live
 // date/slot. A normal mode switch leaves them unset so the forecast picks an
 // upcoming default. A resumed plan keeps its original slot for revalidation.
-export type CorridorSelection = Partial<Pick<TripSelection,"mode"|"date"|"slot"|"vehicle">>;
+// autoDay is set by initialTrip and applySelection: implicit defaults and stored
+// preferences resolve to the earliest verified day with an upcoming window, while
+// explicit shared links and saved-trip resumes preserve their exact date.
+export type CorridorSelection = Partial<Pick<TripSelection,"mode"|"date"|"slot"|"vehicle">> & {
+  autoDay?: boolean;
+};
 
 // Named export useProfile() owns account state, guest storage, auth and sync.
 // Its return type is the single source for profile, trips and alert actions.

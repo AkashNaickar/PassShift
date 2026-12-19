@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Car, Copy, Snowflake, Truck, Play, Pause } from "lucide-react";
 import { canPlan, names, readiness, windows, type Lang } from "@passshift/shared/driver";
 import { evaluateCorridorForVehicle } from "@passshift/shared/traveler";
@@ -7,6 +7,9 @@ import type { Journey } from "./journey";
 import type { Corridor } from "./useCorridor";
 import type { TripContext } from "./tripContext";
 import { driverContent } from "./driverContent";
+import { CorridorSignalStrip } from "./InstrumentViews";
+import { activeClauseIndex, scriptClauses } from "./instruments";
+import { readTunnelCache, storeTunnelCache, type TunnelCacheState } from "./tunnelCache";
 import "./driver.css";
 
 export function useBrief(model: Corridor, trip: Journey, preview:boolean, context?: TripContext) {
@@ -19,6 +22,9 @@ export function useBrief(model: Corridor, trip: Journey, preview:boolean, contex
   const [toast,setToast] = useState("");
   const [progress,setProgress] = useState(0);
   const [localLanguage, setLocalLanguage] = useState<Lang>("en");
+  const [tunnel,setTunnel] = useState<TunnelCacheState | "checking">("checking");
+  const [tunnelPending,setTunnelPending] = useState(false);
+  const [tunnelError,setTunnelError] = useState("");
   const language = context?.profile.preferences.language ?? localLanguage;
   const selection = context?.selection;
   const returnHead = selection?.returnDate === head?.windowDate ? model.published :
@@ -30,6 +36,23 @@ export function useBrief(model: Corridor, trip: Journey, preview:boolean, contex
     "Audio is unavailable for this itinerary. Read the written brief.";
   const audioDisabled = disabled || !content?.audioSupported;
   const active = useRef(0);
+  const canTunnel = !!head && !!content?.available && content.audioSupported;
+  const tunnelMode = head?.mode;
+  const tunnelRun = head?.runTimeUtc;
+  const tunnelDate = head?.windowDate;
+  useEffect(()=>{
+    let alive = true;
+    if (!canTunnel || !tunnelMode || !tunnelRun || !tunnelDate) {
+      setTunnel("unsupported");
+      setTunnelError("");
+      return;
+    }
+    setTunnel("checking");
+    setTunnelError("");
+    void readTunnelCache({mode:tunnelMode,runTimeUtc:tunnelRun,windowDate:tunnelDate,slot,vehicle,lang:language})
+      .then(state=>{ if (alive) setTunnel(state); });
+    return ()=>{ alive = false; };
+  },[canTunnel,tunnelMode,tunnelRun,tunnelDate,slot,vehicle,language]);
   useEffect(()=>{
     active.current++;
     const element = player.current;
@@ -87,8 +110,38 @@ export function useBrief(model: Corridor, trip: Journey, preview:boolean, contex
     } catch { if (active.current === id) setToast(hi ? "कॉपी विफल। पाठ चुनकर कॉपी करें।" : "Clipboard blocked. Select and copy the preview manually."); }
     setTimeout(()=>{ if (active.current === id) setToast(""); },2700);
   }
+  async function cacheTunnelBrief() {
+    if (!head || !content || tunnelPending || !canTunnel || model.busy || elapsed) return;
+    if (!canPlan(head, Date.now(), head.isStale)) {
+      setTunnelError("Audio cache is available for an upcoming crossing window.");
+      return;
+    }
+    const id = active.current;
+    setTunnelPending(true);
+    setTunnelError("");
+    try {
+      const data = await audio(head, windows[slot]!.id, language, vehicle, session, model.dated);
+      if (active.current !== id) return;
+      if (data.scriptText !== content.canonicalScript) throw new Error("Brief changed");
+      const snapshot = {
+        cachedAt: new Date().toISOString(), mode: head.mode, runTimeUtc: head.runTimeUtc,
+        windowDate: head.windowDate, slot, vehicle, language, script: content.script, share: content.share,
+        decisionDigest: head.windows[slot]?.decisionDigest ?? head.decisionDigest
+      };
+      const state = await storeTunnelCache({mode:head.mode,runTimeUtc:head.runTimeUtc,windowDate:head.windowDate,
+        slot,vehicle,lang:language}, snapshot, data.audioUrl);
+      if (active.current !== id) return;
+      setTunnel(state);
+      if (state !== "ready") setTunnelError("Offline cache is unavailable in this browser.");
+    } catch {
+      if (active.current === id) setTunnelError("Unable to cache this brief for the tunnel. Try again.");
+    } finally {
+      if (active.current === id) setTunnelPending(false);
+    }
+  }
   return { reversed:trip.reversed, record, player, playing, setPlaying, progress, setProgress, language, setLanguage, message, pending, listen, copy, toast, elapsed, vehicle, baseline:model.baseline,
-    disabled, audioDisabled, audioUnavailable, content, cache: record ? record.cacheHit ? "HIT" : "MISS" : "" };
+    disabled, audioDisabled, audioUnavailable, content, cache: record ? record.cacheHit ? "HIT" : "MISS" : "",
+    tunnel, tunnelPending, tunnelError, canTunnel, cacheTunnelBrief };
 }
 type Brief = ReturnType<typeof useBrief>;
 function Equalizer() {
@@ -150,6 +203,9 @@ export function Driver({head,brief}:{head:Head;brief:Brief}) {
   const guide = readiness(base);
   const gustCheckpoint = names[base.checkpoints.findIndex(point=>point.gustKmh===guide.gust)];
   const two = evaluateCorridorForVehicle(base,"2WD");
+  const clauses = brief.content ? scriptClauses(brief.content.script) : [];
+  const clauseLengths = clauses.map(clause=>clause.length);
+  const activeClause = brief.playing && brief.record ? activeClauseIndex(clauseLengths,brief.progress) : -1;
   return <section className="panel driver" data-compact={compact}>
     <div className="driverHeading"><div><h2>{hi ? "यात्रा की जानकारी" : "Driver brief"}</h2>
       <p>{brief.content?.route} · {head.windowDate} · {windows[head.slot]!.time} IST · {brief.vehicle}</p></div>
@@ -157,10 +213,12 @@ export function Driver({head,brief}:{head:Head;brief:Brief}) {
     </div>
     <div className="transcript">
       <b>{hi ? "प्रस्थान से पहले" : "Before departure"} · {brief.language.toUpperCase()} · {brief.content?.signal}</b>
-      <blockquote lang={brief.language}>{brief.content?.script}</blockquote>
+      <blockquote lang={brief.language}>{clauses.map((clause,i)=><Fragment key={i}>{i>0 && " "}<span className={"scriptClause" + (i===activeClause ? " active" : "")}>{clause}</span></Fragment>)}</blockquote>
       {brief.record && <progress className="scriptProgress" aria-label="Audio playback progress" max={1} value={brief.progress}/>}
     </div>
     <Controls brief={brief} full/>
+    <CorridorSignalStrip reversed={brief.reversed} cache={brief.tunnel} caching={brief.tunnelPending} canCache={brief.canTunnel}
+      error={brief.tunnelError} onCache={()=>void brief.cacheTunnelBrief()}/>
     {!compact && <div className="driverComparison">
     <h2>Vehicle readiness</h2>
     <div className="telemetry">

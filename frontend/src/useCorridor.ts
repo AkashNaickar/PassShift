@@ -4,6 +4,7 @@ import type { Mode } from "@passshift/shared";
 import { evaluateCorridorForVehicle, type VehicleProfile } from "@passshift/shared/traveler";
 import { execute, race, read, status, wait, type Execution, type Head, type Input } from "./api";
 import { horizonDates } from "./history";
+import { chooseLiveDay, chooseLiveSlot } from "./liveSelection";
 import type { CorridorSelection } from "./tripContext";
 
 type Action = "play" | "live" | "fault" | "fence" | "race";
@@ -29,6 +30,7 @@ export function useCorridor(initial:CorridorSelection = {}) {
   const [horizon,setHorizon] = useState<(Head|null)[]>([]);
   const [raceStates,setRaceStates] = useState<Execution[]>([]);
   const selecting = useRef(0);
+  const autoDay = useRef(initial.autoDay ?? initial.slot === undefined);
   const dates = horizonDates(age);
   const primaryDate = dates[0]!;
   const horizonDate = useRef(primaryDate);
@@ -58,6 +60,10 @@ export function useCorridor(initial:CorridorSelection = {}) {
     const availableDates = horizonDates(Date.now());
     const requestedDay = next==="LIVE" ? availableDates.indexOf(requested.date ?? "") : 0;
     const nextDay = Math.max(0,requestedDay);
+    // Implicit defaults and stored preferences resolve to an available day. Explicit shared
+    // links (with a slot) and saved-trip resumes set autoDay=false to preserve their selection.
+    const autoLive = next==="LIVE" && (requested.autoDay ?? requested.slot===undefined);
+    if (next==="LIVE") autoDay.current = autoLive;
     const same = retry && next===mode && nextDay===day && head?.windowDate===requested.date;
     setMode(next);
     setDay(nextDay);
@@ -73,28 +79,47 @@ export function useCorridor(initial:CorridorSelection = {}) {
     setTrigger(null);
     setBusy("Loading forecast");
     return guarded(async () => {
-      const selectionDate = availableDates[nextDay]!;
-      let verified:Head|null;
+      let verified: Head | null;
       let isDated = false;
       if (next==="LIVE") {
         horizonDate.current = availableDates[0]!;
         const results = await Promise.allSettled(availableDates.map(date=>read("LIVE",undefined,date)));
         if (request!==selecting.current) return;
         const heads = results.map((result,index)=>result.status==="fulfilled" && result.value?.windowDate===availableDates[index] ? result.value : null);
-        verified = heads[nextDay] ?? null;
-        isDated = !!verified;
-        if (!verified && nextDay===0) {
-          const fallback = await read("LIVE");
-          if (fallback?.windowDate===selectionDate) verified = fallback;
+        let choice = chooseLiveDay(heads,nextDay,autoLive,Date.now());
+        if (!choice.head && choice.day===0) {
+          const fallback = await read("LIVE").catch(()=>null);
+          if (fallback?.windowDate===availableDates[0]) {
+            heads[0]=fallback;
+            choice = chooseLiveDay(heads,nextDay,autoLive,Date.now());
+          }
         }
         if (request!==selecting.current) return;
-        if (!verified && results[nextDay]?.status==="rejected") {
-          heads[nextDay]=same ? head : null;
+        verified = choice.head;
+        const targetDay = choice.day;
+        isDated = !!verified;
+        const rejected = results[targetDay];
+        if (!verified && rejected?.status==="rejected") {
+          heads[targetDay]=same ? head : null;
           setHorizon(heads);
-          throw results[nextDay].reason;
+          setDay(targetDay);
+          throw rejected.reason;
         }
-        heads[nextDay]=verified;
+        heads[targetDay]=verified;
         setHorizon(heads);
+        setDay(targetDay);
+        if (verified) {
+          const requestedSlot = requestedDay>=0 && !choice.substituted ? requested.slot : undefined;
+          setDated(isDated);
+          setHead(verified);
+          changeSlot(chooseLiveSlot(verified,requestedSlot,autoLive,Date.now()));
+          const evidence=await status(verified.executionArn);
+          if (request===selecting.current) {
+            setPublication(evidence);
+            if (requestedDay<0 && requested.date) setNotice("Saved date is outside the forecast horizon. Review the available forecast.");
+          }
+          return;
+        }
       } else {
         verified = await read(next,retry ? session : undefined);
       }
@@ -109,15 +134,16 @@ export function useCorridor(initial:CorridorSelection = {}) {
         setPublication(null);
         setError("No verified forecast is available for this date. Retry the forecast request.");
       }
-      if (next==="LIVE" && requestedDay<0 && requested.date) setNotice("Saved date is outside the forecast horizon. Review today's crossing.");
+      if (next==="LIVE" && requestedDay<0 && requested.date) setNotice("Saved date is outside the forecast horizon. Review the available forecast.");
     }, request);
   }
 
   function selectDay(index:number) {
     if (busy || mode!=="LIVE" || index===day || !dates[index]) return;
     const request=++selecting.current;
+    autoDay.current=false;
+    const requestedSlot=slot;
     setDay(index);
-    changeSlot(0);
     setTrigger(null);
     setPublication(null);
     setHead(null);
@@ -140,7 +166,7 @@ export function useCorridor(initial:CorridorSelection = {}) {
       setHead(current);
       setHorizon(heads=>dates.map((_,i)=>i===index ? current : heads[i] ?? null));
       if (current) {
-        changeSlot(selectionSlot(current));
+        changeSlot(selectionSlot(current,requestedSlot));
         const evidence=await status(current.executionArn);
         if (request===selecting.current) setPublication(evidence);
       } else setError("No verified forecast is available for this date. Retry the forecast request.");
@@ -149,7 +175,7 @@ export function useCorridor(initial:CorridorSelection = {}) {
 
   function retry() {
     const date=mode==="LIVE" ? dates[day] : head?.windowDate;
-    if (!busy) return select(mode,{...(date ? {date} : {}),slot},true);
+    if (!busy) return select(mode,{...(date ? {date} : {}),slot,autoDay:autoDay.current},true);
   }
 
   useEffect(() => {

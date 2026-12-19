@@ -18,10 +18,15 @@ export interface Head extends WindowDecision {
   s3RawKey: string;
   s3DiffKey: string;
 }
+export interface StepTiming {
+  name: string;
+  durationMs: number;
+}
 export interface Execution {
   executionArn: string;
   status: string;
   steps: string[];
+  stepTimings?: StepTiming[];
   failures?: string[];
   output: { status: string; errorCode?: string; attemptedRunTimeUtc?: string; currentRunTimeUtc?: string } | null;
 }
@@ -85,8 +90,16 @@ export async function verifyArchive(head:Head, active:WindowDecision, replayId?:
     archive === active.decisionDigest && archiveInput === inputDigest && localInput === active.inputDigest};
 }
 
+export interface WatchResult {
+  status: string;
+  watchId?: string;
+  source?: string;
+  localFixture?: boolean;
+  emailSent?: boolean;
+  message?: string;
+}
 export function watchWindow(input:{mode:"LIVE"|"REPLAY";date:string;window:string;preDeparture:true;channel:"test"|"email";email?:string;replayId?:string}) {
-  return call<{status:string;watchId?:string}>("watches",input);
+  return call<WatchResult>("watches",input);
 }
 
 export async function race(input:Input, progress:(states:Execution[])=>void) {

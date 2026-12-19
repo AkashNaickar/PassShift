@@ -1,0 +1,24 @@
+/* Field sensor charts: two columns on desktop, stacked on narrow screens. */
+.fieldSensor .sensorCharts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.fieldSensor .sensorChartCard {
+  min-width: 0;
+}
+
+.fieldSensor .sensorChart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 980px) {
+  .fieldSensor .sensorCharts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

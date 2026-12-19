@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { windowPhase, windows } from "@passshift/shared/driver";
+import { evaluateCorridorForVehicle } from "@passshift/shared/traveler";
 import { Modal } from "./Details";
 import { watchWindow } from "./api";
 import type { Corridor } from "./useCorridor";
-import { dayLabel, dayRisk, daySignal, phaseLabel } from "./corridorPresentation";
+import { dayLabel, phaseLabel } from "./corridorPresentation";
 import "./crossing-controls.css";
+
+function slotSignal(
+  day: {isStale?:boolean;mode?:string} | null | undefined,
+  leg: Parameters<typeof evaluateCorridorForVehicle>[0] | null | undefined,
+  phase: ReturnType<typeof windowPhase> | undefined,
+  vehicle: Parameters<typeof evaluateCorridorForVehicle>[1]
+) {
+  if (day?.isStale) return "STALE";
+  if (!leg) return "NONE";
+  if (day?.mode === "LIVE" && (phase === "STARTED" || phase === "ENDED")) return "REVIEW";
+  return evaluateCorridorForVehicle(leg, vehicle).signal;
+}
 
 export function WindowPicker({model,choose,lang="en"}:{model:Corridor;choose:(slot:number)=>void;lang?:"en"|"hi"}) {
   const [open,setOpen] = useState(false);
@@ -13,7 +26,8 @@ export function WindowPicker({model,choose,lang="en"}:{model:Corridor;choose:(sl
   const control = useRef<HTMLButtonElement>(null);
   const {slot, playingRuns, head, choices} = model;
   const disabled=playingRuns || !!model.busy || !head;
-  const selectedTime=head ? windows[slot]!.time+" IST" : lang==="hi" ? "समय अनुपलब्ध" : "Window unavailable";
+  const selectedTime=head ? windows[slot]!.time : lang==="hi" ? "समय अनुपलब्ध" : "Window unavailable";
+  const selectedLabel=head ? selectedTime+" IST" : selectedTime;
   useEffect(()=>{ if (disabled) setOpen(false); },[disabled]);
   useEffect(()=>{
     if (!open) return;
@@ -30,12 +44,12 @@ export function WindowPicker({model,choose,lang="en"}:{model:Corridor;choose:(sl
     control.current?.focus();
   }
   return <div className="windowStepper" data-slot={slot}>
-    <button aria-label="Previous crossing window" disabled={disabled || slot===0} onClick={()=>choose(slot-1)}>‹</button>
-    <button ref={control} aria-label={"Crossing window, "+selectedTime} aria-expanded={open} aria-haspopup="listbox"
+    <button aria-label="Previous crossing window" disabled={disabled || slot===0} onClick={()=>choose(slot-1)}><span aria-hidden="true">‹</span></button>
+    <button ref={control} aria-label={"Crossing window, "+selectedLabel} aria-expanded={open} aria-haspopup="listbox"
       aria-controls={open ? "window-options" : undefined} disabled={disabled} onClick={()=>setOpen(!open)}>
-      {selectedTime} <ChevronDown size={16} aria-hidden="true"/>
+      <span className="windowTime">{selectedTime}</span>{head && <span className="windowIst"> IST</span>} <ChevronDown size={16} aria-hidden="true"/>
     </button>
-    <button aria-label="Next crossing window" disabled={disabled || slot===windows.length-1} onClick={()=>choose(slot+1)}>›</button>
+    <button aria-label="Next crossing window" disabled={disabled || slot===windows.length-1} onClick={()=>choose(slot+1)}><span aria-hidden="true">›</span></button>
     {open && <div ref={popup} id="window-options" className="windowOptions" role="listbox" aria-label="Crossing windows"
       onBlur={event=>{ if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget!==control.current) setOpen(false); }}
       onKeyDown={event=>{
@@ -49,12 +63,14 @@ export function WindowPicker({model,choose,lang="en"}:{model:Corridor;choose:(sl
         }
       }}>
       {windows.map((window,index)=>{ const forecast=head?.windows[index];
-        const phase=forecast && phaseLabel(windowPhase(forecast,model.now),lang);
+        const rawPhase=forecast ? windowPhase(forecast,model.now) : undefined;
+        const phase=rawPhase && phaseLabel(rawPhase,lang);
+        const signal=slotSignal(head,forecast,rawPhase,model.vehicle);
         return <button key={window.id} type="button" role="option" aria-selected={index===slot} tabIndex={-1}
         onClick={()=>{choose(index);close();}}>
         <span aria-hidden="true">{["◒","◐","☀","◓"][index]}</span><span>{window.time} IST</span>
-        {head?.windows[index] && <><i className="statusDot" data-signal={head.isStale ? undefined : head.windows[index]!.signal}
-          aria-hidden="true"/><span className="windowRisk">{head.isStale ? "Stale" : head.windows[index]!.signal}</span></>}
+        {forecast && <><i className="statusDot" data-signal={signal==="STALE" ? undefined : signal}
+          aria-hidden="true"/><span className="windowRisk">{signal==="STALE" ? "Stale" : signal}</span></>}
         {phase && <span className="windowPhase">{phase}</span>}
         {index===choices?.history && <small>Best</small>}
       </button>; })}
@@ -62,19 +78,36 @@ export function WindowPicker({model,choose,lang="en"}:{model:Corridor;choose:(sl
   </div>;
 }
 
-export function Horizon({model,lang="en"}:{model:Corridor;lang?:"en"|"hi"}) {
-  return <div className="datePills forecastDates" role="group" aria-label="Live forecast dates">
-    {model.dates.map((date,index)=>{
-      const forecast = model.horizon[index];
-      const {name,calendar}=dayLabel(date,index,lang);
-      const risk=dayRisk(forecast,model.vehicle,lang);
-      const riskState=daySignal(forecast,model.vehicle);
-      return <button key={date} title={date} disabled={!!model.busy} aria-pressed={model.day===index} data-risk={riskState} onClick={()=>model.selectDay(index)}>
-        <span className="dateName">{name} <span>{calendar}</span></span>
-        <span className="dateRisk">{risk}</span>
-      </button>;
-    })}
-  </div>;
+export function Horizon({model,previewSignal,lang="en"}:{model:Corridor;previewSignal?:string|undefined;lang?:"en"|"hi"}) {
+  const selectedWindow = windows[model.slot];
+  return <section className="threeDayStrip" aria-label="3-day forecast switcher">
+    <div className="datePills forecastDates" role="group" aria-label="Live forecast dates">
+      {model.dates.map((date,index)=>{
+        const forecast = model.horizon[index];
+        const {name,calendar}=dayLabel(date,index,lang);
+        const leg = forecast?.windows[model.slot];
+        const phase = forecast && leg ? windowPhase({ ...leg, mode: forecast.mode, windowDate: forecast.windowDate }, model.now) : undefined;
+        const activePreview = index===model.day && previewSignal;
+        const signal = activePreview ? previewSignal : slotSignal(forecast,leg,phase,model.vehicle);
+        const status = signal==="NONE" ? (lang==="hi" ? "अनुपलब्ध" : "Unavailable")
+          : signal==="STALE" ? (lang==="hi" ? "पुराना" : "Stale") : signal;
+        const peak = forecast ? Math.max(...forecast.windows.map(window=>window.metrics.maxPortalSnowfallCm)) : null;
+        const peakLabel = activePreview ? "Past forecast" : peak !== null ? `Day high ${peak.toFixed(2)} cm` : "No data";
+        return <button key={date} type="button" className="dayCard" title={`${name} ${calendar} · selected ${selectedWindow?.time ?? "window"}: ${status} · ${peakLabel}`}
+          disabled={!!model.busy} aria-pressed={model.day===index} data-risk={signal}
+          aria-label={`${name} ${calendar} · selected ${selectedWindow?.time ?? "window"} window: ${status} · ${peakLabel}`}
+          onClick={()=>model.selectDay(index)}>
+          <span className="dayCardLeft">
+            <b className="dayCardName">{name}</b><span className="dayCardDate">{calendar}</span>
+          </span>
+          <span className="dayCardRight">
+            <span className="dayCardStatus"><i aria-hidden="true"/>{status}</span>
+            <small>{peakLabel}</small>
+          </span>
+        </button>;
+      })}
+    </div>
+  </section>;
 }
 
 export function ShortcutHelp({close}:{close:()=>void}) {
@@ -99,9 +132,17 @@ export function Watch({model,close}:{model:Corridor;close:()=>void}) {
       setPending(true);
       setState("");
       try {
-        await watchWindow({mode:replay ? "REPLAY" : "LIVE",date:model.head.windowDate,window:windows[model.slot]!.id,
+        const result = await watchWindow({mode:replay ? "REPLAY" : "LIVE",date:model.head.windowDate,window:windows[model.slot]!.id,
           preDeparture:true,channel:replay ? "test" : "email",...(replay ? {replayId:model.session!} : {email})});
-        setState(replay ? "Replay watch registered in the test sink." : "Watch registered. Confirm the Amazon SNS subscription from your inbox.");
+        setState(replay
+          ? "Replay watch registered in the test sink."
+          : result.localFixture || result.source === "LOCAL_FIXTURE"
+            ? "Local fixture: watch request recorded. No email or SNS confirmation was sent."
+            : result.status === "TEST_SINK"
+              ? "Watch request captured in the test sink. No email was sent."
+              : result.status === "CONFIRMATION_REQUIRED"
+                ? "Watch registered. Confirm the Amazon SNS subscription from your inbox."
+                : "Watch registered. Check your inbox for confirmation from Amazon SNS.");
       } catch (error) {
         setState(error instanceof Error ? error.message : "Unable to register the watch.");
       } finally { setPending(false); }

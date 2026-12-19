@@ -26,6 +26,12 @@ export function dayRisk(head:Head|null|undefined,vehicle:VehicleProfile,lang:Lan
   return (lang==="hi" ? "दिन का जोखिम: " : "Day risk: ")+worst;
 }
 
+export function dayRiskShort(head:Head|null|undefined,vehicle:VehicleProfile,lang:Language) {
+  if (!head?.windows.length) return lang==="hi" ? "अनुपलब्ध" : "Unavailable";
+  if (head.isStale) return lang==="hi" ? "पुराना" : "Stale";
+  return daySignal(head,vehicle);
+}
+
 export function phaseLabel(phase:string,lang:Language) {
   if (phase==="STARTED") return lang==="hi" ? "शुरू" : "Started";
   if (phase==="ENDED") return lang==="hi" ? "समाप्त" : "Ended";

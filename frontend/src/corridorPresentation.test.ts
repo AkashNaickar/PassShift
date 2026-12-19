@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { windowPhase } from "@passshift/shared/driver";
-import { dayLabel, dayRisk, daySignal, phaseLabel } from "./corridorPresentation";
+import { dayLabel, dayRisk, dayRiskShort, daySignal, phaseLabel } from "./corridorPresentation";
 
 describe("crossing control presentation",()=>{
   it("shows calendar dates and tomorrow separately",()=>{
@@ -15,6 +15,8 @@ describe("crossing control presentation",()=>{
   });
   it("keeps stale days distinct from risk verdicts",()=>{
     expect(daySignal({isStale:true,windows:[{}]} as never,"2WD")).toBe("STALE");
+    expect(dayRiskShort({isStale:true,windows:[{}]} as never,"2WD","en")).toBe("Stale");
+    expect(dayRiskShort(null,"4X4","en")).toBe("Unavailable");
   });
   it("labels window boundaries consistently with the planning rules",()=>{
     const crossing={mode:"LIVE" as const,windowDate:"2026-12-20",slot:0};
