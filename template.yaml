@@ -514,8 +514,8 @@ Resources:
         AllowMethods: [GET, POST, OPTIONS]
         MaxAge: 600
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 10
-        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
       RouteSettings:
         'POST /api/copilot':
           ThrottlingBurstLimit: 2
