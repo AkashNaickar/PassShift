@@ -22,6 +22,15 @@ Parameters:
     Default: 'false'
     AllowedValues: ['true', 'false']
     Description: Opt in to Bedrock phrasing. Deterministic templates are always used when false or unavailable.
+  EnableGroq:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Opt in to Groq phrasing. Deterministic templates are always used when false or unavailable.
+  GroqModelId:
+    Type: String
+    Default: 'openai/gpt-oss-20b'
+    Description: Groq chat completions model ID for optional copilot phrasing.
   BedrockModelId:
     Type: String
     Default: ''
@@ -730,6 +739,8 @@ Resources:
           BUCKET_NAME: !Ref ForecastBucket
           WATCH_TOPIC_ARN: !Ref WatchTopic
           ENABLE_BEDROCK: !Ref EnableBedrock
+          ENABLE_GROQ: !Ref EnableGroq
+          GROQ_MODEL_ID: !Ref GroqModelId
           ENABLE_COPILOT_AUDIO: !Ref EnableCopilotAudio
           SSM_PARAM_PREFIX: /passshift/prod/
           BEDROCK_MODEL_ID: !Ref BedrockModelId

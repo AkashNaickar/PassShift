@@ -240,6 +240,17 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "auto" });
   }, [messages, pending]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, setOpen]);
+
   useEffect(() => () => {
     try { recognitionRef.current?.stop(); } catch { /* ignore */ }
     audioRef.current?.pause();
@@ -350,23 +361,24 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
     </button>
     <aside id="copilot-drawer" className="copilotDrawer" aria-label="Bilingual voice copilot" hidden={!open}>
       <header className="copilotHead">
-        <div>
+        <div className="copilotHeadTitle">
           <h2><Bot size={17} aria-hidden="true"/>PassShift Copilot</h2>
-          <p>Source · <b>{activeLabel}</b></p>
         </div>
         <div className="copilotHeadActions">
           <div className="copilotLang" role="group" aria-label="Copilot response language">
             <button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
             <button type="button" aria-pressed={language === "hi"} onClick={() => setLanguage("hi")}>हिन्दी</button>
           </div>
-          <button type="button" className="copilotClose" aria-label="Close copilot drawer" onClick={() => setOpen(false)}><X size={18}/></button>
+          <button type="button" className="copilotClose" aria-label="Close Copilot" title="Close Copilot" onClick={() => setOpen(false)}><X size={18}/></button>
         </div>
       </header>
-      <div className="copilotSamples" aria-label="Sample prompts">
-        {SAMPLE_PROMPTS.map(sample => <button key={sample.label} type="button" disabled={pending}
-          onClick={() => void send(sample.text)}>{sample.label}</button>)}
-      </div>
-      <div className="copilotLog" ref={logRef} aria-live="polite">
+      <div className="copilotBody copilotLog" ref={logRef} aria-live="polite">
+        <p className="copilotSourceLine">Source · <b>{activeLabel}</b></p>
+        <div className="copilotSamples" aria-label="Sample prompts">
+          {SAMPLE_PROMPTS.map(sample => <button key={sample.label} type="button" disabled={pending}
+            onClick={() => void send(sample.text)}>{sample.label}</button>)}
+        </div>
+        <div className="copilotMessages">
         {messages.length === 0 && <div className="copilotWelcome">
           <b>Ask about a crossing, the best window, or report a hazard.</b>
           <p>Uses {activeLabel}. Type or speak in English, Hindi or Hinglish.</p>
@@ -410,6 +422,7 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
           </div>;
         })}
         {pending && <div className="copilotMsg assistant pending" role="status"><LoaderCircle className="spin" size={15} aria-hidden="true"/> Checking forecast…</div>}
+        </div>
       </div>
       {notice && <p className="copilotNotice" role="status">{notice}</p>}
       <form className="copilotForm" onSubmit={onSubmit}>

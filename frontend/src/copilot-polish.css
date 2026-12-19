@@ -1,5 +1,87 @@
 /* PassShift local polish: compact Copilot answers, native Trace, mode fit and mobile hero actions. */
 
+/* Copilot drawer shell: viewport-safe fixed panel above dashboard chrome. */
+#copilot-drawer.copilotDrawer {
+  position: fixed;
+  right: 20px;
+  bottom: 76px;
+  top: auto;
+  left: auto;
+  z-index: 9999;
+  width: min(400px, calc(100vw - 32px));
+  height: min(560px, calc(100dvh - 112px));
+  max-height: calc(100dvh - 112px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  overflow: hidden;
+  pointer-events: auto;
+  box-sizing: border-box;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow: 0 24px 60px rgba(12, 22, 38, 0.22);
+}
+#copilot-drawer.copilotDrawer[hidden] { display: none; }
+#copilot-drawer .copilotHead {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+#copilot-drawer .copilotHeadTitle { min-width: 0; }
+#copilot-drawer .copilotHeadActions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+#copilot-drawer .copilotClose { flex: none; display: grid; place-items: center; }
+#copilot-drawer .copilotBody,
+#copilot-drawer .copilotLog {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-content: normal;
+  gap: 8px;
+}
+#copilot-drawer .copilotSourceLine {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--ps-muted, #5c7288);
+  font-size: 11px;
+  line-height: 1.35;
+}
+#copilot-drawer .copilotSourceLine b { color: var(--ps-secondary, #24425c); font-weight: 600; }
+#copilot-drawer .copilotSamples { flex: 0 0 auto; }
+#copilot-drawer .copilotMessages {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+#copilot-drawer .copilotNotice { flex: 0 0 auto; }
+#copilot-drawer .copilotForm {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+}
+@media (max-width: 640px) {
+  #copilot-drawer.copilotDrawer {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    top: auto;
+    bottom: 72px;
+    height: min(520px, calc(100dvh - 96px));
+    max-height: calc(100dvh - 96px);
+  }
+}
+
 .copilotDrawer .copilotMsg.assistant { min-width: 0; }
 
 .copilotDrawer .copilotProvenance {

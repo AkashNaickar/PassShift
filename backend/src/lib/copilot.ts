@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
+import { GetParameterCommand } from "@aws-sdk/client-ssm";
 import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -14,6 +15,7 @@ import { emitMetric, env, log } from "./logger";
 import { enforceCooldown } from "./cooldown";
 import { killSwitchEnabled } from "./killSwitches";
 import { consumeCopilotBudget, recordCopilotTokens } from "./budget";
+import { ssm } from "./systemHealth";
 
 const bedrock = new BedrockRuntimeClient({});
 const polly = new PollyClient({});
@@ -143,6 +145,72 @@ export const phraseCopilotWithBedrock: BedrockPhraser = async (groundTruth, lang
   }
 };
 
+const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_API_KEY_PARAMETER = "/passshift/prod/GROQ_API_KEY";
+let groqApiKeyCache: { value: string | null; expiresAt: number } = { value: null, expiresAt: 0 };
+
+async function getGroqApiKey(): Promise<string | null> {
+  const now = Date.now();
+  if (groqApiKeyCache.expiresAt > now) return groqApiKeyCache.value;
+  try {
+    const result = await ssm.send(new GetParameterCommand({
+      Name: GROQ_API_KEY_PARAMETER,
+      WithDecryption: true
+    }));
+    const value = result.Parameter?.Value?.trim() || null;
+    groqApiKeyCache = { value, expiresAt: now + 60_000 };
+    return value;
+  } catch {
+    groqApiKeyCache = { value: null, expiresAt: now + 60_000 };
+    return null;
+  }
+}
+
+export const phraseCopilotWithGroq: BedrockPhraser = async (groundTruth, language, question) => {
+  if (process.env.ENABLE_GROQ !== "true") return null;
+  const apiKey = await getGroqApiKey();
+  if (!apiKey) return null;
+  try {
+    const response = await fetch(GROQ_CHAT_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model: process.env.GROQ_MODEL_ID || "openai/gpt-oss-20b",
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: JSON.stringify({ language, question, groundTruth }) }
+        ],
+        reasoning_effort: "low",
+        include_reasoning: false,
+        temperature: 0.2,
+        max_completion_tokens: 600,
+        stream: false
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) return null;
+    const data = await response.json() as {
+      choices?: { message?: { content?: unknown } }[];
+      usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
+    };
+    const rawContent = data.choices?.[0]?.message?.content;
+    const content = typeof rawContent === "string" ? rawContent.trim() : "";
+    if (!content) return null;
+    const promptRaw = data.usage?.prompt_tokens;
+    const completionRaw = data.usage?.completion_tokens;
+    const promptTokens = typeof promptRaw === "number" && Number.isFinite(promptRaw) ? promptRaw : 0;
+    const completionTokens = typeof completionRaw === "number" && Number.isFinite(completionRaw) ? completionRaw : 0;
+    const tokens = Math.max(0, Math.round(promptTokens + completionTokens));
+    if (tokens > 0) await recordCopilotTokens(tokens);
+    return content;
+  } catch {
+    return null;
+  }
+};
+
 export type CopilotOutcome =
   | { ok: true; response: CopilotResponse }
   | { ok: false; code: number; error: string };
@@ -236,11 +304,18 @@ export async function processCopilotRequest(raw: unknown, options: {
   let source = base.source;
 
   if (budget.allowed) {
-    const phraser = options.bedrockPhraser ?? phraseCopilotWithBedrock;
     const phraseTruth = base.groundTruth.language === "hi"
       ? { ...base.groundTruth, humanEquivalent: hindiClearancePhrase(base.groundTruth) }
       : base.groundTruth;
-    const llmText = await phraser(phraseTruth, base.language, request.query);
+    let llmText: string | null;
+    if (options.bedrockPhraser) {
+      llmText = await options.bedrockPhraser(phraseTruth, base.language, request.query);
+    } else {
+      llmText = await phraseCopilotWithBedrock(phraseTruth, base.language, request.query);
+      if (!llmText && process.env.ENABLE_GROQ === "true") {
+        llmText = await phraseCopilotWithGroq(phraseTruth, base.language, request.query);
+      }
+    }
     if (llmText) {
       const candidate = localizeHindiReply(llmText, base.groundTruth);
       const check = verifyCopilotOutput(candidate, base.groundTruth);
