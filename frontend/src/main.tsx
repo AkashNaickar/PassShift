@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type SetStateAction } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowRight, ArrowRightLeft, ChevronDown, Clock3, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, Cloud, UserRound } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, ChevronDown, Clock3, History, Info, ShieldCheck, TriangleAlert, CalendarClock, ChartSpline, AudioLines, Cloud, UserRound, Snowflake } from "lucide-react";
 import "@fontsource-variable/manrope";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/noto-sans-devanagari";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import { windows, worstCheckpointIndex, revisionPath, names, canPlan } from "@passshift/shared/driver";
 import { displaySignalReason, REPLAY_DATE, type Mode, type VehicleProfile } from "@passshift/shared";
@@ -27,8 +29,34 @@ import "./style.css";
 import "./landscape.css";
 import "./suite.css";
 import "./planner.css";
+import "./winter-theme.css";
 
-const modes = [["LIVE","Live"],["REPLAY","Dec 10 replay"],["WHIPSAW","Dec 7–9 replay"]] as const;
+const snowflakes = [
+  {x:"4%",s:"4px",d:"21s",delay:"-3s",o:".5",drift:"22px"},
+  {x:"11%",s:"2px",d:"16s",delay:"-11s",o:".62",drift:"-16px"},
+  {x:"19%",s:"5px",d:"25s",delay:"-17s",o:".4",drift:"30px"},
+  {x:"27%",s:"3px",d:"18s",delay:"-7s",o:".55",drift:"-22px"},
+  {x:"35%",s:"2px",d:"14s",delay:"-12s",o:".5",drift:"14px"},
+  {x:"43%",s:"4px",d:"22s",delay:"-2s",o:".45",drift:"-26px"},
+  {x:"51%",s:"3px",d:"17s",delay:"-14s",o:".6",drift:"18px"},
+  {x:"59%",s:"5px",d:"26s",delay:"-8s",o:".38",drift:"-30px"},
+  {x:"67%",s:"2px",d:"15s",delay:"-5s",o:".55",drift:"20px"},
+  {x:"74%",s:"4px",d:"23s",delay:"-19s",o:".42",drift:"-14px"},
+  {x:"81%",s:"3px",d:"18s",delay:"-9s",o:".55",drift:"24px"},
+  {x:"88%",s:"2px",d:"14s",delay:"-4s",o:".6",drift:"-18px"},
+  {x:"94%",s:"4px",d:"24s",delay:"-15s",o:".42",drift:"16px"},
+  {x:"98%",s:"3px",d:"19s",delay:"-6s",o:".5",drift:"-22px"},
+] as const;
+
+function Snowfield() {
+  return <div className="snowfield" aria-hidden="true">
+    {snowflakes.map((flake,i)=><i key={i} style={{
+      "--x":flake.x,"--s":flake.s,"--d":flake.d,"--delay":flake.delay,"--o":flake.o,"--drift":flake.drift
+    } as CSSProperties}/>)}
+  </div>;
+}
+
+const modes = [["LIVE","Live"],["REPLAY","Dec 10 replay"],["WHIPSAW","Dec 7-9 replay"]] as const;
 const tabs = [
   ["Overview",ChartSpline],["Windows",CalendarClock],["Driver Brief",AudioLines],["AWS Proof",Cloud]
 ] as const;
@@ -283,8 +311,15 @@ function App() {
     return ()=>window.removeEventListener("keydown",shortcut);
   });
   return <>
+    <Snowfield/>
     <header data-scrolled={scrolled}><div className="wrap relative flex items-center justify-between">
-      <div className="brand flex items-center gap-2"><img src="/pass.svg" width="40" height="34" alt=""/>PassShift</div>
+      <div className="brand flex items-center gap-2"><img src="/pass.svg" width="40" height="34" alt=""/>PassShift
+        <span className="winterBadge" title="Built for WeMakeDevs Winter Hacks 2026" aria-label="Winter Hacks 2026">
+          <Snowflake size={12} aria-hidden="true"/>
+          <span className="winterLong">Winter Hacks ’26</span>
+          <span className="winterShort">WH ’26</span>
+        </span>
+      </div>
       <div className="switch" data-mode={mode} role="group" aria-label="Forecast mode">
         {modes.map(([key,label])=><button key={key} disabled={!!busy} aria-pressed={mode===key}
           onClick={()=>{setComparison(undefined);select(key);}}>{key==="LIVE"? <i className="liveDot" aria-hidden="true"/>: <History size={14}/>}{label}</button>)}
@@ -387,6 +422,7 @@ function App() {
           <span>·</span><a href="https://hplahaulspiti.nic.in/lahaul-spiti-police/" target="_blank" rel="noopener noreferrer">Himachal Police ↗</a>
           <span>·</span><button type="button" onClick={()=>setShortcuts(true)}>Keyboard shortcuts</button></div>
         <div>ECMWF IFS HRES · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Data via Open-Meteo ↗</a></div>
+        <div className="footerWinter"><Snowflake size={11} aria-hidden="true"/>Built for WeMakeDevs Winter Hacks ’26</div>
       </footer>
     </main>}
     {account && <AccountPanel context={context} close={()=>setAccount(false)}/>}

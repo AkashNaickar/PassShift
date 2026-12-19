@@ -14,7 +14,7 @@
 - [TypeScript](https://www.typescriptlang.org/), [Zod](https://zod.dev/), [Vitest](https://vitest.dev/) and [esbuild](https://esbuild.github.io/) for strict types, input validation, automated tests and Lambda bundles.
 - [fast-check](https://fast-check.dev/) for property-based invariant testing of shared forecast and publication logic.
 - [React](https://react.dev/), [Vite](https://vite.dev/), [Tailwind CSS](https://tailwindcss.com/) and [Lucide](https://lucide.dev/) for the interface, styling and icons.
-- [Manrope](https://fontsource.org/fonts/manrope) and [IBM Plex Mono](https://fontsource.org/fonts/ibm-plex-mono), distributed by Fontsource under the SIL Open Font License.
+- [Manrope](https://fontsource.org/fonts/manrope), [IBM Plex Mono](https://fontsource.org/fonts/ibm-plex-mono), [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque) and [Noto Sans Devanagari](https://fontsource.org/fonts/noto-sans-devanagari), distributed by Fontsource under the SIL Open Font License.
 - [ESLint](https://eslint.org/) and [typescript-eslint](https://typescript-eslint.io/) for linting.
 
 ## Open-Source Starter Code / References
