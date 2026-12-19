@@ -1,0 +1,121 @@
+html:has(.entryPage) {scrollbar-gutter:auto}
+.entryPage {
+  position:relative;isolation:isolate;min-height:100dvh;overflow:hidden;
+  display:grid;grid-template-columns:1fr 430px;
+  background:#070D18;color:#f8fafc;
+  font:500 14px/1.5 "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums
+}
+.entryPage * {box-sizing:border-box}
+.welcome-alpine-bg {position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
+.entryStage {
+  padding:44px 56px;display:flex;flex-direction:column;justify-content:space-between;
+  position:relative;z-index:2;min-width:0;row-gap:20px
+}
+.entryBrand {display:flex;align-items:center;gap:10px;font-size:21px;font-weight:800;letter-spacing:-.04em;color:#f8fafc}
+.entryBrand svg {width:32px;height:32px;border-radius:9px;box-shadow:0 0 0 1px #ffffff29;flex:none}
+.entryBrand > span {line-height:1}
+.entryBrand small {font:500 11px/1.4 "JetBrains Mono",monospace;letter-spacing:.14em;color:rgba(226,232,240,.55);text-transform:uppercase;margin-left:2px}
+.entryIntro h1 {
+  display:flex;flex-direction:column;align-items:flex-start;margin:0;
+  font-family:"Plus Jakarta Sans",sans-serif;font-size:40px;font-weight:600;
+  letter-spacing:-.03em;line-height:1.12
+}
+.entryIntro h1 span {display:block}
+.entryIntro h1 span:first-child {color:#F8FAFC}
+.entryIntro h1 span:last-child {color:rgba(226,232,240,.62)}
+.entryIntro p {margin:14px 0 0;font-size:15px;font-weight:400;color:rgba(203,213,225,.78);max-width:440px;line-height:1.55}
+.entryRuler {
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  border-top:1px solid rgba(255,255,255,.08);padding-top:16px;
+  font-size:12px;color:rgba(203,213,225,.72)
+}
+.entryRuler > span {white-space:nowrap}
+.entryPane {
+  background:rgba(9,16,28,.80);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);
+  border-left:1px solid rgba(255,255,255,.08);padding:48px 40px;
+  display:flex;flex-direction:column;justify-content:center;
+  position:relative;z-index:3;min-width:0
+}
+.entryCard {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:0;background:transparent;color:#f8fafc}
+.entryHeading h2 {margin:0;font-size:20px;font-weight:600;color:#F8FAFC;letter-spacing:-.02em;line-height:1.3}
+.entryHeading p {margin:4px 0 0;font-size:13px;color:#94A3B8;text-wrap:balance}
+.entryCard > p:not([role=alert]) {margin:0;font-size:13px;color:#94A3B8}
+.entryCard button {
+  display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;
+  min-height:0;padding:0 8px;border:0;border-radius:10px;background:transparent;color:inherit;cursor:pointer
+}
+.entryCard button:disabled {cursor:default}
+.entryCard button:focus-visible {outline:2px solid #F8FAFC;outline-offset:2px}
+.entrySwitch {
+  display:grid;grid-template-columns:1fr 1fr;position:relative;height:40px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:3px
+}
+.entrySwitch button {min-height:0;height:100%;font-size:13px;font-weight:500;border-radius:7px;color:#94A3B8}
+.entrySwitch button[aria-pressed=true] {background:rgba(255,255,255,.12);color:#F8FAFC;border-radius:7px;font-weight:600}
+.entrySwitch button[aria-pressed=false] {color:#94A3B8}
+.entryCard label,.entryCard [role=group] {display:grid;gap:6px;margin:0;font-size:12px;font-weight:500;color:#CBD5E1}
+.entryCard input {
+  width:100%;height:44px;min-width:0;padding:0 14px;
+  font:500 16px "Plus Jakarta Sans",sans-serif;color:#F8FAFC;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.11);border-radius:10px;
+  outline:none;transition:border-color 150ms ease,background 150ms ease
+}
+.entryCard input:focus {border-color:rgba(248,250,252,.40);background:rgba(255,255,255,.07);outline:none}
+.entryCard input::placeholder {color:rgba(148,163,184,.55);font-size:14px}
+.entryPassword {position:relative;display:block}
+.entryPassword input {padding-right:48px}
+.entryPassword button {position:absolute;right:2px;top:50%;transform:translateY(-50%);width:40px;height:40px;padding:0;border-radius:8px;color:#94A3B8;background:transparent}
+.entryPassword button:hover {color:#F8FAFC}
+.entryCars {display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.entryCars button {
+  height:38px;padding:0 10px;font-size:12px;font-weight:500;color:#CBD5E1;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.11);border-radius:10px
+}
+.entryCars button:hover {background:rgba(255,255,255,.07)}
+.entryCars button[aria-pressed=true] {
+  background:rgba(248,250,252,.14);border-color:rgba(248,250,252,.35);color:#F8FAFC
+}
+.entryCard > small {font-size:12px;font-weight:400;line-height:1.45;color:#94A3B8}
+.entryCard .entryPrimary {
+  width:100%;height:44px;border:none;border-radius:10px;background:#F8FAFC;color:#070D18;
+  font-size:14px;font-weight:600;transition:background 150ms ease
+}
+.entryCard .entryPrimary:hover:not(:disabled) {background:#E2E8F0}
+.entryCard .entryPrimary:disabled {opacity:.6}
+.entryQuick {margin:4px 0 0;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
+.entryCard .entryGuest {
+  width:100%;text-align:left;padding:13px 15px;border-radius:12px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);
+  transition:background 150ms ease,border-color 150ms ease;
+  display:grid;gap:2px;justify-content:stretch;color:#F8FAFC
+}
+.entryCard .entryGuest:hover {background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.20)}
+.entryCard .entryGuest:disabled {opacity:.6}
+#googleEntry {display:flex;justify-content:center;text-align:center;font-size:14px;font-weight:600}
+.entryGuest span {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;color:#F8FAFC}
+.entryGuest span svg {color:#94A3B8;flex:none}
+.entryGuest small {font-size:12px;font-weight:500;color:#94A3B8}
+.entryFoot {display:block;margin-top:16px;text-align:center;font-size:11.5px;font-weight:400;color:rgba(148,163,184,.65)}
+.entryCard [role=alert] {margin:0;font-size:12.5px;color:#F87171}
+
+@media(max-width:959px) {
+  .entryPage {display:flex;flex-direction:column}
+  .entryStage {padding:28px 20px 20px;row-gap:18px}
+  .entryIntro h1 {font-size:30px}
+  .entryIntro p,.entryRuler {display:none}
+  .entryPane {
+    width:100%;border-left:none;border-top:1px solid rgba(255,255,255,.08);
+    padding:28px 20px;justify-content:flex-start;flex:1 0 auto
+  }
+}
+@media(max-width:360px) {
+  .entryBrand {flex-wrap:wrap}
+  .entrySwitch button {font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .entryStage,#root>main.passJournal {animation:entryIn .26s ease-out}
+}
+@keyframes entryIn {from {opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce) {
+  .entryCard button,.entryCard input {transition:none}
+}
