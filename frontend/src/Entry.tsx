@@ -78,18 +78,22 @@ function Welcome({enter}:{enter:(user:Traveler)=>void}) {
   }
   return <main className="entryPage">
     <AlpineStage/>
-    <section className="entryStage">
-      <div className="entryBrand"><PortalMark/><span>PassShift</span><small>HIMACHAL PRADESH</small></div>
-      <div className="entryIntro">
+    <div className="entryStage">
+      <section className="entryIntro">
+        <div className="entryBrand"><PortalMark/>PassShift <small>ATAL TUNNEL · HIMACHAL PRADESH</small></div>
         <h1><span>Before you leave Manali,</span><span>know what's at the portal.</span></h1>
-        <div className="entryHairline" aria-hidden="true"/>
-        <p>Track overnight snowfall shifts across five elevations before you hit the tunnel.</p>
-      </div>
-    </section>
-    <section className="entryPane">
+        <p>Forecast flips across five Himalayan elevations, deterministic crossing windows, and offline tunnel briefs.</p>
+        <dl className="entryFacts">
+          <div><dt>Corridor</dt><dd>2,050–3,120 m</dd></div>
+          <div><dt>Dec 10 Flip</dt><dd>0.28 → 5.11 cm</dd></div>
+          <div><dt>Offline brief</dt><dd>EN · <span lang="hi">हिन्दी</span></dd></div>
+        </dl>
+      </section>
+      <section className="entryPane">
       <form className="entryCard" onSubmit={event=>void submit(event,(event.nativeEvent as SubmitEvent).submitter?.id==="googleEntry"?"google":"email")}>
         <div className="entryHeading">
           <h2>{signup?"Create your garage":"Access your corridor"}</h2>
+          <p>Save vehicle thresholds, crossings &amp; offline briefs.</p>
         </div>
         {cloud ? <>
           <p>Sign in or create an account with our secure sign-in page.</p>
@@ -110,11 +114,14 @@ function Welcome({enter}:{enter:(user:Traveler)=>void}) {
         {error && <p role="alert">{error}</p>}
         <div className="entryQuick">
           <button type="button" className="entryGuest" disabled={busy} onClick={()=>enter(enterGuest())}>
-            <span>Continue as Guest</span><ArrowRight size={18}/>
+            <span>Continue as Guest <ArrowRight size={18}/></span>
+            <small>Explore Live, Dec 10 Flip, Whipsaw &amp; AWS Proof</small>
           </button>
         </div>
       </form>
-    </section>
+      <small className="entryFoot">{!cloud && "On-device profile · "}No account required</small>
+      </section>
+    </div>
   </main>;
 }
 
