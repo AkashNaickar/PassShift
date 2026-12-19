@@ -2,6 +2,15 @@
 
 [Open the live demo](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/) · Manali → Solang Nallah → Atal Tunnel → Sissu
 
+## 60-Second Reviewer Fast-Track
+
+| Reviewer check | Live link |
+|---|---|
+| [**Welcome Screen**](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/?welcome=1) | `/?welcome=1` |
+| [**Dec 10 Flip (HOLD)**](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/?mode=flip&window=0530&vehicle=2wd) | `/?mode=flip&window=0530&vehicle=2wd` |
+| [**Hidden Whipsaw Trap**](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/?mode=whipsaw) | `/?mode=whipsaw` |
+| [**AWS Proof & Audit Bench**](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/?tab=proof) | `/?tab=proof` |
+
 The town forecast stayed at **0 cm**. The South Portal forecast jumped from **0.28 to 5.11 cm** for the same three-hour crossing. PassShift compares the latest run with the same five checkpoints and vehicle profile using the full forecast history.
 
 ![PassShift showing the 10 December forecast revision](passshift.png)
