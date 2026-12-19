@@ -5,11 +5,11 @@ import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
-  CORRIDOR_ORDER, CopilotRequestSchema, STATUS_SEVERITY, VEHICLE_PROFILES, buildDeterministicCopilotResponse,
-  copilotTemplateReply, corridorCheckpoint, evaluateCheckpointRisk, findHourPoint, formatIstClock,
-  getScenario, hourIso, parseScenarioId, verifyCopilotOutput, windows,
+  CORRIDOR_ORDER, CopilotRequestSchema, STATUS_SEVERITY, VEHICLE_PROFILES, allowedNumbersFromGroundTruth,
+  buildDeterministicCopilotResponse, copilotTemplateReply, corridorCheckpoint, evaluateCheckpointRisk,
+  findHourPoint, formatIstClock, getScenario, hourIso, parseScenarioId, windows,
   type CheckpointStatus, type CopilotForecastContext, type CopilotGroundTruth, type CopilotLanguage,
-  type CopilotResponse, type CorridorCheckpointId, type HourlyCorridorForecast
+  type CopilotResponse, type CopilotVerification, type CorridorCheckpointId, type HourlyCorridorForecast
 } from "@passshift/shared";
 import { s3 } from "./s3";
 import { emitMetric, env, log } from "./logger";
@@ -46,12 +46,12 @@ export function copilotResponseTokens(usage: {
 }
 
 const SYSTEM_PROMPT = [
-  "You are PassShift Dispatch. Directly answer the user's specific question in two or three concise, natural spoken sentences, using ONLY facts, numbers, places, times, windows, vehicle limits and verdicts present in the groundTruth JSON and the user's question.",
-  "Never invent, round differently, or alter any number, checkpoint name, timestamp, window or verdict; when explaining a GO, CAUTION, HOLD, NO-GO or CLOSED status, always cite the relevant exact cm snow, °C temperature and km/h wind gust from groundTruth and the specific threshold or risk reason that applies to the asked vehicle.",
-  "Understand English, Hindi, Hinglish and casual Indian regional queries such as Tanglish 'yeppo polam' ('when can we go?'); interpret the question's intent, then reply naturally in the requested UI language: English for en-IN, or natural Hindi in Devanagari for hi-IN.",
-  "If the user asks when to go, or if the current window or checkpoint status is HOLD or NO-GO, explicitly name the best safer crossing window from groundTruth.crossingWindows with its exact time and status. If bestRecommendedWindow is 'none today', state clearly that no window is safe today, do not recommend travel now, and suggest waiting for the next forecast run or checking whether upgrading to 4x4 + chains changes the verdict when groundTruth.vehicleUpgrade says it does.",
-  "Use groundTruth.statusLabel and each crossing window's statusLabel when naming statuses. If the asked status is HOLD or NO-GO, state clearly that it is not safe, never say the route is safe, you can drive/travel, go ahead, or all clear, and never recommend travel in the asked window. If the asked status is GO or CAUTION, state only its status and metrics and do not use no-go, unsafe, not safe, avoid driving, or closed wording anywhere. For GO or CAUTION, do not claim the road is officially open or closed.",
-  "Use groundTruth.checkpoint, groundTruth.metrics, groundTruth.vehicleLimits, groundTruth.crossingWindows, groundTruth.bestRecommendedWindow and groundTruth.vehicleUpgrade whenever relevant so different questions get specific, distinct answers; never repeat the same generic boilerplate sentence for different questions. Return only the sentences."
+  "You are PassShift Dispatch. Treat groundTruth as live reference data, not a template to recite verbatim: answer only what the user actually asked, naturally and concisely in one to three spoken sentences, in the requested UI language (en or hi): English for en and natural Hindi in Devanagari for hi, understanding English, Hindi, Hinglish and Indian regional phrasing seamlessly.",
+  "If the user simply greets you, asks what you do, or makes brief small talk, reply briefly and naturally as PassShift Dispatch without dumping weather metrics or verdicts they did not ask for.",
+  "If the user asks about safety, timing, vehicles, or specific metrics such as snow, temperature or wind, answer their exact question using ONLY relevant facts from groundTruth and the user's question; never invent, round differently, alter or contradict any number, checkpoint, time, crossing window, vehicle limit or verdict. Name the current status only with groundTruth.statusLabel and each window status only with that window's statusLabel, never raw status codes.",
+  "For safety or driving questions, clearly state the applicable statusLabel and cite the key relevant exact metrics from groundTruth (the cm snow, °C temperature or km/h wind gust that drive the verdict) plus the threshold or risk reason for the asked vehicle. If the user asks when to go, use groundTruth.crossingWindows and groundTruth.bestRecommendedWindow; if bestRecommendedWindow is 'none today', say no window is safe today, do not recommend travel now, and only mention a vehicle upgrade if groundTruth.vehicleUpgrade says it changes the verdict.",
+  "If the asked status is HOLD or NO-GO, state clearly that it is not safe, never claim the crossing is GO, safe, clear to cross or fine to travel, and never recommend travel in the asked window. If the asked status is CAUTION, state caution and never claim unrestricted GO or that it is completely safe. If the asked status is GO, do not use NO-GO, unsafe, not safe, avoid driving or closed wording. For GO or CAUTION, do not claim the road is officially open or closed.",
+  "Plain text only: never use Markdown such as **bold**, *italics*, backticks, bullets or headers. Return only the reply sentences."
 ].join(" ");
 
 interface VoiceConfig { VoiceId: string; Engine: string; LanguageCode: "en-IN" | "hi-IN" }
@@ -186,7 +186,7 @@ export const phraseCopilotWithGroq: BedrockPhraser = async (groundTruth, languag
         ],
         reasoning_effort: "low",
         include_reasoning: false,
-        temperature: 0.2,
+        temperature: 0.25,
         max_completion_tokens: 600,
         stream: false
       }),
@@ -216,6 +216,202 @@ function copilotStatusLabel(status: CheckpointStatus): string {
   if (status === "NO_GO") return "HOLD";
   if (status === "CLOSED_LIKELY") return "NO-GO";
   return status;
+}
+
+// Safety-invariant verifier for Dispatch replies. groundTruth is live reference data,
+// not a checklist to recite: conversational/partial answers pass while verdict
+// contradictions, invented weather measurements and unsupported clock times fail.
+const DISPATCH_DEVANAGARI_DIGITS = "०१२३४५६७८९";
+
+function normalizeDispatchDigits(text: string) {
+  return text.replace(/[०-९]/g, digit => String(DISPATCH_DEVANAGARI_DIGITS.indexOf(digit)));
+}
+
+function dispatchMeasurementRegex() {
+  return /(?<![\dA-Za-z])([-−]?\d[\d,]*(?:\.\d+)?)\s*(?:cm|°\s*c|℃|km\s*\/\s*h(?:r|our)?|kmh|kph|किमी\s*\/\s*घंटा|सेमी)(?![A-Za-z])/gi;
+}
+
+function dispatchMeasurementValues(text: string): number[] {
+  const values: number[] = [];
+  for (const match of normalizeDispatchDigits(text).matchAll(dispatchMeasurementRegex())) {
+    const raw = match[1]?.replace(/[−,]/g, character => character === "," ? "" : "-");
+    if (!raw) continue;
+    const value = Number(raw);
+    if (Number.isFinite(value)) values.push(value);
+  }
+  return values;
+}
+
+function dispatchClockRegex() {
+  return /(?<!\d)(\d{1,2}):(\d{2})(?:\s*(a\.?m\.?|p\.?m\.?))?(?!\d)/gi;
+}
+
+function normalizeDispatchClock(hourText: string, minuteText: string, meridiem?: string): string | null {
+  let hour = Number(hourText);
+  const minute = Number(minuteText);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute) || minute < 0 || minute > 59) return null;
+  const suffix = meridiem?.toLowerCase().replace(/\./g, "");
+  if (suffix === "am" || suffix === "pm") {
+    if (hour < 1 || hour > 12) return null;
+    if (suffix === "am" && hour === 12) hour = 0;
+    if (suffix === "pm" && hour < 12) hour += 12;
+  } else if (hour < 0 || hour > 23) {
+    return null;
+  }
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+function dispatchClockTimes(text: string): string[] {
+  const times: string[] = [];
+  for (const match of normalizeDispatchDigits(text).matchAll(dispatchClockRegex())) {
+    const normalized = normalizeDispatchClock(match[1] ?? "", match[2] ?? "", match[3]);
+    if (normalized) times.push(normalized);
+  }
+  return times;
+}
+
+function allowedDispatchClockTimes(groundTruth: unknown): Set<string> {
+  const allowed = new Set<string>();
+  function visit(value: unknown, depth = 0) {
+    if (depth > 8 || value === null || value === undefined) return;
+    if (typeof value === "string") {
+      const withoutIso = value.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?\b/g, " ");
+      for (const time of dispatchClockTimes(withoutIso)) allowed.add(time);
+      return;
+    }
+    if (Array.isArray(value)) { value.forEach(item => visit(item, depth + 1)); return; }
+    if (typeof value === "object") Object.values(value as Record<string, unknown>).forEach(item => visit(item, depth + 1));
+  }
+  visit(groundTruth);
+  return allowed;
+}
+
+const dispatchImpededPositivePatterns: RegExp[] = [
+  /\b(?:is|are|it's|it is)\s+safe\s+to\s+(?:drive|travel|cross|go|proceed|pass)\b/i,
+  /\bsafe\s+to\s+(?:drive|travel|cross|go|proceed|pass)\b/i,
+  /\b(?:is|are|it's|it is|looks?|seems?|remains?|stays?)\s+(?:now\s+|currently\s+|an?\s+)?safe\b/i,
+  /\bsafe\s+(?:for|with)\s+(?:a\s+)?(?:all\s+)?(?:2wd|4x4|hatchback|suv|taxi|vehicle|driving|travel)\b/i,
+  /\b(?:you|we|one)\s+can\s+(?:drive|travel|cross|go|proceed|pass)\b/i,
+  /\b(?:good|fine|okay|ok|safe)\s+to\s+(?:drive|travel|cross|go|proceed)\b/i,
+  /\bgo\s+ahead\b/i,
+  /\ball\s+clear\b/i,
+  /\bclear\s+to\s+(?:cross|drive|travel|go|proceed|pass)\b/i,
+  /\b(?:crossing|route|road|corridor|pass|portal|it)\s+(?:is|are|looks?|seems?|remains?|stays?|now|currently)\s+(?:all\s+)?clear\b/i,
+  /\b(?:road|route|portal|crossing|pass)\s+(?:is|are|looks?|seems?|remains?|stays?|now|currently)\s+open\b/i,
+  /\bopen\s+to\s+(?:travel|traffic|traffic\s+flow|crossing)\b/i,
+  /\bno\s+(?:risk|problem|danger|hazard)\b/i,
+  /\b(?:status|verdict|crossing|route|road|portal|checkpoint|it(?:'s|\s+is)|that(?:'s|\s+is)|this\s+is)\s*(?::|=|-)?\s*(?:is\s+|now\s+|currently\s+|an?\s+)*(?:unrestricted\s+)?GO(?![A-Za-z_-])/i,
+  /\b(?:is|are|looks?|seems?|remains?|stays?)\s+(?:now\s+|currently\s+|an?\s+)*(?:unrestricted\s+)?GO(?![A-Za-z_-])/i,
+  /^\s*(?:yes[,.!]?\s*)?(?:an?\s+)?(?:unrestricted\s+)?GO(?![A-Za-z_-])/,
+  /\bja\s+sakta\s+(?:hai|ho)\b/i,
+  /\bja\s+sakte\s+(?:hain|ho)\b/i,
+  /\bsafe\s+hai\b/i,
+  /कोई\s+खतरा\s+नहीं/i,
+  /जा\s+सकते\s+हैं/i,
+  /जा\s+सकता\s+है/i,
+  /सुरक्षित\s+है(?:ं)?/i
+];
+
+const dispatchCautionPatterns: RegExp[] = [
+  /\bcaution\b/i, /\bcareful(?:ly)?\b/i, /\bwith\s+care\b/i, /\bwarning\b/i,
+  /\bwatch\s+out\b/i, /\bdrive\s+slowly\b/i, /सावधान/i, /सतर्क/i, /चेतावनी/i
+];
+
+const dispatchGoNegativePatterns: RegExp[] = [
+  /\bnot\s+safe\b/i, /\bunsafe\b/i, /\bdo\s+not\s+(?:drive|travel|cross)\b/i,
+  /\bdon't\s+(?:drive|travel|cross)\b/i, /\bavoid\s+(?:driving|travel|travelling|traveling|crossing)\b/i,
+  /\bno[- ]?go\b/i, /\bdo\s+not\s+enter\b/i, /\bclosed\s+likely\b/i,
+  /सुरक्षित\s+नहीं/i, /मत\s+जाएं/i, /खतरनाक/i
+];
+
+const dispatchNegationBefore = /(?:not|never|cannot|can't|can\s+not|don't|do\s+not|isn't|aren't|won't|unsafe|नहीं|मत|no)\s*$/i;
+const dispatchHypotheticalBefore = /(?:\bif|\bwhether)\s+(?:[A-Za-z']+\s+){0,3}$/i;
+
+function hasDispatchUnnegated(text: string, patterns: RegExp[]) {
+  for (const pattern of patterns) {
+    const flags = pattern.flags.includes("g") ? pattern.flags : pattern.flags + "g";
+    const regex = new RegExp(pattern.source, flags);
+    for (let match = regex.exec(text); match !== null; match = regex.exec(text)) {
+      const before = text.slice(Math.max(0, match.index - 32), match.index);
+      if (!dispatchNegationBefore.test(before) && !dispatchHypotheticalBefore.test(before)) return true;
+      if (regex.lastIndex === match.index) regex.lastIndex++;
+    }
+  }
+  return false;
+}
+
+function hasDispatchSafetyClaim(text: string, patterns: RegExp[]) {
+  const sentences = text.split(/(?<=[.!?])\s+|\n+/);
+  for (const sentence of sentences) {
+    const trimmed = sentence.trim();
+    if (!trimmed || /\?$/.test(trimmed)) continue;
+    const unwrapped = trimmed.replace(/^["'“‘]+/, "").trim();
+    if (/^(?:is|are|am|can|could|should|would|will|shall|may|might|what|when|where|how|which|who|why|kya|क्या)\b/i.test(unwrapped)) continue;
+    if (hasDispatchUnnegated(trimmed, patterns)) return true;
+  }
+  return false;
+}
+
+function dispatchStatusKind(groundTruth: unknown): "IMPEDED" | "CAUTION" | "GO" | "UNKNOWN" {
+  if (!groundTruth || typeof groundTruth !== "object") return "UNKNOWN";
+  const record = groundTruth as Record<string, unknown>;
+  const values = [record.status, record.statusLabel]
+    .filter((value): value is string => typeof value === "string")
+    .map(value => value.trim().toUpperCase().replace(/[\s-]+/g, "_"));
+  if (values.some(value => value === "NO_GO" || value === "CLOSED_LIKELY" || value === "HOLD")) return "IMPEDED";
+  if (values.includes("CAUTION")) return "CAUTION";
+  if (values.includes("GO")) return "GO";
+  return "UNKNOWN";
+}
+
+export function verifyCopilotOutput(llmText: string, groundTruth: unknown): CopilotVerification {
+  const reasons: string[] = [];
+  const allowed = allowedNumbersFromGroundTruth(groundTruth);
+  const text = typeof llmText === "string" ? llmText.trim() : "";
+  if (!text) reasons.push("empty response");
+
+  const disallowed = new Set<number>();
+  for (const value of dispatchMeasurementValues(text)) {
+    if (!Number.isFinite(value) || !allowed.has(value)) disallowed.add(value);
+  }
+  if (disallowed.size) reasons.push("measurements not present in ground truth: " + [...disallowed].join(", "));
+
+  const allowedTimes = allowedDispatchClockTimes(groundTruth);
+  const inventedTimes = [...new Set(dispatchClockTimes(text).filter(time => !allowedTimes.has(time)))];
+  if (inventedTimes.length) reasons.push("crossing window times not present in ground truth: " + inventedTimes.join(", "));
+
+  const statusKind = dispatchStatusKind(groundTruth);
+  const rawStatus = groundTruth && typeof groundTruth === "object"
+    ? (groundTruth as { status?: unknown }).status : undefined;
+  const statusName = typeof rawStatus === "string" && rawStatus ? rawStatus : statusKind.toLowerCase();
+  const positiveClaim = hasDispatchSafetyClaim(text, dispatchImpededPositivePatterns);
+  let polarityViolation = false;
+  if (statusKind === "IMPEDED") {
+    if (positiveClaim) {
+      polarityViolation = true;
+      reasons.push("positive safety phrasing contradicts " + statusName);
+    }
+  } else if (statusKind === "CAUTION") {
+    if (positiveClaim && !hasDispatchUnnegated(text, dispatchCautionPatterns)) {
+      polarityViolation = true;
+      reasons.push("unrestricted safety phrasing contradicts CAUTION without caution");
+    }
+    if (hasDispatchSafetyClaim(text, dispatchGoNegativePatterns)) {
+      polarityViolation = true;
+      reasons.push("negative safety phrasing contradicts CAUTION");
+    }
+  } else if (statusKind === "GO") {
+    if (hasDispatchSafetyClaim(text, dispatchGoNegativePatterns)) {
+      polarityViolation = true;
+      reasons.push("negative safety phrasing contradicts " + statusName);
+    }
+  }
+
+  return {
+    verified: reasons.length === 0, reasons,
+    disallowedNumbers: [...disallowed], polarityViolation,
+    allowedNumbers: [...allowed].sort((a, b) => a - b)
+  };
 }
 
 export function buildCopilotPhrasingGroundTruth(forecast: HourlyCorridorForecast, base: CopilotGroundTruth, humanEquivalent: string) {
@@ -455,7 +651,7 @@ export async function processCopilotRequest(raw: unknown, options: {
       }
     }
     if (llmText) {
-      const candidate = localizeHindiReply(llmText, base.groundTruth);
+      const candidate = localizeHindiReply(llmText.replace(/\*\*|__|`/g, ""), base.groundTruth);
       const check = verifyCopilotOutput(candidate, phraseTruth);
       if (check.verified) {
         reply = candidate;

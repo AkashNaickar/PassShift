@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  buildDeterministicCopilotResponse, copilotTemplateReply, getScenario, verifyCopilotOutput
+  buildDeterministicCopilotResponse, copilotTemplateReply, getScenario
 } from "@passshift/shared";
 
 vi.mock("../src/lib/systemHealth", () => ({
@@ -9,7 +9,7 @@ vi.mock("../src/lib/systemHealth", () => ({
   }
 }));
 
-import { buildCopilotPhrasingGroundTruth, processCopilotRequest } from "../src/lib/copilot";
+import { buildCopilotPhrasingGroundTruth, processCopilotRequest, verifyCopilotOutput } from "../src/lib/copilot";
 
 beforeEach(() => {
   vi.stubEnv("ENABLE_BEDROCK", "false");
@@ -60,13 +60,18 @@ describe("Groq copilot phrasal fallback chain", () => {
       model: "openai/gpt-oss-20b",
       reasoning_effort: "low",
       include_reasoning: false,
-      temperature: 0.2,
+      temperature: 0.25,
       max_completion_tokens: 600,
       stream: false
     });
     expect(body.messages[0].role).toBe("system");
     expect(typeof body.messages[0].content).toBe("string");
-    expect(String(body.messages[0].content)).toContain("PassShift Dispatch");
+    const systemPrompt = String(body.messages[0].content);
+    expect(systemPrompt).toContain("PassShift Dispatch");
+    expect(systemPrompt).toContain("live reference data");
+    expect(systemPrompt).toContain("not a template to recite verbatim");
+    expect(systemPrompt).toContain("Plain text only");
+    expect(systemPrompt).toContain("one to three");
     expect(body.messages[1].role).toBe("user");
     const userPayload = JSON.parse(body.messages[1].content);
     expect(userPayload).toMatchObject({ language: "en", question: request.query });
