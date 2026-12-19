@@ -36,6 +36,7 @@ Goal: turn PassShift into a Winter Hacks–winning, Flighty-grade decision produ
 
 ## Part 2 progress log
 
+- `b2eef5a` feat(ui): decision-first pass board hero with verdict-responsive winter scene
 - Scope: Pass Board hero only.
 - Checklist:
   - [x] Add `data-verdict` scene state to hero.
