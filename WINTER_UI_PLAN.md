@@ -17,7 +17,7 @@ Goal: turn PassShift into a Winter Hacks–winning, Flighty-grade decision produ
 | --- | --- | --- | --- |
 | **1** | **Done** `c9b1afd` | Winter design foundation: tokens, self-hosted Bricolage Grotesque + Noto Sans Devanagari, frosted header, snow layer, Winter Hacks header/footer badge, base panel elevation | Build, 171 backend + 61 frontend tests, fixture QA 390/1024/1440 |
 | **2** | **Done** | Pass Board hero: decision-first hierarchy, prominent Best Window CTA, stronger verdict typography, collapsed secondary actions into More disclosure, mobile/tablet story-before-scene order, verdict-responsive winter scene palette, pine/lodge/star scene art; follow-up: frosted forecast-day cards with risk signals and time-of-day tinted crossing-window stepper; removed Winter Hacks '26 header/footer marks | Build, unit tests, fixture QA 390/1024/1440, HOLD-state + More-menu check, 4-slot stepper screenshots |
-| **3** | Planned | Trust receipt + cleanup: fresh/published execution receipt with expandable proof route; move AWS Proof out of primary traveler tabs into Verify/Expedition Log access; scenario selector (Live default, Demo/Scenarios sheet) replacing equal replay buttons; local auth cleanup (hide dead provider buttons / relabel account entry when Cognito unavailable) | Build, tests, fixture QA, screenshots |
+| **3** | **Done** `5985c42` | Trust receipt under hero with honest local-fixture state, collapsible proof facts and S3 check; AWS Proof moved out of traveler tabs into Expedition Log; Scenarios menu replacing the 3-way replay switcher with replay chip + Back to live; local auth cleanup (Saved trips entry, no dead provider buttons, honest local note); header grid fixes 390px overlap | Build, 171 backend + 66 frontend tests, fixture QA 390/1024/1440, receipt/scenarios/replay/Expedition Log/account screenshots |
 | **4** | Planned | Why-this-verdict story strip: deciding checkpoint, three-run trend sparkline, biggest swing, what changed, grounded rule explanation; expandable full forecast matrix | Build, tests, fixture QA, screenshots |
 | **5** | Planned | Three-day Pass Strip + ranked alternatives: day-level risk/best window summary, one-tap switch, best upcoming recommendation when active day is HOLD | Build, tests, fixture QA, screenshots |
 | **6** | Planned | Winter Pass postcard: generated shareable/downloadable card with scene, verdict, best window, timestamp/provenance; WhatsApp/Web Share integration | Build, tests, fixture QA, screenshot of downloaded card |
@@ -72,10 +72,29 @@ Goal: turn PassShift into a Winter Hacks–winning, Flighty-grade decision produ
   - `verify-phase4/polish/upgrade-qa/verify.mjs` passes 390/1024/1440 with zero console/network errors.
   - Extra 4-slot check (`verify-slots.mjs` temp harness): stepper colors, dropdown tint, selected option, and risk dots render correctly at 1440 and 390; screenshots `slot-0..3-1440.png`, `slots-dropdown-1440.png`, `slot-3-390.png`, `dates-1440.png`.
 
+## Part 3 progress log
+
+- `5985c42` feat(ui): add trust receipt, scenario menu and expedition log
+- Scope: trust receipt, proof navigation, scenario menu, local account cleanup, header grid.
+- Checklist:
+  - [x] Add `receipt.ts` receipt-state derivation + unit tests: only real AWS execution ARNs can show confirmed publication; local fixture shows `Unconfirmed`.
+  - [x] Rebuild `ProofReceipt` as an Alpine frosted trust receipt under the hero with collapsed summary and expandable publication facts, copyable ARN/S3 keys, stale/replay/local notes, S3 receipt check, and `Open Expedition Log`.
+  - [x] Remove AWS Proof from primary traveler tabs (Overview · Windows · Driver Brief) and expose Expedition Log as a secondary tab-row trigger with status dot plus `Back to crossing tools`; align trigger status with receipt state.
+  - [x] Replace 3-way mode switch with Live pill + Scenarios menu (Live forecast / Dec 10 replay / Dec 7–9 replay with `Historical replay · recorded data` subtitles), Escape/arrow/outside-click/focus handling, replay chip with `Back to live`.
+  - [x] Local auth cleanup: header entry says `Saved trips` when Cognito is unconfigured; account drawer hides dead provider buttons and shows one honest local-build note while keeping guest trips, garage, alerts, language and clear-data intact. Configured builds keep existing provider buttons.
+  - [x] Replace absolute-positioned mobile account button with header grid; add QA `headerOverlap` assertion.
+  - [x] Honesty: Expedition Log labels local fixture runs as `LOCAL FIXTURE` with simulated-step banner instead of claiming DynamoDB/AWS publication.
+- Evidence:
+  - `npm run build` passes; backend 171/171; frontend 66/66; `git diff --check` clean.
+  - Fixture bundle rebuilt with blank Vite env; `verify-phase4/polish/upgrade-qa/verify.mjs` passes 390/1024/1440 with zero console/network errors and `headerOverlap: false`.
+  - QA flow extended locally for receipts (collapsed + expanded + Check receipt), Scenarios menu, Dec 10 replay chip + Back to live, Expedition Log navigation, and removed provider buttons.
+  - Screenshots reviewed: `1440/390-hero`, `-receipt`, `-scenarios`, `-replay`, `-expedition`, `-account`.
+  - Mobile replay header compacted to keep Live, Scenarios and replay chip on one row.
+
 ## Notes / constraints
 
 - Real AWS gate G01 remains blocked on CloudFront account verification. All work here is local-only and must not claim live AWS verification.
-- Local host auth is intentionally not configured: account drawer providers are disabled. Part 3 cleans up that presentation without faking authentication.
+- Local host auth is intentionally not configured: Part 3 hides the dead provider buttons and labels the header entry `Saved trips` with an honest local-build note, without faking authentication.
 - Fixture bundle rebuild command (from `frontend/`):
   `$env:VITE_API_BASE_URL=''; $env:VITE_COGNITO_DOMAIN=''; $env:VITE_COGNITO_CLIENT_ID=''; $env:VITE_COGNITO_GOOGLE_ENABLED='false'; npx vite build --outDir ../verify-phase4/polish/upgrade-qa/dist --emptyOutDir`
 - Integrated QA: `node verify-phase4/polish/upgrade-qa/verify.mjs` (from repo root).
