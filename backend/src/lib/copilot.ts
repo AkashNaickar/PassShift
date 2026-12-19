@@ -5,10 +5,11 @@ import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
-  CopilotRequestSchema, VEHICLE_PROFILES, buildDeterministicCopilotResponse, copilotTemplateReply,
-  getScenario, parseScenarioId, verifyCopilotOutput,
-  type CopilotForecastContext, type CopilotGroundTruth, type CopilotLanguage, type CopilotResponse,
-  type HourlyCorridorForecast
+  CORRIDOR_ORDER, CopilotRequestSchema, STATUS_SEVERITY, VEHICLE_PROFILES, buildDeterministicCopilotResponse,
+  copilotTemplateReply, corridorCheckpoint, evaluateCheckpointRisk, findHourPoint, formatIstClock,
+  getScenario, hourIso, parseScenarioId, verifyCopilotOutput, windows,
+  type CheckpointStatus, type CopilotForecastContext, type CopilotGroundTruth, type CopilotLanguage,
+  type CopilotResponse, type CorridorCheckpointId, type HourlyCorridorForecast
 } from "@passshift/shared";
 import { s3 } from "./s3";
 import { emitMetric, env, log } from "./logger";
@@ -45,12 +46,12 @@ export function copilotResponseTokens(usage: {
 }
 
 const SYSTEM_PROMPT = [
-  "You phrase a deterministic mountain-weather groundTruth into two or three natural spoken sentences.",
-  "Use ONLY numbers, checkpoint names, timestamps and verdicts present in the groundTruth JSON.",
-  "Never invent, round differently, or alter any number, checkpoint, timestamp or verdict.",
-  "If status is NO_GO or CLOSED_LIKELY, state clearly that it is not safe and never recommend travel.",
-  "For GO or CAUTION, do not claim the road is officially open or closed.",
-  "Reply in the requested language (en-IN or hi-IN) and return only the sentences."
+  "You are PassShift Copilot. Directly answer the user's specific question in two or three concise, natural spoken sentences, using ONLY facts, numbers, places, times, windows, vehicle limits and verdicts present in the groundTruth JSON and the user's question.",
+  "Never invent, round differently, or alter any number, checkpoint name, timestamp, window or verdict; when explaining a GO, CAUTION, HOLD, NO-GO or CLOSED status, always cite the relevant exact cm snow, °C temperature and km/h wind gust from groundTruth and the specific threshold or risk reason that applies to the asked vehicle.",
+  "Understand English, Hindi, Hinglish and casual Indian regional queries such as Tanglish 'yeppo polam' ('when can we go?'); interpret the question's intent, then reply naturally in the requested UI language: English for en-IN, or natural Hindi in Devanagari for hi-IN.",
+  "If the user asks when to go, or if the current window or checkpoint status is HOLD or NO-GO, explicitly name the best safer crossing window from groundTruth.crossingWindows with its exact time and status. If bestRecommendedWindow is 'none today', state clearly that no window is safe today, do not recommend travel now, and suggest waiting for the next forecast run or checking whether upgrading to 4x4 + chains changes the verdict when groundTruth.vehicleUpgrade says it does.",
+  "Use groundTruth.statusLabel and each crossing window's statusLabel when naming statuses. If the asked status is HOLD or NO-GO, state clearly that it is not safe, never say the route is safe, you can drive/travel, go ahead, or all clear, and never recommend travel in the asked window. If the asked status is GO or CAUTION, state only its status and metrics and do not use no-go, unsafe, not safe, avoid driving, or closed wording anywhere. For GO or CAUTION, do not claim the road is officially open or closed.",
+  "Use groundTruth.checkpoint, groundTruth.metrics, groundTruth.vehicleLimits, groundTruth.crossingWindows, groundTruth.bestRecommendedWindow and groundTruth.vehicleUpgrade whenever relevant so different questions get specific, distinct answers; never repeat the same generic boilerplate sentence for different questions. Return only the sentences."
 ].join(" ");
 
 interface VoiceConfig { VoiceId: string; Engine: string; LanguageCode: "en-IN" | "hi-IN" }
@@ -211,6 +212,141 @@ export const phraseCopilotWithGroq: BedrockPhraser = async (groundTruth, languag
   }
 };
 
+function copilotStatusLabel(status: CheckpointStatus): string {
+  if (status === "NO_GO") return "HOLD";
+  if (status === "CLOSED_LIKELY") return "NO-GO";
+  return status;
+}
+
+export function buildCopilotPhrasingGroundTruth(forecast: HourlyCorridorForecast, base: CopilotGroundTruth, humanEquivalent: string) {
+  const available = CORRIDOR_ORDER.filter(id => forecast.hours.some(point => point.checkpointId === id));
+  const checkpointInfo = corridorCheckpoint(base.checkpointId);
+  const profile = VEHICLE_PROFILES[base.vehicleProfile];
+  const checkpointAvailable = available.includes(base.checkpointId) && !base.checkpointUnavailable;
+  const point = checkpointAvailable ? findHourPoint(forecast, base.checkpointId, base.hourOffset) : null;
+  const risk = point ? evaluateCheckpointRisk(point, base.vehicleProfile) : null;
+
+  const crossingWindows = windows.map((window, slot) => {
+    const startHourOffset = slot * 3;
+    const startIso = hourIso(forecast.baseTimeIso, startHourOffset);
+    const endIso = hourIso(forecast.baseTimeIso, startHourOffset + 3);
+    let worst: CheckpointStatus = "GO";
+    let worstCheckpoint: CorridorCheckpointId | null = null;
+    for (let hourOffset = startHourOffset; hourOffset < startHourOffset + 3; hourOffset++) {
+      for (const checkpointId of available) {
+        const hourPoint = findHourPoint(forecast, checkpointId, hourOffset);
+        const hourRisk = evaluateCheckpointRisk(hourPoint, base.vehicleProfile);
+        if (STATUS_SEVERITY[hourRisk.status] > STATUS_SEVERITY[worst]) {
+          worst = hourRisk.status;
+          worstCheckpoint = checkpointId;
+        }
+      }
+    }
+    return {
+      windowId: window.id,
+      name: window.name,
+      time: `${formatIstClock(startIso)}–${formatIstClock(endIso)}`,
+      status: worst,
+      statusLabel: copilotStatusLabel(worst),
+      worstCheckpoint: worstCheckpoint ? corridorCheckpoint(worstCheckpoint).shortName : null
+    };
+  });
+  const bestWindowToday = crossingWindows.find(window => window.status === "GO")
+    ?? crossingWindows.find(window => window.status === "CAUTION")
+    ?? null;
+  const bestRecommendedWindow = bestWindowToday
+    ? `${bestWindowToday.time} (${bestWindowToday.statusLabel})`
+    : "none today";
+
+  const upgradeProfile = VEHICLE_PROFILES["AWD_4X4_CHAINS"];
+  const vehicleUpgrade = point ? (() => {
+    const upgradeRisk = evaluateCheckpointRisk(point, "AWD_4X4_CHAINS");
+    return {
+      fromVehicleProfile: base.vehicleProfile,
+      fromVehicleLabel: base.vehicleLabel,
+      fromStatus: base.status,
+      fromStatusLabel: copilotStatusLabel(base.status),
+      toVehicleProfile: "AWD_4X4_CHAINS" as const,
+      toVehicleLabel: upgradeProfile.label,
+      status: upgradeRisk.status,
+      statusLabel: copilotStatusLabel(upgradeRisk.status),
+      changesVerdict: upgradeRisk.status !== base.status,
+      alreadyEquipped: base.vehicleProfile === "AWD_4X4_CHAINS",
+      reason: upgradeRisk.humanEquivalent,
+      thresholds: {
+        maxSnowCm: upgradeProfile.maxSnowCm,
+        maxWindKmh: upgradeProfile.maxWindKmh,
+        blackIceSafe: upgradeProfile.blackIceSafe
+      }
+    };
+  })() : null;
+
+  const slot = Math.max(0, Math.min(windows.length - 1, Math.floor(base.hourOffset / 3)));
+  const windowPoints = point && checkpointAvailable
+    ? [slot * 3, slot * 3 + 1, slot * 3 + 2].map(hourOffset => findHourPoint(forecast, base.checkpointId, hourOffset))
+    : [];
+  const windowPeakWindGustKmh = windowPoints.length
+    ? Math.max(...windowPoints.map(item => item.windKmh))
+    : base.windKmh;
+  const windowPeakSnowfallCmPerHr = windowPoints.length
+    ? Math.max(...windowPoints.map(item => item.snowCmPerHr))
+    : base.snowCmPerHr;
+
+  const metrics = point && risk ? {
+    snowfallCmPerHr: base.snowCmPerHr,
+    recentSnow24hCm: base.recentSnow24hCm,
+    effectiveSnowCm: risk.effectiveSnowCm,
+    temperatureC: base.tempC,
+    windGustKmh: base.windKmh,
+    windowPeakWindGustKmh,
+    windowPeakSnowfallCmPerHr,
+    visibilityM: base.visibilityAvailable === false ? null : base.visibilityM,
+    visibilityNote: base.visibilityAvailable === false ? "not reported in live snapshot" : "reported",
+    blackIceRisk: base.blackIceRisk,
+    providerSpread: base.providerSpread,
+    status: base.status,
+    statusLabel: copilotStatusLabel(base.status),
+    reason: base.humanEquivalent,
+    thresholdReasons: risk.reasons
+  } : {
+    status: base.status,
+    statusLabel: copilotStatusLabel(base.status),
+    reason: base.humanEquivalent,
+    note: "The asked checkpoint is not reported in this forecast snapshot; do not invent its weather numbers."
+  };
+
+  return {
+    ...base,
+    humanEquivalent,
+    statusLabel: copilotStatusLabel(base.status),
+    checkpoint: {
+      id: base.checkpointId,
+      name: checkpointInfo.name,
+      shortName: checkpointInfo.shortName,
+      elevationM: checkpointInfo.elevationM,
+      km: checkpointInfo.km,
+      timeIst: base.timeIst,
+      status: base.status,
+      statusLabel: copilotStatusLabel(base.status),
+      available: checkpointAvailable
+    },
+    metrics,
+    vehicleLimits: {
+      vehicleProfile: base.vehicleProfile,
+      vehicleLabel: base.vehicleLabel,
+      profileLabel: profile.label,
+      maxSnowCm: profile.maxSnowCm,
+      maxWindKmh: profile.maxWindKmh,
+      blackIceSafe: profile.blackIceSafe,
+      clearanceLabel: profile.clearanceLabel,
+      effectiveSnowCm: risk?.effectiveSnowCm ?? null
+    },
+    crossingWindows,
+    bestRecommendedWindow,
+    vehicleUpgrade
+  };
+}
+
 export type CopilotOutcome =
   | { ok: true; response: CopilotResponse }
   | { ok: false; code: number; error: string };
@@ -300,13 +436,15 @@ export async function processCopilotRequest(raw: unknown, options: {
 
   const budget = await consumeCopilotBudget();
   const base = buildDeterministicCopilotResponse(forecast, request, "DETERMINISTIC_FALLBACK");
+  const phraseTruth = buildCopilotPhrasingGroundTruth(
+    forecast,
+    base.groundTruth,
+    base.groundTruth.language === "hi" ? hindiClearancePhrase(base.groundTruth) : base.groundTruth.humanEquivalent
+  );
   let reply = localizeHindiReply(base.reply, base.groundTruth);
   let source = base.source;
 
   if (budget.allowed) {
-    const phraseTruth = base.groundTruth.language === "hi"
-      ? { ...base.groundTruth, humanEquivalent: hindiClearancePhrase(base.groundTruth) }
-      : base.groundTruth;
     let llmText: string | null;
     if (options.bedrockPhraser) {
       llmText = await options.bedrockPhraser(phraseTruth, base.language, request.query);
@@ -318,7 +456,7 @@ export async function processCopilotRequest(raw: unknown, options: {
     }
     if (llmText) {
       const candidate = localizeHindiReply(llmText, base.groundTruth);
-      const check = verifyCopilotOutput(candidate, base.groundTruth);
+      const check = verifyCopilotOutput(candidate, phraseTruth);
       if (check.verified) {
         reply = candidate;
         source = "BEDROCK_VERIFIED";
@@ -328,11 +466,11 @@ export async function processCopilotRequest(raw: unknown, options: {
       }
     }
   }
-  if (!verifyCopilotOutput(reply, base.groundTruth).verified) {
+  if (!verifyCopilotOutput(reply, phraseTruth).verified) {
     reply = localizeHindiReply(copilotTemplateReply(base.groundTruth), base.groundTruth);
     source = "DETERMINISTIC_FALLBACK";
   }
-  const finalVerification = verifyCopilotOutput(reply, base.groundTruth);
+  const finalVerification = verifyCopilotOutput(reply, phraseTruth);
   if (!finalVerification.verified) {
     return { ok: false, code: 500, error: "Copilot output failed deterministic verification." };
   }

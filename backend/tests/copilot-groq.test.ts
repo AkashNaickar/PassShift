@@ -9,7 +9,7 @@ vi.mock("../src/lib/systemHealth", () => ({
   }
 }));
 
-import { processCopilotRequest } from "../src/lib/copilot";
+import { buildCopilotPhrasingGroundTruth, processCopilotRequest } from "../src/lib/copilot";
 
 beforeEach(() => {
   vi.stubEnv("ENABLE_BEDROCK", "false");
@@ -67,7 +67,46 @@ describe("Groq copilot phrasal fallback chain", () => {
     expect(body.messages[0].role).toBe("system");
     expect(typeof body.messages[0].content).toBe("string");
     expect(body.messages[1].role).toBe("user");
-    expect(JSON.parse(body.messages[1].content)).toMatchObject({ language: "en", question: request.query });
+    const userPayload = JSON.parse(body.messages[1].content);
+    expect(userPayload).toMatchObject({ language: "en", question: request.query });
+    const sentTruth = userPayload.groundTruth;
+    expect(sentTruth.checkpoint).toMatchObject({
+      name: expect.any(String), elevationM: expect.any(Number), status: expect.any(String), statusLabel: expect.any(String)
+    });
+    expect(sentTruth.metrics).toMatchObject({
+      effectiveSnowCm: expect.any(Number), temperatureC: expect.any(Number),
+      windowPeakWindGustKmh: expect.any(Number), thresholdReasons: expect.any(Array)
+    });
+    expect(sentTruth.crossingWindows).toHaveLength(4);
+    expect(sentTruth.crossingWindows.every((window: { time: string; statusLabel: string }) =>
+      /^\d\d:\d\d–\d\d:\d\d$/.test(window.time) && typeof window.statusLabel === "string")).toBe(true);
+    expect(typeof sentTruth.bestRecommendedWindow).toBe("string");
+    expect(sentTruth.vehicleUpgrade).toMatchObject({
+      toVehicleProfile: "AWD_4X4_CHAINS", status: expect.any(String), changesVerdict: expect.any(Boolean)
+    });
+    expect(verifyCopilotOutput(`South Portal elevation ${sentTruth.checkpoint.elevationM} m. ${deterministic.reply}`, sentTruth).verified).toBe(true);
+    expect(verifyCopilotOutput(`${deterministic.reply} 9999 cm snow.`, sentTruth).verified).toBe(false);
+  });
+
+  it("verifies enriched groundTruth numbers while rejecting verdict flips and invented numbers", () => {
+    const forecast = getScenario("BLACK_ICE_MORNING");
+    const request = {
+      query: "Is a hatchback safe at South Portal?",
+      language: "en" as const,
+      scenarioId: "BLACK_ICE_MORNING" as const
+    };
+    const base = buildDeterministicCopilotResponse(forecast, request);
+    const truth = buildCopilotPhrasingGroundTruth(forecast, base.groundTruth, base.groundTruth.humanEquivalent);
+    expect(truth.status).toBe("NO_GO");
+    expect(truth.crossingWindows).toHaveLength(4);
+    expect(truth.crossingWindows[0]).toMatchObject({ statusLabel: "HOLD" });
+    expect(verifyCopilotOutput(`${base.reply} South Portal elevation ${truth.checkpoint.elevationM} m.`, truth).verified).toBe(true);
+    const flipped = verifyCopilotOutput("South Portal at 05:30 IST is safe to drive for a 2WD Hatchback.", truth);
+    expect(flipped.verified).toBe(false);
+    expect(flipped.polarityViolation).toBe(true);
+    const invented = verifyCopilotOutput(`${base.reply} Snowfall is 14.5 cm/hr.`, truth);
+    expect(invented.verified).toBe(false);
+    expect(invented.disallowedNumbers).toContain(14.5);
   });
 
   it("falls back deterministically when Groq returns 429", async () => {
