@@ -1,3 +1,4 @@
+import study from "./decision-study.json";
 import { Modal } from "./Details";
 import { formatThresholdMargin, limits, thresholdMargins } from "@passshift/shared/decision";
 import { twoWheelLimits as two } from "@passshift/shared/traveler";
@@ -20,7 +21,7 @@ export function Rules({model,close}:{model:Corridor;close:()=>void}) {
     .map(row=>({row,missing:row.conditions.filter(condition=>!condition.reached)}))
     .sort((a,b)=>a.missing.length-b.missing.length);
   return <Modal title="Planning rules" close={close} action={null}><div className="rules">
-    <p><b>{vehicle==="2WD" ? "2WD / Sedan" : "4×4"} · {head.isStale || elapsed ? "Review only" :
+    <p><b>{vehicle==="2WD" ? "2WD" : "4×4"} · {head.isStale || elapsed ? "Review only" :
       adjusted ? baseline.signal + " → " + head.signal : head.signal + " unchanged"}</b><br/>
       {head.isStale || elapsed ? "Vehicle guidance is paused for this window." :
         adjusted ? head.verdictText :
@@ -41,8 +42,9 @@ export function Rules({model,close}:{model:Corridor;close:()=>void}) {
       </ul></details>
     </aside>
     <details><summary>Policy audit &amp; sensitivity</summary>
+    <p><b>Four-week comparison</b> · {study.dryTownSnowyPortal} of {study.windows} windows had zero forecast snow in Manali and at least 1 cm at a tunnel portal. Revision history changed {study.revised} of {study.evaluations} vehicle-specific verdicts. See Forecast Study for the full comparison.</p>
     <p><b>Archived fixture coverage</b> · {backtest.scenarios.length} scenarios, {backtest.rulesVersion}.{" "}
-      {divergence} of {evaluations} history-aware verdicts differed from latest-only; {sensitivity} evaluated outcomes changed across the ±0.5 cm sweep.{" "}
+      {divergence} of {evaluations} history-aware verdicts differed from latest-only. {sensitivity} evaluated outcomes changed across the ±0.5 cm sweep.{" "}
       {backtest.note}. See the reproducible fixture backtest in the project README.</p>
     <p>Corridor policy {baseline.evidence?.rulesVersion ?? baseline.rulesVersion ?? "unavailable"} · ECMWF model guidance for this route.</p>
     </details>

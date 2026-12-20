@@ -27,9 +27,56 @@
 .terrain :is(path,circle,g),.foothills path {transition:fill var(--skyTime) ease,opacity .7s ease}
 .sunrise stop:first-child {stop-color:var(--sky)}
 .sunrise stop:nth-child(2) {stop-color:var(--horizon)}
-.terrain .solarArc {transform-origin:456px 355px;transform:rotate(var(--arc));
-  transition:transform var(--skyTime) ease,opacity .6s ease}
-.terrain .sun {transform-origin:456px 44px;transform:scaleX(.89)}
+/* Keep the light behind the ridgeline and out of the checkpoint labels. */
+.range .terrain .solarArc {
+  transform: translate(490px, 45px);
+  transition: transform 950ms cubic-bezier(.22,.65,.25,1);
+}
+.crossingBoard[data-slot="0"] .solarArc { transform:translate(303px,76px) }
+.crossingBoard[data-slot="1"] .solarArc { transform:translate(335px,48px) }
+.crossingBoard[data-slot="3"] .solarArc { transform:translate(570px,83px) }
+@media (max-width:760px) {
+  .crossingBoard[data-slot="2"] .solarArc { transform:translate(478px,72px) }
+  .crossingBoard[data-slot="1"] .solarArc { transform:translate(327px,58px) }
+}
+.terrain .sun { transform:scaleX(var(--solar-fit,1)) }
+.terrain .chimneySmoke { opacity:.34 }
+.terrain .summitWind { opacity:.42 }
+.terrain .snowMotes { display:none }
+.range:is([data-snow=light],[data-snow=heavy]) .snowMotes { display:inline }
+.range[data-snow=light] .snowMotes circle:nth-child(even) { display:none }
+@media (prefers-reduced-motion:no-preference) {
+  .terrain .clouds { animation:ridgeBreeze 34s ease-in-out infinite alternate }
+  .terrain .valleyMist { animation:ridgeBreeze 22s ease-in-out infinite alternate-reverse }
+  .terrain .summitWind { animation:summitPlume 8s ease-in-out infinite }
+  .terrain .chimneySmoke { animation:cabinPlume 6s ease-out infinite }
+  .terrain .snowMotes circle { animation:ridgeFlurry linear infinite }
+}
+@media (prefers-reduced-motion:reduce) {
+  .range .terrain .solarArc { transition:none }
+}
+@keyframes ridgeBreeze {
+  from { transform:translateX(-12px) }
+  to { transform:translateX(16px) }
+}
+@keyframes summitPlume {
+  0%,100% { opacity:0 }
+  0% { transform:translate(-4px,2px) }
+  40% { opacity:.48 }
+  100% { transform:translate(22px,-4px) }
+}
+@keyframes cabinPlume {
+  0%,100% { opacity:0 }
+  0% { transform:translate(0,4px) }
+  35% { opacity:.45 }
+  100% { transform:translate(8px,-12px) }
+}
+@keyframes ridgeFlurry {
+  0%,100% { opacity:0 }
+  0% { transform:translate(-6px,-15px) }
+  30%,65% { opacity:.58 }
+  100% { transform:translate(14px,55px) }
+}
 .terrain .mist {opacity:0;fill:#30395b;transition:opacity var(--history) ease;clip-path:inset(50% 0 0 53%)}
 .range[data-snow=light] .mist {opacity:.09}
 .range[data-snow=heavy] .mist {opacity:.19}
@@ -86,7 +133,6 @@
   .hero>.historySlot>.historyBar,.hero>.historySlot>.dryHistory{min-height:0}
   .sceneNote {font-size:12px;max-width:100%}
   .story p {min-height:2.9em}
-  .terrain .sun {transform:scaleX(.92)}
   .snowfall i {width:2px;height:2px}
 }
 

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef } from "react";
-import { CloudDownload, LoaderCircle, RadioTower, WifiOff } from "lucide-react";
+import { Snowflake, Wind, CloudDownload, LoaderCircle, RadioTower, WifiOff } from "lucide-react";
 import { windows } from "@passshift/shared/driver";
 import type { VehicleProfile } from "@passshift/shared/traveler";
 import { formatRunIST } from "@passshift/shared/traveler";
@@ -33,25 +33,38 @@ function Reading({value, digits}:{value:number; digits:number}) {
 
 export function CrossingMetrics({snow,gust}:{snow:number; gust:number}) {
   return <dl className="crossingMetrics">
-    <div><dt>Portal snow</dt><dd><Reading value={snow} digits={2}/> cm</dd></div>
-    <div><dt>Peak gust</dt><dd><Reading value={gust} digits={1}/> km/h</dd></div>
+    <div><dt><Snowflake size={16} aria-hidden="true"/>Portal snow</dt><dd><Reading value={snow} digits={2}/> <small>cm</small></dd></div>
+    <div><dt><Wind size={17} aria-hidden="true"/>Peak gust</dt><dd><Reading value={gust} digits={1}/> <small>km/h</small></dd></div>
   </dl>;
 }
 
-export function ThresholdGauge({ snowCm, vehicle }: { snowCm: number; vehicle: VehicleProfile }) {
-  const gauge = snowGauge(snowCm, vehicle);
-  const visibleMargin = `Snow · ${gauge.margin}`;
-  const label = `Snow threshold gauge. Portal snow ${gauge.value.toFixed(2)} cm, current signal ${gauge.signal}. Snow thresholds: CAUTION at ${gauge.caution.toFixed(2)} cm, HOLD at ${gauge.hold.toFixed(2)} cm. ${visibleMargin}.`;
+export function ThresholdGauge({ snowCm, tempC, vehicle }: { snowCm: number; tempC?: number; vehicle: VehicleProfile }) {
+  const gauge = snowGauge(snowCm, vehicle, tempC);
+  const finiteTemp = tempC !== undefined && Number.isFinite(tempC) ? tempC : undefined;
+  const tempText = finiteTemp !== undefined ? finiteTemp.toFixed(1).replace("-", "−") : "";
+  const visibleMargin = gauge.signal === "HOLD"
+    ? gauge.coldSnowHold && gauge.value < gauge.hold
+      ? `HOLD: ${gauge.value.toFixed(2)} cm ≥ ${gauge.combinedSnowCm} cm at ${tempText}°C (cold + snow rule)`
+      : "Snow has reached the HOLD level."
+    : gauge.signal === "CAUTION"
+      ? gauge.value >= gauge.caution ? "Snow is in the caution range." : `Cold caution: portal air ${tempText}°C is at or below ${gauge.coldCautionC}°C.`
+      : "Snow and temperature are within the GO range.";
+  const label = `Snow and temperature threshold gauge. Portal snow ${gauge.value.toFixed(2)} cm${finiteTemp !== undefined ? `, portal air ${tempText}°C` : ""}, current signal ${gauge.signal}. Snow thresholds: CAUTION at ${gauge.caution.toFixed(2)} cm, HOLD at ${gauge.hold.toFixed(2)} cm. Cold + snow HOLD at ${gauge.combinedSnowCm} cm or more with air ${gauge.combinedTempC}°C or colder. Cold CAUTION at air ${gauge.coldCautionC}°C or colder. ${visibleMargin}`;
   return <div className="thresholdGauge" role="img" aria-label={label} data-vehicle={vehicle} data-signal={gauge.signal}>
+    <strong className="snowLimitHeading">Portal snow · {vehicle==="2WD"?"2WD":"4×4"}{finiteTemp !== undefined && <> · {tempText}°C</>}</strong>
     <div className="thresholdPlot" aria-hidden="true">
       <div className="thresholdTrack">
         <span className="thresholdFill" style={{ transform: "scaleX(" + gauge.valuePct / 100 + ")" }} />
       </div>
-      <span className="thresholdLimit thresholdCaution" style={{ transform: "translateX(calc(" + gauge.cautionPct + "cqw - 50%))" }}><i/><b>CAUTION</b></span>
+      {(finiteTemp === undefined || finiteTemp > gauge.coldCautionC) &&
+        <span className="thresholdLimit thresholdCaution" style={{ transform: "translateX(calc(" + gauge.cautionPct + "cqw - 50%))" }}><i/><b>CAUTION</b></span>}
       <span className="thresholdLimit thresholdHold" style={{ transform: "translateX(calc(" + gauge.holdPct + "cqw - 50%))" }}><i/><b>HOLD</b></span>
       <span className="thresholdNeedle" style={{ transform: "translateX(calc(" + gauge.valuePct + "cqw - 50%))" }} />
     </div>
     <span className="thresholdMargin" aria-hidden="true">{visibleMargin}</span>
+    <span className="snowLimitKey">{finiteTemp !== undefined && finiteTemp <= gauge.combinedTempC
+      ? `At ${String(gauge.combinedTempC).replace("-", "−")}°C or colder, HOLD starts at ${gauge.combinedSnowCm} cm.`
+      : `Snow thresholds · CAUTION at ${gauge.caution} cm · HOLD at ${gauge.hold} cm`}</span>
   </div>;
 }
 

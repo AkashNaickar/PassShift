@@ -1,208 +1,189 @@
-# PassShift
+<h1 align="center">PassShift</h1>
+<p align="center"><strong>When should you cross the Atal Tunnel?</strong><br>
+Compare three forecasts at five checkpoints, choose a crossing window and plan the return.</p>
+<p align="center"><a href="https://passshift.akashnaickar.dev/"><strong>Open PassShift</strong></a> · <a href="https://passshift.akashnaickar.dev/?mode=flip&amp;window=0530&amp;vehicle=2wd">Replay 10 December</a> · <a href="https://passshift.akashnaickar.dev/?tab=proof#prove-it">Run the AWS proof</a></p>
 
-[Open the live demo](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/) · Manali → Solang Nallah → Atal Tunnel → Sissu
+<p align="center">
+  <a href="https://passshift.akashnaickar.dev/"><img alt="Live on AWS ap-south-1" src="https://img.shields.io/badge/Live_on_AWS-ap--south--1-0f766e"></a>
+  <img alt="Bedrock Nova 2 Lite and Guardrails configured" src="https://img.shields.io/badge/Bedrock-Nova_2_Lite_%2B_Guardrails_configured-375778">
+  <a href=".github/workflows/ci.yml"><img alt="522+ tests in CI" src="https://img.shields.io/badge/CI-522%2B_tests-0f766e"></a>
+  <img alt="Estimated idle cost $0.34 per month" src="https://img.shields.io/badge/Idle_estimate-%240.34%2Fmo-375778">
+  <a href="template.yaml"><img alt="AWS SAM IaC" src="https://img.shields.io/badge/AWS_SAM-IaC-0c1626"></a>
+</p>
 
-## 60-Second Reviewer Fast-Track
+**14 of 15 times** a tunnel entrance had at least 1 cm of snow forecast, Manali had zero in the same three-hour window. That gap appeared on six days in the [28-day study](docs/decision-study/README.md). The comparison measures differences between forecasts. Always check official road restrictions.
 
-| Reviewer check | Live link |
+## Screenshots
+
+| Live decision board | 10 Dec forecast flip |
 |---|---|
-| [**Welcome Screen**](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/?welcome=1) | `/?welcome=1` |
-| [**Dec 10 Flip (HOLD)**](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/?mode=flip&window=0530&vehicle=2wd) | `/?mode=flip&window=0530&vehicle=2wd` |
-| [**Hidden Whipsaw Trap**](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/?mode=whipsaw) | `/?mode=whipsaw` |
-| [**AWS Proof & Audit Bench**](https://qkspp448r5.execute-api.ap-south-1.amazonaws.com/?tab=proof) | `/?tab=proof` |
+| ![PassShift live forecast and best crossing window](docs/screenshots/live.png) | ![10 Dec forecast revision at Atal Tunnel South Portal](docs/screenshots/flip.png) |
+| **Dispatch provider trace** | **AWS execution proof** |
+| ![Dispatch provider trace with grounded answer and verification trace](docs/screenshots/dispatch.png) | ![Step Functions execution, DynamoDB fence and S3 artifact proof](docs/screenshots/proof.png) |
 
-The town forecast stayed at **0 cm**. The South Portal forecast jumped from **0.28 to 5.11 cm** for the same three-hour crossing. PassShift compares the latest run with the same five checkpoints and vehicle profile using the full forecast history.
+> **Live AI status** · The Mumbai account has zero Nova inference quota. Dispatch shows the attempted model and requested Guardrail, then identifies Groq when it supplies a verified reply. A Guardrail block returns a rule-based answer directly.
 
-![PassShift showing the 10 December forecast revision](passshift.png)
+## The December 2026 problem
 
-## Try it in a minute
+On 10 December 2026, the Atal Tunnel corridor was an access question, not just a weather question. A **9 December DDMA Lahaul & Spiti public safety consultation (paragraph 3)** covered tourist traffic on the Koksar–Sissu–Atal Tunnel route from **9 December 16:00 IST through 11 December**: crossings required a **4×4 vehicle and a valid advance hotel or homestay booking in Lahaul Valley**, subject to road conditions and administration permission. **2WD tourist traffic was restricted; 4×4 was conditional** — not clearance, and not a total closure. This is historical context only.
 
-1. Select **Replay · Dec 10 Flip** and **Step through runs**. Watch South Portal change by +3.99 cm, then +0.84 cm. The total shift is +4.83 cm.
-2. Open **AWS execution proof** in Dec 10 Replay. Inject a 429. Step Functions retries twice and the badge changes to **STALE**. The published forecast stays visible.
-3. Test an out-of-order run. Compare the attempted time with the DynamoDB fence. Look for `ConditionalCheckFailedException`.
-4. Select **Live**, open **AWS Execution Proof** and run a live ECMWF ingest. If the same model cycle is already published, the duplicate is rejected. A fresh replay starts an independent session.
+The forecast risk was local. For the **05:30–08:30 IST** window on 10 December, **Manali stayed at 0 cm** of forecast snow while **South Portal rose from 0.28 cm to 5.11 cm** across the 6 Dec 12Z → 7 Dec 00Z runs. For a **2WD Hatchback**, that same window moved **CAUTION → HOLD**. A town-only forecast hid the portal risk; PassShift makes the revision visible before departure. Always check [official district road status](https://hplahaulspiti.nic.in/road-status/).
 
-## Vehicle and forecast time
+## What PassShift does
 
-The hero defaults to **2WD / Sedan**. **4×4 / Chains** uses the standard model signal. For 2WD, a portal low at or below 0°C or at least 1 cm of portal snow raises GO to CAUTION. At least 2.5 cm of snow, or 1.5 cm with a low at or below −2°C, raises the verdict to HOLD. These planning rules cannot establish checkpoint policy, pavement conditions or permission to cross. The selector runs locally and never rewrites the AWS forecast.
+- **Revision-aware corridor view.** Aligns three consecutive ECMWF runs over five checkpoints and four 3-hour IST windows; ranks crossing windows, checks round trips and explains the deciding trigger for 2WD Hatchback, 2WD SUV, Local 4×4 and 4×4 + Chains.
+- **Execution evidence.** Shows the execution ARN, DynamoDB publication fence, committed S3 snapshot/diff keys, retries and last-known-good recovery. LIVE, REPLAY and WHIPSAW are separate partitions; simulated scenarios are labelled.
+- **Dispatch and cached speech.** Deterministic rules build ground truth. Bedrock Nova 2 Lite (`global.amazon.nova-2-lite-v1:0`) phrases under a versioned Guardrail, then Groq (`openai/gpt-oss-20b`) is tried on provider failure or a rejected numeric check. A numeric and verdict verifier accepts only grounded wording; otherwise deterministic templates answer. Polly speech is opt-in and cached in S3.
 
-The displayed age measures time since publication. The IST run time identifies the model initialization. Historical replays show the original run date without a relative age. The audio and written brief use the selected vehicle profile. On Live, the earliest upcoming window is selected on load. A started or ended slot is available for review only. Ranking, return checks, speech and copying exclude started windows. Replay uses its original forecast date.
+## Study: what a town forecast misses
 
-## What changes the pick?
+An offline, hash-checked four-week study compares archived ECMWF runs and both vehicle policies. Full method and tables: [docs/decision-study/README.md](docs/decision-study/README.md).
 
-For the 10 December replay, the latest-only simulation ignores revision triggers and revision totals. All other criteria stay fixed. The 08:30, 11:30 and 14:30 slots tie on GO and 0 cm portal snow, so 08:30 wins on time. North Portal at 08:30 went from 0 to 1.61 to 0 cm. That adds 3.22 cm of total revision despite zero net change. With history, 11:30 wins the remaining tie. This comparison demonstrates a planning preference. It cannot establish which drive was safer.
+| Measure | Result |
+|---|---|
+| Scope | **112** crossing windows (21 Nov–18 Dec 2026, 28 days) × 2 vehicle policies = **224** paired comparisons |
+| Conditional finding | Of **15 windows** with at least **1 cm** forecast snow at either portal, **14 had zero forecast snow at Manali**, clustered on **6 dates** |
+| Manali-alone GO (2WD) | On **103** windows where Manali alone suggested GO for 2WD, PassShift returned **48 GO, 42 CAUTION, 13 HOLD** |
+| Value of history | Revision history changed **6 of 224** verdicts and changed the primary explanation alone in **12 more** |
 
-## Four ways to inspect a crossing
-
-- **Overview & Diff** compares the same three hours across forecasts. Expand a row for snow, air temperature and gusts. Use 08:30–11:30 IST in Flip to see North Portal's first hour change from 0 to 1.61 to 0 cm.
-- **Best Window & Round-Trip** ranks eligible windows by severity, then by the sum of peak portal snow and the largest cumulative absolute snow revision at one checkpoint. Earlier slots break ties. Stale data, a single run, elapsed live starts and HOLD are excluded. A return warning appears when an outbound GO or CAUTION faces a return HOLD or the largest adjacent snow increase worsens by at least 2 cm. A GO outbound also triggers a warning when the 14:30–17:30 IST return drops to CAUTION and the portal low crosses from above −2°C to −2°C or below. Confirm local movement limits before departure.
-- **Vehicle & Driver Brief** compares two vehicle categories, provides deterministic Aditi audio in English and Hindi and copies a shareable summary. Ice is a possibility, never a diagnosis. Always check the [district road status](https://hplahaulspiti.nic.in/road-status/).
-- **AWS Execution Proof** shows the workflow, committed S3 records, cache status and fault controls. A low-traffic cost illustration assumes 120 scheduled workflows, 100 demo sessions and 100 short speech syntheses per month. Verify the [Step Functions](https://aws.amazon.com/step-functions/pricing/) and [Polly](https://aws.amazon.com/polly/pricing/) pricing against account eligibility. This is not a spending limit.
+In 14 of 112 windows Manali had zero forecast snow while at least one portal had 1 cm or more; equivalent wording is **14 of 15** portal-snow windows. The 1 cm cutoff is the existing 2WD snow-advisory threshold. **This is a conditional frequency, not a weather-service error rate.** The weather comparison measures forecast disagreement; it does not establish road clearance, safety or observed closure accuracy. Reproduce with `npm run evaluate:study`; case-level data: [cases.csv](docs/decision-study/cases.csv) · [manifest.json](docs/decision-study/manifest.json).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  UI[React] --> HTTP[API Gateway HTTP API]
-  CDN[CloudFront OAC] --> Assets[(Private S3 site prefix)]
-  CDN --> HTTP
-  HTTP --> API[API Lambda]
-  API -->|latest and history| DB[(DynamoDB)]
-  API -->|cache miss| Polly[Polly Aditi] --> Audio[(Private S3 audio)]
-  API -->|signed playback| Audio
-  API -->|start and poll| SF[Step Functions Standard]
-  EB[EventBridge every 6 hours] --> SF
-  SF --> Fetch[FetchForecast]
-  Fetch -->|LIVE| OM[Open-Meteo Single Runs]
-  Fetch -->|REPLAY or WHIPSAW| FX[Archived forecast fixtures]
-  Fetch -->|valid| Archive[ArchiveSnapshotToS3]
-  Fetch -->|upstream failure| Stale[MarkStaleLKG]
-  Archive --> S3[(Private S3 snapshots and diffs)]
-  Archive --> Publish[ComputeDiffAndPublish]
-  Publish <--> S3
-  Publish -->|transaction| DB
-  Stale -->|metadata only| DB
+  U["Browser"] --> DOM["ACM certificate + regional API Gateway custom domain<br/>passshift.akashnaickar.dev"]
+  DOM --> API["API Gateway HTTP API · ForecastApi<br/>$default stage · 17 routes"]
+  API -->|"4 static routes"| SITE["SiteFunction · X-Ray"]
+  SITE -->|"site/* prefix"| S3[("S3 ForecastBucket<br/>versioned · SSE AES256 · public access blocked")]
+  API -->|"13 API routes"| FN["ApiFunction · X-Ray"]
+
+  EB["EventBridge rule<br/>rate(6 hours)"] -->|"LIVE · retries x3"| SF["Step Functions Standard<br/>PassShiftIngestStateMachine · X-Ray"]
+  EB -.->|"undelivered event"| DLQ["SQS IngestDeliveryDLQ<br/>SSE · 4-day retention"]
+  SF --> FETCH["FetchForecast"] -->|"valid snapshot"| ARCH["ArchiveSnapshot"] --> PUB["ComputeAndPublish"]
+  FETCH -->|"LIVE"| OM["Open-Meteo Single Runs<br/>ECMWF"]
+  FETCH -->|"REPLAY / WHIPSAW"| FIX["Archived fixtures"]
+  FETCH -.->|"upstream failure"| STALE["MarkStaleLkg"]
+  STALE -.->|"LIVE recovery waits<br/>15 / 30 / 60 min"| FETCH
+  ARCH -->|"If-None-Match"| S3
+  PUB -->|"conditional transaction"| DDB[("DynamoDB PassShiftTable<br/>on-demand · TTL · Streams")]
+  PUB -->|"immutable evidence"| S3
+  STALE -->|"metadata only"| DDB
+
+  FN -->|"read / write"| DDB
+  FN -->|"archive reads + audio cache"| S3
+  FN -->|"template base"| DET["Deterministic templates"]
+  FN -->|"gated phrasing"| BR["Bedrock Nova 2 Lite<br/>global.amazon.nova-2-lite-v1:0<br/>+ versioned Guardrail"]
+  BR -->|"candidate"| VER["Numeric + verdict verifier"]
+  BR -->|"provider error or verifier rejection"| GROQ["Groq · openai/gpt-oss-20b"]
+  GROQ -->|"candidate"| VER
+  VER -->|"rejected / unavailable"| DET
+  VER -->|"verified reply"| FN
+  DET --> FN
+  FN -->|"gated speech"| POLLY["Polly SynthesizeSpeech"] -->|"hash-addressed cache"| S3
+
+  DDB -->|"Streams filter: SK = LATEST"| ALERT["AlertEvaluator"] --> SNS["SNS WatchTopic"]
+  ALERT -->|"WATCH rows"| DDB
+  FN -->|"StartExecution / poll"| SF
+  FN -->|"kill switches + Groq key"| SSM["SSM Parameter Store<br/>3 switches + data"]
+  FN -->|"alarm status"| CW["CloudWatch<br/>8 alarms + dashboard"]
+  SF -.->|"traces"| CW
 ```
 
-[Template](template.yaml) · [Workflow](statemachine/ingest.asl.json) · [Domain logic](packages/shared/src/diff.ts) · [AWS handlers](backend/src/handlers/)
+Live flags are `EnableCloudFront=false` and `EnableAccounts=false`: the custom domain uses a regional ACM certificate and API Gateway custom-domain binding (managed outside `template.yaml`), `SiteFunction` serves the SPA from private S3, and no CloudFront distribution or Cognito/account resources are active. Source: [template.yaml](template.yaml) · [statemachine/ingest.asl.json](statemachine/ingest.asl.json).
 
-## The Hard Part
+## AWS service matrix (live stack)
 
-1. **Monotonic publication.** Read a consistent head, bound history to that run, and compute against the same crossing hours. The transaction requires `attribute_not_exists(runTimeUtc) OR runTimeUtc < :newRunTimeUtc` and checks the predecessor is unchanged. A lost race forces recomputation or rejection. An obsolete candidate exercises the actual conditional update so DynamoDB returns its individual rejection code.
-2. **Idempotency.** One transaction publishes `LATEST` and inserts `RUN#<UTC>` once. S3 writes require `If-None-Match: *`. A conflicting staged diff uses a content-hashed alternative key. Readers follow only the committed pointer. A failed transaction can leave an unreferenced object.
-3. **Last-known-good recovery.** Transient fetch errors retry after 2 and 4 seconds. A conditional metadata update preserves signal, readings, publication time and artifact keys. An older failed attempt cannot mark a newer attempt stale. A missing head remains unavailable. A newer healthy publication clears staleness.
+| Service / resource | Live configuration | Role |
+|---|---|---|
+| **ACM + API Gateway custom domain** | Regional ACM certificate; `passshift.akashnaickar.dev` → `ForecastApi` (`$default`); binding is outside `template.yaml` | HTTPS entry; no CloudFront distribution |
+| **API Gateway HTTP API** | `ForecastApi`, `$default` stage, CORS pinned to `AllowedOrigin`, throttling 50 burst / 25 rps default plus route limits; **17 routes** | Same-origin static site + API; optional `AccountApi` inactive |
+| **Lambda (7)** | `nodejs24.x`, `arm64`, 256 MB, 30 s (`FetchForecast` 45 s), X-Ray Active: `SiteFunction`, `ApiFunction`, `FetchForecastFunction`, `ArchiveSnapshotFunction`, `ComputeAndPublishFunction`, `MarkStaleLkgFunction`, `AlertEvaluatorFunction` | Static SPA, read/write API, ingest workflow, stream alerts; `AccountProfileFunction` inactive |
+| **Step Functions** | Standard `PassShiftIngestStateMachine`, X-Ray enabled, 7,800 s timeout; `FetchForecast → ArchiveSnapshotToS3 → ComputeAndPublish`; upstream failure → `MarkStaleLkg` with LIVE recovery waits 15/30/60 min (max 3) | One pinned ECMWF run per execution; atomic publish or last-known-good (LKG) preservation; retry backoff 2 s, 4 s |
+| **EventBridge** | Rule `rate(6 hours)`, enabled, input `{"mode":"LIVE"}`, retries 3, max event age 3,600 s; scheduler role starts only the state machine | Schedules ingestion four times daily; undelivered events go to the DLQ |
+| **SQS** | `IngestDeliveryDLQ`, SSE enabled, 4-day retention (345,600 s); queue policy scoped to the EventBridge rule ARN | Captures undelivered scheduled ingests; `IngestDeliveryAlarm` watches queue depth |
+| **S3** | `ForecastBucket` (`Retain`): versioning enabled, SSE AES256, all public access blocked, CORS pinned to the live domain; lifecycle expiry: replay-session diffs and quarantine 14 d, `audio/` 30 d (noncurrent 14 d), expired delete markers removed | `site/`, snapshots, diffs, quarantine and hash-addressed Polly audio cache |
+| **DynamoDB** | `PassShiftTable`, on-demand, PK/SK single table, TTL `expiresAt`, Streams `NEW_AND_OLD_IMAGES` | `LATEST`, run history, replay partitions, watches, cooldowns, hazards, daily budget and cache counters; conditional publication fence |
+| **DynamoDB Streams → Lambda** | Event source `PublicationStream`: `TRIM_HORIZON`, batch 10, max retries 3, `ReportBatchItemFailures`, filter `SK = LATEST` | `AlertEvaluatorFunction` evaluates watches and publishes changes |
+| **SNS** | `WatchTopic` | Email watch notifications from `AlertEvaluator`; `ApiFunction` subscribes email endpoints |
+| **Polly** | `SynthesizeSpeech` (Kajal neural default; voice/engine overridable), gated by `EnableCopilotAudio` + `ENABLE_POLLY` | Brief and Copilot speech cached under `audio/` with 5-minute presigned playback |
+| **Amazon Bedrock** | `global.amazon.nova-2-lite-v1:0` via Converse; versioned `DispatchGuardrail` + `DispatchGuardrailVersion` (denies unverified road-clearance claims plus content filters), active with `EnableBedrock=true` | Guarded phrasing over deterministic ground truth; IAM scoped to inference profiles, `amazon.nova-*` and the guardrail |
+| **Groq (external API)** | `openai/gpt-oss-20b`, active with `EnableGroq=true`; API key read from SSM `/passshift/prod/GROQ_API_KEY` (not created by `template.yaml`) | Fallback phrasing after provider failure or numeric rejection; still verified, else deterministic fallback |
+| **SSM Parameter Store** | 3 runtime switches: `/passshift/prod/ENABLE_BEDROCK`, `ENABLE_POLLY`, `ENABLE_HAZARD_WRITES`; plus `/passshift/prod/ALARM_NAMES` (8-alarm inventory); `/passshift/prod/GROQ_API_KEY` read at runtime | Toggle paid/sensitive paths without deploy; alarm lookup; Groq access |
+| **CloudWatch** | **8 alarms**: `IngestFailuresAlarm`, `LambdaErrorsAlarm`, `IngestDeliveryAlarm`, `Api5xxAlarm`, `Api4xxAlarm`, `LambdaDurationAlarm`, `DynamoDbThrottleAlarm`, `DailyBudgetCapAlarm`; dashboard `passshift-ap-south-1` | Structured logs and operational alarms; no monthly billing alarm |
+| **X-Ray** | Active tracing on all 7 Lambdas and the Standard workflow; API surfaces the invocation root trace via `/api/system-health` | End-to-end request and workflow tracing |
+| **IAM** | SAM execution roles and scoped inline policies: S3 prefixes, DynamoDB keys, `/passshift/prod/*` SSM, Bedrock profiles/`amazon.nova-*`/guardrail, Polly, SNS email subscribe, Step Functions start/describe, `cloudwatch:DescribeAlarms`; EventBridge role limited to `states:StartExecution` | Least-privilege runtime and scheduling access |
+| **Not active (conditional)** | CloudFront OAC/distribution/function/headers/cache/bucket policy (`EnableCloudFront=false`); Cognito user pool/domain/client/Google IdP, `AccountApi` (`/v1/me`), `AccountProfileTable`, `AccountProfileFunction` (`EnableAccounts=false`) | No CloudFront or account resources in the live stack |
 
-LIVE, WHIPSAW and canonical REPLAY have distinct partitions. Every interactive replay gets a MODE#FAULT_TEST partition with a UUID suffix and a 24-hour DynamoDB TTL for eventual cleanup. Identical sessions reuse the same immutable S3 weather artifacts. The public API accepts injected faults only for isolated replay sessions.
+<details>
+<summary><strong>All 17 ForecastApi routes (13 ApiFunction + 4 SiteFunction)</strong></summary>
 
-## What the model says
+- **SiteFunction (4):** `GET /` · `GET /pass.svg` · `GET /assets/{file}` · `GET /{file}`
+- **ApiFunction (13):** `POST /api/copilot` · `GET /api/hazards` · `POST /api/hazards` · `GET /api/system-health` · `GET /v1/corridor` · `POST /v1/watches` · `GET /v1/brief/audio` · `GET /v1/artifact` · `GET /v1/corridor/artifact` · `GET /v1/corridor/latest` · `GET /v1/corridor/history` · `POST /v1/ingest/trigger` · `GET /v1/ingest/status`
 
-The [five unmodified Open-Meteo responses and checksums](packages/shared/src/fixtures/manifest.json) cover **10 Dec 2026, 05:30–08:30 IST**. Flip uses runs issued on 6–7 December. Whipsaw samples the 7, 8 and 9 December 00Z forecasts for that same morning, giving 5.11 → 1.68 → 4.90 cm at South Portal. These are daily samples. Sissu shows **1.26 → 1.54 → 0.56 cm** across the three Flip runs. The app shows a shared grid note only when Sissu and North Portal return identical grid coordinates. The three hourly amounts end at 01, 02 and 03 UTC. Temperatures use the minimum of those end-hour readings.
+</details>
 
-| Model initialization (UTC) | Manali | South Portal | North Portal | South air | Signal |
-|---|---:|---:|---:|---:|---|
-| 6 Dec 12Z | 0 cm | 0.28 cm | 1.05 cm | −1.7°C | CAUTION |
-| 6 Dec 18Z | 0 cm | 4.27 cm | 2.87 cm | −1.6°C | HOLD |
-| 7 Dec 00Z | 0 cm | 5.11 cm | 2.87 cm | −0.9°C | HOLD |
+## Reproduce locally
 
-A checkpoint shows **AIR ≤ 0°C** when its latest modeled air low for the selected window is at or below 0°C, even with zero snowfall. This is a temperature cue. The app has no pavement or moisture sensors, and a warmer air forecast cannot rule out ice. See [National Weather Service winter driving guidance](https://www.weather.gov/media/aly/Safety/WinterDrivingSafety.pdf#page=2).
-
-LIVE pins a six-hourly ECMWF initialization with a six-hour publication allowance. The 18Z and 00Z cycles target the morning starting at the next or current 00 UTC respectively. Later cycles target the following day. A cold start backfills two preceding runs and the workflow always compares three consecutive cycles for the same valid hours. A single snapshot has no measured revision. A same-cycle repair only inserts missing history and a run-specific comparison under `COMPARISON#<runTimeUtc>`. It leaves `LATEST` and its stale metadata untouched.
-
-The badge explains the latest revision. The Dec 10 replay moves from **SINGLE RUN** to **VOLATILE FLIP** (+3.99 cm), then **HEAVY PORTAL SNOW** (5.11 cm after a +0.84 cm change). The three-run change remains +4.83 cm. The published reason is read from the archive without relabelling. New publications include versioned rules and SHA-256 digests of normalized inputs and decisions. The proof tab compares the selected window with the committed S3 diff. Legacy records without evidence are marked as such. The original replay JSON remains available alongside the re-evaluated publication.
-
-GO windows with measurable changes between archived comparison runs are labeled **GO · PRIOR SWING**; **GO · STEADY** is reserved for zero measured snowfall swing. A single run has no observed comparison and is identified as such. Swing is a nonnegative path length, so it does not imply a direction or claim that prior forecasts predicted current conditions.
-
-## Reproducible fixture backtest
-
-Run `npm run evaluate:fixtures` to evaluate the archived Flip and Whipsaw scenarios and the captured Live comparison snapshots. The command regenerates [`docs/fixture-backtest.md`](docs/fixture-backtest.md) and its JSON summary. The Live capture is four crossing windows with three published normalized snapshots per window, fetched from the public endpoint on 18 Dec 2026. It preserves checkpoint weather values and UTC initialization strings; it is not a raw upstream ECMWF response or a full 90-hour archive. Results report lead time to first HOLD, history-aware versus latest-only divergence, and a ±0.5 cm threshold sensitivity sweep. **Archived fixtures only; no ground-truth road-closure labels.** This is a deterministic policy evaluation, not a safety or forecast accuracy study.
-
-The property checks hold the revision trigger fixed when testing the effect of colder portal air. Colder air cannot relax the absolute cold threshold. Cooling only the latest run may reduce a separate warming-revision alert, so an unconditional monotonicity claim would conflict with corridor-1 rules.
-
-**HOLD** takes precedence for portal snowfall ≥4 cm, an increase ≥3 cm in the latest revision, or portal snowfall ≥2 cm with minimum portal temperature ≤−4°C. **CAUTION** covers portal snowfall ≥1.5 cm, an increase ≥1 cm, an absolute temperature revision ≥3°C, or a portal minimum ≤−2°C. The remaining cases are **GO**. These are project heuristics. Check official road restrictions before travelling. PassShift cannot establish road clearance, observed snowfall or ice.
-
-## Production Hardening Roadmap
-
-Done in this stack:
-
-- Static assets are served from private S3 through CloudFront with Origin Access Control (OAC).
-- Demo test-bench mutation and fault controls are hidden in default production builds; only builds with `VITE_ENABLE_DEMO_CONTROLS=true` (such as the local fixture `--build`) expose them.
-- Daily request and token counters are capped in DynamoDB by `DailyRequestCap` and `DailyTokenCap`, SSM kill switches gate optional Bedrock phrasing, Polly synthesis and hazard writes, and CloudWatch alarms cover API errors, Lambda errors/duration, DynamoDB throttling and daily budget caps.
-
-Still open:
-
-- Apply AWS WAF rules and require Cognito or IAM authorization on the public mutation, Copilot, hazard, audio and watch endpoints.
-- Review S3 lifecycle rules so cached audio, replay sessions and archived evidence are retained or expired as intended.
-- Add a stale-forecast CloudWatch alarm and confirm monthly billing alerting (for example an AWS Budget or a `us-east-1` Billing alarm).
-- Run tests, frontend builds and SAM validation in GitHub Actions CI.
-
-## Reproduce
-
-Use Node.js 24, npm, AWS CLI v2 and SAM CLI. Commands below use PowerShell 7 from the repository root. Authenticate the `hackathon` profile using a deployment role. No credentials belong in frontend configuration.
+Prerequisites: Node.js 24 (CI runs Node.js 22), npm, AWS CLI v2 and SAM CLI. Run from the repository root. At verification, **331 backend + 199 frontend tests** passed locally; [CI](.github/workflows/ci.yml) reruns the study check, both test suites and the production build on pushes and pull requests.
 
 ```powershell
 npm ci
-npm test
-npm run build
-sam validate --lint --region ap-south-1 --profile hackathon
-npm run sam:build
-node scripts/verify-gate.mjs
+npm test                     # backend Vitest suite
+npx vitest run frontend/src  # frontend Vitest suite
+npm run build                # typecheck, lint, frontend production build
 ```
 
-The last command loads all six bundles, reads the fixtures and contacts Open-Meteo. The npm workspace supplies esbuild and dependencies even when SAM reports no package manifest in `backend/src`.
+The React app can run against a deployed API with `$env:VITE_API_BASE_URL = "https://<api-id>.execute-api.ap-south-1.amazonaws.com"` and `npm run dev`; the default allowed local origin is `http://localhost:5173`. For a labelled offline fixture preview, run `node scripts/start-local-100x.mjs --port 4317 --build` and open `http://127.0.0.1:4317/`.
 
-### Deploy and verify
+## Deploy the Mumbai stack
 
-The stack provisions AWS resources and exposes public, throttled HTTP routes. The schedule starts four workflows daily. Manual triggers, retries, logs, storage and traffic can consume credits. Check your plan before deploying. The template defaults to Node.js 24. See the [AWS runtime lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html).
-
-`EnableCloudFront` defaults to `true` to preserve existing distributions. Use `true` for the full release after AWS confirms account verification, and keep it `true` on stacks that already have CloudFront. If an update rolled back with the CloudFront verification error, wait for `UPDATE_ROLLBACK_COMPLETE` before retrying. [CloudFormation condition behavior](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/conditions-section-structure.html)
-
-While verification is pending, check the existing stack before selecting the temporary guest-site path. Run both commands with the `hackathon` profile in `ap-south-1`.
+Stack `passshift`, region `ap-south-1` (Mumbai), profile `hackathon`, using the live guest-site configuration (`EnableCloudFront=false`, `EnableAccounts=false`) and guarded AI/speech enabled.
 
 ```powershell
-aws cloudformation describe-stacks --stack-name passshift --profile hackathon --region ap-south-1 --query 'Stacks[0].StackStatus' --output text
-aws cloudformation list-stack-resources --stack-name passshift --profile hackathon --region ap-south-1 --query "StackResourceSummaries[?ResourceType=='AWS::CloudFront::Distribution'].[LogicalResourceId,ResourceStatus]" --output table
-```
-
-Set `$enableCloudFront = "false"` below only for a new guest stack or an existing guest stack with no active CloudFront distribution. Review the change set before accepting it. In this mode the change set should contain no CloudFront additions or removals. The HTTP API and its read-only site Lambda serve the private S3 `site/` prefix at the API URL. Once AWS clears verification, rerun with `$enableCloudFront = "true"` and use the new `SiteUrl`. Treat the CloudFront release gate as pending until that deployment and smoke check pass.
-
-```powershell
-$ErrorActionPreference = "Stop"
-$PSNativeCommandUseErrorActionPreference = $true
 $env:AWS_PROFILE = "hackathon"
 $env:AWS_REGION = "ap-south-1"
-$enableCloudFront = "true"
-sam deploy --confirm-changeset --no-fail-on-empty-changeset --parameter-overrides "EnableCloudFront=$enableCloudFront"
-$stack = (aws cloudformation describe-stacks --stack-name passshift --output json | ConvertFrom-Json).Stacks[0]
+
+sam validate --lint --profile hackathon --region ap-south-1
+npm run sam:build
+sam deploy --stack-name passshift --region ap-south-1 --profile hackathon `
+  --confirm-changeset --no-fail-on-empty-changeset --capabilities CAPABILITY_IAM --resolve-s3 `
+  --parameter-overrides `
+    EnableAccounts=false EnableCloudFront=false EnableGroq=true EnableCopilotAudio=true AllowedOrigin=https://passshift.akashnaickar.dev `
+    EnableBedrock=true BedrockModelId=global.amazon.nova-2-lite-v1:0 DailyTokenCap=250000
+```
+
+When `EnableGroq=true`, create `/passshift/prod/GROQ_API_KEY` as a SecureString in SSM Parameter Store first. After deployment, build and upload the site, then run the real-AWS gate:
+
+```powershell
+$stack = (aws cloudformation describe-stacks --stack-name passshift --profile hackathon --region ap-south-1 --output json | ConvertFrom-Json).Stacks[0]
 $out = @{}
 $stack.Outputs | ForEach-Object { $out[$_.OutputKey] = $_.OutputValue }
 $apiUrl = $out.ApiBaseUrl
-$siteUrl = $out.SiteUrl
 $dest = "s3://$($out.BucketName)/site"
+
 $env:VITE_API_BASE_URL = ""
 npm run build
 node scripts/verify-gate.mjs $apiUrl --proof
-node scripts/verify-suite.mjs $apiUrl
-aws s3 sync frontend/dist/assets "$dest/assets" --size-only --cache-control "public,max-age=31536000,immutable"
-aws s3 sync frontend/dist "$dest" --exclude "assets/*" --cache-control "no-cache,max-age=0,must-revalidate"
-Write-Output $siteUrl
+
+aws s3 sync frontend/dist/assets "$dest/assets" --profile hackathon --region ap-south-1 --size-only --cache-control "public,max-age=31536000,immutable"
+aws s3 sync frontend/dist "$dest" --profile hackathon --region ap-south-1 --exclude "assets/*" --cache-control "no-cache,max-age=0,must-revalidate"
+Write-Output $out.SiteUrl
 ```
 
-Only publish the site after the gate and build succeed. The gate initializes missing canonical replay steps, runs a live ingest and checks a disposable replay with a 429 after 18Z, recovery at 00Z and a rejected older write. Bash users can run `bash scripts/verify-gate.sh "$apiUrl" --proof`.
+`$out.SiteUrl` is the API URL when CloudFront is disabled. Attach the ACM certificate and API Gateway custom domain for `passshift.akashnaickar.dev` separately, then smoke-test the custom domain. The gate initializes missing canonical replay steps, checks a live ingest, proves LKG recovery and out-of-order rejection in isolated replay partitions, and should pass before publishing the new site.
 
-Both serving modes use same-origin `/v1/*` API routes. `ApiBaseUrl` is the direct API endpoint for smoke checks. `SiteUrl` points to CloudFront in the full release and equals `ApiBaseUrl` in legacy mode. `SiteDistributionId` appears only in the full release. After uploading, open `SiteUrl` and confirm the page, its hashed assets, `/sw.js`, and the latest forecast load successfully.
+## Known Limits
 
-For local UI work set `VITE_API_BASE_URL` to the API URL and run `npm run dev`. The default allowed origin is `http://localhost:5173`.
+- **Planning heuristic, not clearance.** GO / CAUTION / HOLD are deterministic planning rules, not checkpoint policy. The default **2WD Hatchback** and other vehicle profiles cannot establish pavement conditions, ice, official road status or permission to cross; ice is a possibility, never a diagnosis. Always verify [district road status](https://hplahaulspiti.nic.in/road-status/).
+- **Study scope.** The 14-of-15 result is conditional on portal forecast snow ≥1 cm and uses archived daily 00 UTC runs; production LIVE uses six-hourly cycles. The study compares forecasts and planning rules, not observed road closures, safety outcomes or weather-service accuracy. A separate selected road-report sample cannot estimate detection rate, lead time or safety benefit.
+- **AI is phrasing only.** Bedrock and Groq never supply weather numbers or verdicts; candidates failing the numeric/verdict verifier or guardrail fall back. Groq requires an external API and the out-of-band SSM key. Daily budget caps are enforced in DynamoDB, and the `$0.34/mo` idle estimate excludes usage and is a planning figure, not an AWS bill or spending cap.
+- **No public fault bench.** The live production build has **no active fault-injection test bench**: fault, out-of-order fence and concurrent-race controls stay hidden unless a local fixture build sets `VITE_ENABLE_DEMO_CONTROLS=true`. Real AWS fault/LKG/fence checks are exercised through `scripts/verify-gate.mjs <ApiBaseUrl> --proof` using isolated replay partitions.
+- **Guest-only, no CloudFront.** The live stack runs guest-only (`EnableAccounts=false`, trips in browser `localStorage`) and without CloudFront (`EnableCloudFront=false`); only 7 Lambdas are active. The ACM/custom-domain binding is not declared in `template.yaml`, so a fresh deployment produces an API URL and needs the domain attached separately.
+- **Operational coverage.** There is no monthly AWS Budget or `us-east-1` billing alarm; the 8 alarms cover ingestion, Lambda, API, DynamoDB, delivery and daily caps. Email watch delivery, signed-in sync and offline audio playback are outside the automated gate. CI runs study regeneration, both test suites and the build; SAM validation, deployment and `verify-gate --proof` remain manual AWS steps.
 
-### Optional accounts
+## AI tools used & data
 
-Accounts are off by default (`EnableAccounts=false`): the app runs guest-only and keeps trip state in browser `localStorage`. To enable Cognito accounts, deploy with `EnableAccounts=true`, `AccountSiteOrigin=https://<site-origin>` (the exact existing site origin, no trailing slash) and `AccountDomainPrefix=<unique-prefix>`. To add Google federation, set both `GoogleOAuthClientId` and `GoogleOAuthSecretId` (the ID of a Secrets Manager secret containing the Google `client_secret` JSON field). Build the frontend with `VITE_COGNITO_DOMAIN` (the hosted UI domain), `VITE_COGNITO_CLIENT_ID`, and `VITE_COGNITO_GOOGLE_ENABLED=true` when Google federation is configured. The frontend enables sign-in only when `VITE_COGNITO_DOMAIN` and `VITE_COGNITO_CLIENT_ID` are set.
-
-### Optional AI and speech
-
-Copilot phrasing and speech are opt-in. `EnableBedrock` with `BedrockModelId` (and optional `BedrockGuardrailId`/`BedrockGuardrailVersion`) enables Bedrock phrasing over the deterministic ground truth; `EnableCopilotAudio` with optional `PollyVoiceId`/`PollyEngine` enables Polly synthesis. Both default to `false`, so Copilot uses deterministic templates and returns no audio. The `/passshift/prod/ENABLE_BEDROCK` and `/passshift/prod/ENABLE_POLLY` SSM kill switches pause those paths; the `ENABLE_POLLY` switch gates Polly synthesis. Daily limits `DailyRequestCap` (default 2000) and `DailyTokenCap` (default 50000) are enforced in DynamoDB and emit `DailyBudgetCapExceeded` when reached. The monthly spend estimate is planning-only; this stack does not create a `us-east-1` Billing alarm.
-
-### Local fixture preview
-
-Run `node scripts/start-local-100x.mjs --port 4317 --build` to build the frontend and serve it with the local fixture API at `http://127.0.0.1:4317/`. The `--build` step sets `VITE_ENABLE_DEMO_CONTROLS=true`; default production builds omit it and hide the demo test-bench mutation and fault controls.
-
-The fixture is for UI and workflow rehearsal, not a forecast or messaging service:
-
-- Live mode uses shifted archived fixtures, not a fresh Open-Meteo fetch.
-- Copilot replies are deterministic templates with a silent local `/clip.wav` clip, not Bedrock phrasing or Polly speech.
-- Watch requests are local stubs: the test channel returns `TEST_SINK`, and a Live email request returns `CONFIRMATION_REQUIRED`, without sending any email.
-- Hazards, counters, budgets, kill switches and `/api/system-health` are in-memory fixture values, not DynamoDB or AWS telemetry.
-
-### HTTP contract
-
-| Route | Input and result |
-|---|---|
-| `GET /v1/corridor/latest` | `mode=LIVE`, `REPLAY` or `WHIPSAW`, optional `replayId`. Returns the head and recent runs. Use `latest.comparisonRuns` for aligned hours. |
-| `GET /v1/corridor/history` | Same scope, optional `limit=1..50`. Newest first. |
-| `POST /v1/ingest/trigger` | JSON with `mode`, optional `runStep` (1–3), `replayId` (UUID v4), `injectFault` (429 or TIMEOUT as a string) or `simulateOutOfOrder` (boolean). Returns HTTP 202 and an execution ARN. |
-| `GET /v1/artifact` | `key` must identify a snapshot or diff in the suite archive. Returns the JSON artifact. |
-| `GET /v1/brief/audio` | `mode`, `lang=en\|hi` and optional `window` (0530-0830, 0830-1130, 1130-1430, 1430-1730). Five-minute S3 URL, key, cache flag and script. Optional `vehicle=2WD|4X4` applies the selected planning rule. Stale or started Live windows return HTTP 409. |
-| `GET /v1/ingest/status` | URL-encoded `executionArn`. Check both execution status and output. A successful workflow may have preserved stale data or rejected an old run. |
-
-After judging, use `sam delete --stack-name passshift --region ap-south-1 --profile hackathon` to remove the running stack. The versioned forecast bucket is retained. Review stored versions and CloudWatch logs separately.
-
-[Credits and data license](CREDITS.md)
+- **Codex (OpenAI)** — repository setup, forecast normalization, SAM infrastructure, backend handlers, React interface, original schematic art, deployment and AWS verification.
+- **DeepSeek V4.1 Flash via OpenCode** — deterministic domain engine, scenario replays, corridor map, Snow Lens, Copilot verifier, BLE simulator, FinOps/architecture walkthrough, tests, Playwright E2E and README maintenance.
+- **Data** — ECMWF IFS forecasts via Open-Meteo Single Runs (CC BY 4.0); Lahaul & Spiti district administration advisories. Libraries, licenses and full credits: [CREDITS.md](CREDITS.md).

@@ -1,0 +1,13 @@
+.townComparison .decisionStudy {margin-inline:clamp(16px,2vw,24px);padding-block:20px;border-top:1px solid #e2e8f0;color:#0c1626;font-variant-numeric:tabular-nums}
+.decisionStudy h3 {font-size:18px;letter-spacing:-.02em;margin:0}
+.townComparison .decisionStudy p {font-size:13px;line-height:1.55;color:#475569;margin:8px 0}
+.studyFindings {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:20px;margin:18px 0;font-size:14px;line-height:1.55;color:#334155}
+.studyFindings strong {display:block;font-size:24px;line-height:1.4;color:#0c1626;margin-bottom:4px}
+.decisionStudy summary,.decisionStudy a {cursor:pointer;font-weight:700;color:#075985}
+.decisionStudy summary {padding-block:12px;font-size:14px}
+.decisionStudy table {width:100%;border-collapse:collapse;font-size:13px}
+.decisionStudy :is(th,td) {border-bottom:1px solid #e2e8f0;padding:10px 4px;text-align:right}
+.decisionStudy th:first-child {text-align:left}
+.decisionStudy tbody tr:last-child {background:#ecfdf5;color:#065f46}
+.decisionStudy a {text-decoration:underline;text-underline-offset:3px}
+.decisionStudy details a {display:inline-block;font-size:14px;padding-block:12px}

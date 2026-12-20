@@ -1,0 +1,43 @@
+/* Isolated from the classic direction selector. */
+header .route .crossingRouteHeading small {
+  margin-top:4px; color:#486079; font-variant-numeric:tabular-nums;
+}
+header .route .crossingRouteHeading .swap {
+  position:relative; padding:0; border:0; background:transparent; isolation:isolate;
+}
+header .route .crossingRouteHeading .swap svg {
+  box-sizing:content-box; padding:8px; border-radius:50%; background:#102239;
+  box-shadow:0 0 0 2px #edf2f7,0 3px 7px #112a421a;
+}
+header .route .crossingRouteHeading .swap:hover svg { background:#244b6b; }
+.passTrail { display:none; }
+@media(min-width:900px) {
+  header .route h1.crossingRouteHeading { gap:8px; }
+  header .route .crossingRouteHeading small { font-size:11px; }
+  header .route .crossingRouteHeading .swap { width:clamp(96px,calc(34vw - 210px),146px); height:52px; }
+  .passTrail { display:block; position:absolute; inset:0; pointer-events:none; z-index:-1; }
+  .trailTerrain { position:absolute; inset:0; background:url("./pass-trail.svg") center / 100% 100% no-repeat; }
+  .swap[aria-pressed=true] .trailTerrain { transform:scaleX(-1); }
+  .trailMarker {
+    position:absolute; left:95%; top:45%; width:7px; height:7px;
+    border-radius:50%; background:#f5a623; box-shadow:0 0 0 1.5px #102239;
+    transform:translate(-50%,-50%);
+  }
+  .swap[aria-pressed=true] .trailMarker { top:72%; }
+}
+@media(min-width:900px) and (prefers-reduced-motion:no-preference) {
+  .trailMarker { animation:crossThePass 820ms cubic-bezier(.36,0,.28,1) both; }
+  .swap[aria-pressed=true] .trailMarker { animation-name:descendThePass; }
+}
+@keyframes crossThePass {
+  from { left:5%; top:72%; }
+  28% { left:30%; top:61%; }
+  72% { left:70%; top:54%; }
+  to { left:95%; top:45%; }
+}
+@keyframes descendThePass {
+  from { left:5%; top:45%; }
+  28% { left:30%; top:54%; }
+  72% { left:70%; top:61%; }
+  to { left:95%; top:72%; }
+}

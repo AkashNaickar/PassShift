@@ -1,5 +1,5 @@
 import { CHECKPOINTS, GRID_LAPSE_NOTE } from "@passshift/shared";
-import { portalSnowThresholds } from "@passshift/shared/decision";
+import { limits, portalSnowThresholds, twoWheelLimits } from "@passshift/shared/decision";
 import type { VehicleProfile } from "@passshift/shared/traveler";
 
 const FREEZE_VIEW_HEIGHT = 280;
@@ -72,23 +72,35 @@ export interface SnowGauge {
   holdPct: number;
   margin: string;
   signal: "GO" | "CAUTION" | "HOLD";
+  combinedSnowCm: number;
+  combinedTempC: number;
+  coldCautionC: number;
+  coldSnowHold: boolean;
 }
 
-export function snowGauge(snowCm: number, vehicle: VehicleProfile): SnowGauge {
+export function snowGauge(snowCm: number, vehicle: VehicleProfile, tempC?: number): SnowGauge {
   const { caution, hold } = portalSnowThresholds(vehicle);
+  const combinedSnowCm = vehicle === "2WD" ? twoWheelLimits.combined : limits.combinedSnowCm;
+  const combinedTempC = vehicle === "2WD" ? twoWheelLimits.cold : limits.combinedLowC;
+  const coldCautionC = vehicle === "2WD" ? twoWheelLimits.low : limits.lowC;
   const value = Math.max(0, snowCm);
+  const finiteTemp = tempC !== undefined && Number.isFinite(tempC) ? tempC : undefined;
+  const coldSnowHold = finiteTemp !== undefined && value >= combinedSnowCm && finiteTemp <= combinedTempC;
+  const coldCaution = finiteTemp !== undefined && finiteTemp <= coldCautionC;
   const scaleMax = Math.max(6, Math.ceil(Math.max(value, portalSnowThresholds("2WD").hold, portalSnowThresholds("4X4").hold)));
   const percent = (v: number) => Math.min(100, Math.max(0, v / scaleMax * 100));
-  const margin = value >= hold ? `${(value - hold).toFixed(2)} cm over HOLD`
-    : value >= caution ? `${(hold - value).toFixed(2)} cm to HOLD`
+  const activeHold = finiteTemp !== undefined && finiteTemp <= combinedTempC ? Math.min(hold, combinedSnowCm) : hold;
+  const margin = value >= activeHold ? `${(value - activeHold).toFixed(2)} cm over HOLD`
+    : value >= caution || coldCaution ? `${(activeHold - value).toFixed(2)} cm to HOLD`
     : `${(caution - value).toFixed(2)} cm to CAUTION`;
   return {
     value, caution, hold, scaleMax,
     valuePct: Number(percent(value).toFixed(2)),
     cautionPct: Number(percent(caution).toFixed(2)),
-    holdPct: Number(percent(hold).toFixed(2)),
+    holdPct: Number(percent(activeHold).toFixed(2)),
     margin,
-    signal: value >= hold ? "HOLD" : value >= caution ? "CAUTION" : "GO"
+    signal: value >= hold || coldSnowHold ? "HOLD" : value >= caution || coldCaution ? "CAUTION" : "GO",
+    combinedSnowCm, combinedTempC, coldCautionC, coldSnowHold
   };
 }
 

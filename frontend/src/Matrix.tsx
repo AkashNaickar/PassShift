@@ -1,3 +1,5 @@
+import { CheckpointArt } from "./CheckpointArt";
+import { formatRunIST } from "@passshift/shared/traveler";
 import { Fragment } from "react";
 import { ChevronRight, Snowflake } from "lucide-react";
 import { Hourly, names, RunLabel } from "./Details";
@@ -37,11 +39,11 @@ function Rows({ order, head, focused, index, inspect, hover, peek, elapsed }: In
       {runs.map(({runTimeUtc}) => {
         const prior = runTimeUtc !== head.runTimeUtc;
         return <span role="columnheader" key={runTimeUtc} className={prior ? "prior" : "latest"} aria-hidden={peek && prior}>
-          <RunLabel time={runTimeUtc}/>
+          {!prior && <span className="currentIssue">Latest</span>}<RunLabel time={runTimeUtc}/>
         </span>;
       })}
       {comparing && <><span className="trend" role="columnheader" aria-hidden={peek}>Snow trend</span>
-        <span className="changeLabel" role="columnheader" aria-hidden={peek}>Net<em> change</em><small>Snow · first to latest</small></span></>}
+        <span className="changeLabel" role="columnheader" aria-hidden={peek}>Change<small>First to latest</small></span></>}
     </div>
     {order.map((i,row) => {
       const point = head.checkpoints[i]!;
@@ -56,29 +58,32 @@ function Rows({ order, head, focused, index, inspect, hover, peek, elapsed }: In
         <div data-focused={focused===i} className={"columns row" + (active ? " inspecting" : "") + (i===highlight && !peek ? " high" : "")} role="row"
           onMouseEnter={()=>hover(i)} onMouseLeave={()=>hover()} onFocus={()=>hover(i)} onBlur={()=>hover()}
           onClick={() => inspect(active ? undefined : i)}>
-          {peek && i===Math.floor(head.checkpoints.length/2) && <HiddenInsight head={head}/>}
           <div role="rowheader" className="place">
             <i className="spine" aria-hidden="true" data-tunnel={[i,following].includes(2) && [i,following].includes(3)} data-end={following===undefined} data-signal={neutralSpine ? undefined : point.snowfallCm>=3 ? "HOLD" : point.snowfallCm>0 || point.tempC<=0 ? "CAUTION" : "GO"}/>
             <button title="Open hourly forecast" aria-expanded={active}
               aria-controls={active ? "hourly-detail" : undefined}>
-              <span>{names[i]}</span><small>{point.elevation.toLocaleString("en-US")} m
+              <CheckpointArt index={i} snow={point.snowfallCm>0}/>
+              <span className="stopName">{names[i]}<small>{point.elevation.toLocaleString("en-US")} m
                 {shared && <span title="Shares the ~9 km ECMWF grid cell with North Portal."> · Shared grid</span>}
-              </small>
+              </small></span>
             </button>
           </div>
           {runs.map((run, j) => {
             const value = run.checkpoints[i]!;
             const prior = j < runs.length - 1;
+            const stamp = formatRunIST(run.runTimeUtc);
             return <div role="cell" key={run.runTimeUtc} className={prior ? "value prior" : "value latest"} aria-hidden={peek && prior}>
-              <b data-snow={value.snowfallCm===0 ? "zero" : !prior && value.snowfallCm>=3 ? "severe" : "present"}>{value.snowfallCm.toFixed(2)}<em> cm</em></b>
+              <span className="issueStamp" title={stamp.utc}>{prior ? stamp.date : "Latest"}<br/>{stamp.time} IST</span>
+              <b title={value.snowfallCm.toFixed(2)+" cm of forecast snow"} data-snow={value.snowfallCm===0 ? "zero" : !prior && value.snowfallCm>=3 ? "severe" : "present"}>{value.snowfallCm===0 ? "No snow" : <>{value.snowfallCm.toFixed(2)}<em> cm</em></>}</b>
               <Temperature value={value.tempC}/>
             </div>;
           })}
           {change !== null && <><div role="cell" className="trend" aria-hidden={peek}>
-            <RevisionTrack snow={snow}/>
+            {swing>0 ? <RevisionTrack snow={snow}/> : <span className="steadyTrack" aria-hidden="true"/>}
           </div>
           <div role="cell" data-change={change} className={change>=3 ? "delta severe" : change>=1 ? "delta moderate" : "delta"} aria-hidden={peek}>
-            <b>{change>0 ? "↗ " : change<0 ? "↘ " : ""}{signed(change)}<em> cm</em></b>
+            <b title={signed(change)+" cm from first to latest"}>{swing===0 ? "Steady" : change===0 ? "Back to start" : <>{signed(change)}<em> cm</em></>}</b>
+            {swing>0 && !whipsaw && change!==0 && <small>{change>0 ? "More snow" : "Less snow"}</small>}
             {whipsaw && <small>Latest step {signed(snow.at(-1)!-snow.at(-2)!)} cm <span className="hiddenSwing">{swing.toFixed(2)} cm swing</span></small>}
           </div></>}
           <ChevronRight className="rowArrow" size={16} aria-hidden="true"/>
@@ -93,18 +98,19 @@ export function Matrix({ model, setPeek, ...interaction }: Interaction & {
   model:Corridor;setPeek:(value:boolean)=>void
 }) {
   const { busy, head, elapsed } = model;
-  return <section className="panel matrix">
+  return <section className="panel matrix checkpointForecast">
     <div className="matrixTop">
       <div className="matrixTitle">
         <h2>Forecast changes</h2>
-        <p>Snow (cm) · Temp (°C) · Select a checkpoint for hourly details</p>
+        <p>Select a checkpoint to see snow and temperature hour by hour.</p>
       </div>
       <Comparison model={model} peek={interaction.peek} setPeek={setPeek}/>
     </div>
     {head ? <>
       <StabilityExplanation model={model}/>
+      {interaction.peek && <HiddenInsight head={head}/>}
       <Rows key={head.mode} head={head} elapsed={elapsed} {...interaction}/>
-      <p className="iceNote"><Snowflake size={13}/>Air ≤ 0°C flags cold air. Road ice is unconfirmed.</p>
+      <p className="iceNote"><Snowflake size={13}/>A snowflake marks air at or below 0°C. It doesn’t confirm ice on the road.</p>
     </> : <div className="placeholder">{busy || "No published forecast"}</div>}
   </section>;
 }

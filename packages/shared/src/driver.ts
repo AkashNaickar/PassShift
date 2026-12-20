@@ -91,9 +91,28 @@ export function compareChoices(list:CorridorDiff[], vehicle:VehicleProfile, now:
 
 type Leg = Pick<CorridorDiff, "slot" | "mode" | "windowDate" | "runTimeUtc" | "signal" | "reason" | "metrics">;
 
-export function returnTrap(out: Leg, back: Leg) {
-  if (back.slot <= out.slot || out.mode !== back.mode || out.windowDate !== back.windowDate ||
-    out.runTimeUtc !== back.runTimeUtc) throw new Error("Select a later return on the same day");
+function calendarDay(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  const day = Date.parse(date + "T00:00:00Z");
+  return Number.isFinite(day) && new Date(day).toISOString().slice(0, 10) === date ? day : NaN;
+}
+
+export function tripReturn(out: Leg, back: Leg) {
+  if (out.mode !== back.mode || out.runTimeUtc !== back.runTimeUtc) return false;
+  if (out.windowDate === back.windowDate) return back.slot > out.slot;
+  if (out.mode !== "LIVE") return false;
+  const days = (calendarDay(back.windowDate) - calendarDay(out.windowDate)) / 86400000;
+  return days === 1 || days === 2;
+}
+
+export function tripGapHours(out: Timed, back: Timed) {
+  const end = bounds(out)[1];
+  const start = bounds(back)[0];
+  return Number.isFinite(end) && Number.isFinite(start) ? (start! - end!) / 3600000 : NaN;
+}
+
+export function tripReturnTrap(out: Leg, back: Leg) {
+  if (!tripReturn(out, back)) throw new Error("Select a later return on the same day or a LIVE return one or two days later");
   const gap = round(back.metrics.maxSnowfallDeltaCm - out.metrics.maxSnowfallDeltaCm);
   if (out.signal === "HOLD") return { warning:false, text:"Outbound is already on hold. Reconsider both legs." };
   if (back.signal === "HOLD" || gap >= 2) return { warning:true,
@@ -107,6 +126,12 @@ export function returnTrap(out: Leg, back: Leg) {
       "°C to " + low.toFixed(1) + "°C for the 14:30–17:30 IST return. Check the local cutoff and allow time to return earlier." };
   }
   return { warning:false, text:"No return trap detected in these runs. Check official restrictions for both legs." };
+}
+
+export function returnTrap(out: Leg, back: Leg) {
+  if (back.slot <= out.slot || out.mode !== back.mode || out.windowDate !== back.windowDate ||
+    out.runTimeUtc !== back.runTimeUtc) throw new Error("Select a later return on the same day");
+  return tripReturnTrap(out, back);
 }
 
 export function readiness(d: CorridorDiff) {

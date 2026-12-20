@@ -1,0 +1,397 @@
+{
+  "rulesVersion": "corridor-1",
+  "days": 28,
+  "windows": 112,
+  "evaluations": 224,
+  "counts": [
+    {
+      "key": "town",
+      "go": 206,
+      "caution": 15,
+      "hold": 3,
+      "stricter": 106,
+      "milder": 2,
+      "goToHold": 21
+    },
+    {
+      "key": "endpoints",
+      "go": 74,
+      "caution": 142,
+      "hold": 8,
+      "stricter": 24,
+      "milder": 37,
+      "goToHold": 1
+    },
+    {
+      "key": "latest",
+      "go": 105,
+      "caution": 98,
+      "hold": 21,
+      "stricter": 6,
+      "milder": 0,
+      "goToHold": 0
+    },
+    {
+      "key": "passshift",
+      "go": 103,
+      "caution": 96,
+      "hold": 25,
+      "stricter": 0,
+      "milder": 0,
+      "goToHold": 0
+    }
+  ],
+  "dryTownSnowyPortal": 14,
+  "vehicleChanges": 12,
+  "revised": 6,
+  "reasonOnly": 12,
+  "eligible": 92,
+  "better": 59,
+  "everHeld": 32,
+  "medianLeadHours": 48,
+  "lowerChanged": 6,
+  "higherChanged": 4,
+  "roadDays": [
+    {
+      "date": "2026-12-05",
+      "event": "Tourist closure ordered after snowfall",
+      "publisher": "The Indian Express",
+      "url": "https://indianexpress.com/article/cities/chandigarh/atal-tunnel-closed-snowfall-manali-lahaul-spiti-tourists-stranded-10993256/",
+      "run": "2026-12-04T00:00:00Z",
+      "slots": [
+        {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        {
+          "town": "GO",
+          "passshift": "CAUTION"
+        },
+        {
+          "town": "GO",
+          "passshift": "GO"
+        },
+        {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-06",
+      "event": "Only 4×4 vehicles allowed beyond Solang",
+      "publisher": "Times of India",
+      "url": "https://timesofindia.indiatimes.com/city/chandigarh/code-red-plan-after-36-hour-atal-tunnel-traffic-jam/amp_articleshow/136506945.cms",
+      "run": "2026-12-05T00:00:00Z",
+      "slots": [
+        {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        {
+          "town": "GO",
+          "passshift": "CAUTION"
+        },
+        {
+          "town": "GO",
+          "passshift": "GO"
+        },
+        {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "event": "Tunnel road closed after heavy snow",
+      "publisher": "Times of India",
+      "url": "https://timesofindia.indiatimes.com/articleshow/136634846.cms",
+      "run": "2026-12-09T00:00:00Z",
+      "slots": [
+        {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        {
+          "town": "GO",
+          "passshift": "GO"
+        },
+        {
+          "town": "GO",
+          "passshift": "GO"
+        },
+        {
+          "town": "GO",
+          "passshift": "GO"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "event": "Vehicles stopped at Solang after limited 4×4 access",
+      "publisher": "Amar Ujala",
+      "url": "https://www.amarujala.com/amp/himachal-pradesh/kullu/atal-tunnel-closed-for-tourists-vehicles-stopped-at-solang-nala-kullu-news-c-89-1-ssml1014-194270-2026-12-11",
+      "run": "2026-12-10T00:00:00Z",
+      "slots": [
+        {
+          "town": "GO",
+          "passshift": "GO"
+        },
+        {
+          "town": "GO",
+          "passshift": "GO"
+        },
+        {
+          "town": "GO",
+          "passshift": "GO"
+        },
+        {
+          "town": "GO",
+          "passshift": "CAUTION"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-12",
+      "event": "4×4 access only, other traffic stopped at Palchan",
+      "publisher": "Amar Ujala",
+      "url": "https://www.amarujala.com/himachal-pradesh/kullu/traffic-jams-brought-movement-to-a-halt-tourists-could-not-even-reach-solang-nala-kullu-news-c-89-1-ssml1014-194324-2026-12-12",
+      "run": "2026-12-11T00:00:00Z",
+      "slots": [
+        {
+          "town": "CAUTION",
+          "passshift": "HOLD"
+        },
+        {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      ]
+    }
+  ],
+  "blindSpots": {
+    "snowy": 15,
+    "days": 6,
+    "cases": [
+      {
+        "date": "2026-12-05",
+        "slot": 0,
+        "portalCm": 5.32,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      },
+      {
+        "date": "2026-12-05",
+        "slot": 1,
+        "portalCm": 1.19,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "CAUTION"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "CAUTION"
+        }
+      },
+      {
+        "date": "2026-12-05",
+        "slot": 3,
+        "portalCm": 2.52,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "CAUTION"
+        }
+      },
+      {
+        "date": "2026-12-06",
+        "slot": 0,
+        "portalCm": 3.99,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "CAUTION"
+        }
+      },
+      {
+        "date": "2026-12-06",
+        "slot": 3,
+        "portalCm": 3.64,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "CAUTION"
+        }
+      },
+      {
+        "date": "2026-12-10",
+        "slot": 0,
+        "portalCm": 4.9,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      },
+      {
+        "date": "2026-12-11",
+        "slot": 3,
+        "portalCm": 1.4,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "CAUTION"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "GO"
+        }
+      },
+      {
+        "date": "2026-12-12",
+        "slot": 1,
+        "portalCm": 2.73,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "CAUTION"
+        }
+      },
+      {
+        "date": "2026-12-12",
+        "slot": 2,
+        "portalCm": 4.62,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      },
+      {
+        "date": "2026-12-12",
+        "slot": 3,
+        "portalCm": 4.13,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      },
+      {
+        "date": "2026-12-16",
+        "slot": 0,
+        "portalCm": 3.43,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      },
+      {
+        "date": "2026-12-16",
+        "slot": 1,
+        "portalCm": 3.64,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "CAUTION"
+        }
+      },
+      {
+        "date": "2026-12-16",
+        "slot": 2,
+        "portalCm": 4.69,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      },
+      {
+        "date": "2026-12-16",
+        "slot": 3,
+        "portalCm": 3.5,
+        "manaliCm": 0,
+        "2WD": {
+          "town": "GO",
+          "passshift": "HOLD"
+        },
+        "4X4": {
+          "town": "GO",
+          "passshift": "HOLD"
+        }
+      }
+    ],
+    "2WD": {
+      "total": 103,
+      "caution": 42,
+      "hold": 13,
+      "unchanged": 48
+    },
+    "4X4": {
+      "total": 103,
+      "caution": 40,
+      "hold": 8,
+      "unchanged": 55
+    }
+  },
+  "from": "2026-11-21",
+  "to": "2026-12-18"
+}

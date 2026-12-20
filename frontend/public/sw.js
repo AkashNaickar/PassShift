@@ -1,5 +1,5 @@
 /* Increment the cache revision whenever a fallback asset changes. */
-const CACHE = "passshift-offline-v1";
+const CACHE = "passshift-offline-v5";
 const SHELL = ["/offline.html", "/offline-shell.js", "/offline.css", "/pass.svg", "/manifest.webmanifest", "/pass-192.png", "/pass-512.png"];
 const PRECACHE_CONCURRENCY = 2;
 

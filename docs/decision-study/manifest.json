@@ -1,0 +1,157 @@
+{
+  "source": "Open-Meteo ECMWF IFS Single Runs",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "retrievedUtc": "2026-12-20T02:59:09.106304+00:00",
+  "runs": [
+    {
+      "date": "2026-11-18",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-18T00:00",
+      "sha256": "c402ad6fabbda97771c15ac4172f0d56fe6fd1fa3cff9e645f558587d2208c5d"
+    },
+    {
+      "date": "2026-11-19",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-19T00:00",
+      "sha256": "be73e191b8b334855616af8f554a2b8d6c5c852018beccc6bbd605bafc2f8e9f"
+    },
+    {
+      "date": "2026-11-20",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-20T00:00",
+      "sha256": "1b9228798e21065610c30a6adbd6b3e6885f79988393d5bbf86c0982ade504a5"
+    },
+    {
+      "date": "2026-11-21",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-21T00:00",
+      "sha256": "c53ef93ecc7928b9a93e6a4a688e9022a20412ece68b65640ccbf112b8766e22"
+    },
+    {
+      "date": "2026-11-22",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-22T00:00",
+      "sha256": "3d4efcaac3c6444fc93e3d8087d5ee65397f5e451addc3a8a25245aea0c0ba44"
+    },
+    {
+      "date": "2026-11-23",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-23T00:00",
+      "sha256": "95a7483d7333de9615e930fae964d16189af89a91a7f5339333d993102b8abbd"
+    },
+    {
+      "date": "2026-11-24",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-24T00:00",
+      "sha256": "df82770fc93a7b211fba0fb5b8cecadb456ff32402d6f2129a89d07189b0c805"
+    },
+    {
+      "date": "2026-11-25",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-25T00:00",
+      "sha256": "5aebb1e75d38f6501eff56fa633a10af782b93745e201a4437f431ba06851a4f"
+    },
+    {
+      "date": "2026-11-26",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-26T00:00",
+      "sha256": "829ca673c9b8b8e249fcd72a0bbb77119a9e14440200b1fceed1afda64c1e422"
+    },
+    {
+      "date": "2026-11-27",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-27T00:00",
+      "sha256": "b51946d12982dbba38c442ab50912df0a1482259f52aa99cb5a8f05356e9e950"
+    },
+    {
+      "date": "2026-11-28",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-28T00:00",
+      "sha256": "58f2932b9e5f77276d54e2005bae04bf7c32caa1f31561cb61546c9f656df880"
+    },
+    {
+      "date": "2026-11-29",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-29T00:00",
+      "sha256": "bc04415c6342a6468db8c5892a52ac696f3f6fc6e898eb6db457fbbe8f2f4c5c"
+    },
+    {
+      "date": "2026-11-30",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-11-30T00:00",
+      "sha256": "68f4c6f25d9d609066de4af742ea8354b61d66d2f7f6ec8926286b00bf8d4d4c"
+    },
+    {
+      "date": "2026-12-01",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-01T00:00",
+      "sha256": "a40576334f4797bd318d680472a92b3710fa9a76e2e6657da911f3dfa927ed0b"
+    },
+    {
+      "date": "2026-12-02",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-02T00:00",
+      "sha256": "99b04ad10802e842cb967d5ae49408c53c623c65c370bee320d21dabb00aeb35"
+    },
+    {
+      "date": "2026-12-03",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-03T00:00",
+      "sha256": "6f1ac942b834cfcc8c8f1e8ec4bfb8d5d0e81ef61b9b6e1912c33236a5fb413a"
+    },
+    {
+      "date": "2026-12-04",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-04T00:00",
+      "sha256": "49e3fb360512afa15c43007afaace34f055b5fdcc580cec42422681c0db7e3e8"
+    },
+    {
+      "date": "2026-12-05",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-05T00:00",
+      "sha256": "deb2dc5dc01c32ad99e790f3b718ba5cd35a8529a1d06393c57be5cb36cdab62"
+    },
+    {
+      "date": "2026-12-06",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-06T00:00",
+      "sha256": "f1b0a02a990ca3ea5df2441a6e7756d790ab4e988d330818462c0ccdc3f4d067"
+    },
+    {
+      "date": "2026-12-07",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-07T00:00",
+      "sha256": "114c65d373195e8e9749808eb2bb87a9dd325952694d01d3be19b918c2dba912"
+    },
+    {
+      "date": "2026-12-08",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-08T00:00",
+      "sha256": "cf2d3461461fdcb5bf7879d4fc5141ccf13cb203e4140c921f0a4b4668f61b00"
+    },
+    {
+      "date": "2026-12-09",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-09T00:00",
+      "sha256": "c550d8f6c934b670aaaee879c7f03f6815fa4b694dec5342e5880b30b2cdd1fa"
+    },
+    {
+      "date": "2026-12-10",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-10T00:00",
+      "sha256": "562bc7ec13abd5ef7b22c4ccaf951f63552524fdedf8fd8eb5ac938f82a1f285"
+    },
+    {
+      "date": "2026-12-11",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-11T00:00",
+      "sha256": "251d2a9f74f71283967ec74bcf33529d21465582fe411a7c40d023d13186def4"
+    },
+    {
+      "date": "2026-12-12",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-12T00:00",
+      "sha256": "28a4d11bc05d203d12888b92a931a3be31e010e9b9c1bffde4e4ead8ac8e59f5"
+    },
+    {
+      "date": "2026-12-13",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-13T00:00",
+      "sha256": "3395486fb63e012611daea934c4eb1e6cd1a8aa679c8711670278e7789d91b90"
+    },
+    {
+      "date": "2026-12-14",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-14T00:00",
+      "sha256": "c27a932a2f334a060a810b3b3b1ab6d63ed87145ff1a4a472acbd139f7c413b7"
+    },
+    {
+      "date": "2026-12-15",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-15T00:00",
+      "sha256": "3d230c74e01132355c495458e0a72a2c9dfb76f41a1ff56ac1f68139ebb76562"
+    },
+    {
+      "date": "2026-12-16",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-16T00:00",
+      "sha256": "d249cb6f1c22da63b2c3bd37329d46b3215df7797c36386f3a04012adb5ca122"
+    },
+    {
+      "date": "2026-12-17",
+      "url": "https://single-runs-api.open-meteo.com/v1/forecast?latitude=32.2396,32.3167,32.3622,32.4519,32.4785&longitude=77.1887,77.1567,77.1332,77.1636,77.1255&elevation=2050,2480,3060,3071,3120&models=ecmwf_ifs&hourly=temperature_2m,snowfall,wind_gusts_10m&timezone=UTC&forecast_days=5&run=2026-12-17T00:00",
+      "sha256": "03505a91493be6253d44521accb1c8ddac5a6bdd47d7b446cca3423a710fae11"
+    }
+  ]
+}

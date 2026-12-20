@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bot, Check, ChevronDown, LoaderCircle, Mic, Send, Volume2, X } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle, Mic, Send, Volume2, X } from "lucide-react";
 import {
   CopilotRequestSchema, VEHICLE_PROFILES, buildDeterministicCopilotResponse, corridorCheckpoint,
   formatIstClock, getScenario, parseScenarioId, type CopilotGroundTruth, type CopilotLanguage, type CopilotRequest,
@@ -8,15 +8,24 @@ import {
 } from "@passshift/shared";
 import { submitHazardReport } from "./hazardsClient";
 import "./copilot-polish.css";
+import { windows } from "@passshift/shared/driver";
+import { Piku, RadioRidge, type PikuMood } from "./Piku";
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
-const SAMPLE_PROMPTS = [
-  { label: "Hatchback to South Portal?", text: "Is it safe to drive to South Portal with a 2WD hatchback?" },
-  { label: "Best window · 4×4 + chains", text: "What is the best crossing window for 4x4 with chains?" },
-  { label: "Kal subah Alto se Sissu?", text: "Kya main kal subah Alto se Sissu ja sakta hoon?" },
-  { label: "Log Solang slush hazard", text: "Solang mein heavy slush hai, log kar do" }
-] as const;
+function prompts(hi:boolean, destination:string) {
+  return hi ? [
+    {label:"अभी निकलें या रुकें?",text:"क्या अभी निकलना ठीक है?"},
+    {label:"कब निकलना बेहतर है?",text:"सुरंग पार करने का सबसे अच्छा समय क्या है?"},
+    {label:"पोर्टल पर बर्फ़ है?",text:"साउथ पोर्टल पर कितनी बर्फ़ का अनुमान है?"},
+    {label:"सोलंग में कीचड़ दर्ज करें",text:"Solang mein heavy slush hai, log kar do"}
+  ] : [
+    {label:"Go now or wait?",text:"Should I leave for "+destination+" in this window or wait?"},
+    {label:"Best time to leave?",text:"What is the best crossing window for my vehicle?"},
+    {label:"Snow at the tunnel?",text:"How much snow is forecast at South Portal?"},
+    {label:"Log Solang slush hazard",text:"Solang mein heavy slush hai, log kar do"}
+  ];
+}
 
 interface Message {
   id: string;
@@ -84,6 +93,7 @@ async function requestCopilot(payload: CopilotRequestPayload): Promise<CopilotRe
 
 function sourceLabel(source: CopilotResponse["source"], verified: boolean) {
   const label = source === "BEDROCK_VERIFIED" ? "Bedrock + guardrails"
+    : source === "GROQ_VERIFIED" ? "Groq"
     : source === "DETERMINISTIC_FALLBACK" ? "Rule-based fallback"
     : "Rule-based local";
   return verified ? `${label} · Verified` : label;
@@ -198,7 +208,12 @@ export function displayCopilotText(text: string, response: CopilotResponse) {
 }
 
 export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext, contextLabel,
-  vehicleClass, setVehicleClass, checkpointId, setCheckpointId, hourOffset, setHourOffset }: {
+  traveler, route, destination, tripState, initialLanguage, vehicleClass, setVehicleClass, checkpointId, setCheckpointId, hourOffset, setHourOffset }: {
+  traveler: string;
+  route: string;
+  destination: string;
+  tripState: "GO"|"CAUTION"|"HOLD"|"STALE"|"REVIEW"|undefined;
+  initialLanguage: CopilotLanguage;
   open: boolean;
   setOpen: (next: boolean) => void;
   scenarioForecast: HourlyCorridorForecast | null;
@@ -211,13 +226,14 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
   hourOffset: number;
   setHourOffset: (next: number) => void;
 }) {
-  const [language, setLanguage] = useState<CopilotLanguage>("en");
+  const [language, setLanguage] = useState<CopilotLanguage>(initialLanguage);
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [listening, setListening] = useState(false);
-  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [playingUrl,setPlayingUrl]=useState("");
+  const audioPlaying=!!playingUrl;
   const [openTraces, setOpenTraces] = useState<Record<string, boolean>>({});
   const audioRef = useRef<HTMLAudioElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -228,6 +244,23 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
     : contextLabel ?? (activeContext
       ? `${activeContext.mode === "LIVE" ? "Live forecast" : "Replay forecast"} · ${activeContext.date}`
       : "Forecast unavailable");
+  const hi=language==="hi";
+  const name=traveler==="Guest" || traveler==="Traveler" ? "" : traveler.trim().split(/\s+/)[0];
+  const greeting=hi ? "नमस्ते" : "Hi";
+  const mood:PikuMood=listening?"listening":audioPlaying?"speaking":pending?"thinking":query.trim()?"attentive":"idle";
+  const statusText=listening ? (hi?"सुन रहा हूँ…":"Listening…") : audioPlaying ? (hi?"बोल रहा हूँ…":"Reading aloud…") :
+    pending ? (hi?"जाँच रहा हूँ…":"Checking the route…") : (hi?"पीकू · पहाड़ी गाइड":"Piku · Route guide");
+  const cautious=tripState==="HOLD" || tripState==="STALE" || tripState==="REVIEW";
+  const intro=hi
+    ? tripState==="STALE" ? "मौसम की जानकारी पुरानी है। निकलने से पहले ताज़ा खबर लें।"
+      : tripState==="HOLD" ? "अभी रुकना बेहतर है। दूसरा समय देखें?"
+      : tripState==="REVIEW" ? "यह समय शुरू हो चुका है। आगे का समय देखें?"
+      : "कब निकलें? रास्ते का मौसम देखते हैं।"
+    : tripState==="STALE" ? "The forecast is out of date. Check current conditions before leaving."
+      : tripState==="HOLD" ? "I’d wait on this crossing. Want to compare later times?"
+      : tripState==="REVIEW" ? "That time has already started. Let’s look at what’s next."
+      : tripState==="CAUTION" ? "Let’s check what could slow you down near the tunnel."
+      : "Heading to "+destination+"? Let’s check the pass before you pack.";
   const contextKey = activeContext
     ? `${activeContext.mode}|${activeContext.date}|${activeContext.slot}|${"replayId" in activeContext ? activeContext.replayId ?? "" : ""}`
     : scenarioForecast ? `scenario:${scenarioForecast.id}` : "none";
@@ -251,6 +284,13 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, setOpen]);
 
+  useEffect(()=>{
+    if (!open) {
+      recognitionRef.current?.stop();
+      audioRef.current?.pause();
+    }
+  },[open]);
+
   useEffect(() => () => {
     try { recognitionRef.current?.stop(); } catch { /* ignore */ }
     audioRef.current?.pause();
@@ -262,8 +302,8 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
     if (audio.src.endsWith(url) && !audio.paused) { audio.pause(); return; }
     audio.src = url;
     audio.currentTime = 0;
-    try { await audio.play(); setAudioPlaying(true); }
-    catch { setAudioPlaying(false); }
+    try { await audio.play(); setPlayingUrl(audio.src); }
+    catch { setPlayingUrl(""); }
   }
 
   async function send(text: string) {
@@ -306,7 +346,7 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
         response, applied
       };
       setMessages(current => [...current, assistant]);
-      if (response.audioUrl) await playAudio(response.audioUrl);
+      if (response.audioUrl && logRef.current?.closest("aside")?.hidden===false) await playAudio(response.audioUrl);
     } catch (error) {
       const detail = error instanceof Error ? error.message.trim() : "";
       setNotice(detail && detail !== "Copilot could not answer."
@@ -355,14 +395,15 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
   }
 
   return <>
-    <button type="button" className="copilotFab" aria-label={open ? "Close PassShift Dispatch" : "Open PassShift Dispatch"}
+    <button type="button" className="copilotFab dispatchLauncher" aria-label={open ? "Close PassShift Dispatch" : "Open PassShift Dispatch"}
       aria-expanded={open} aria-controls="copilot-drawer" onClick={() => setOpen(!open)}>
-      <Bot size={18} aria-hidden="true"/><span>Dispatch</span>
+      <Piku mood={open?mood:"idle"} size={34}/><span>Dispatch</span>
     </button>
-    <aside id="copilot-drawer" className="copilotDrawer" aria-label="Bilingual voice copilot" hidden={!open}>
+    <aside id="copilot-drawer" className="copilotDrawer" aria-label="PassShift Dispatch" hidden={!open}>
       <header className="copilotHead">
         <div className="copilotHeadTitle">
-          <h2><Bot size={17} aria-hidden="true"/>PassShift Dispatch</h2>
+          <Piku size={44} mood={mood}/>
+          <div><h2>Dispatch</h2><small role="status">{statusText}</small></div>
         </div>
         <div className="copilotHeadActions">
           <div className="copilotLang" role="group" aria-label="Copilot response language">
@@ -373,35 +414,51 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
         </div>
       </header>
       <div className="copilotBody copilotLog" ref={logRef} aria-live="polite">
-        <p className="copilotSourceLine">Source · <b>{activeLabel}</b></p>
+        <div className="dispatchTrip">
+          <strong>{route} · {VEHICLE_PROFILES[vehicleClass].shortLabel}</strong>
+          <span>{scenarioForecast?"Simulation · ":""}{activeLabel}{activeContext && " · "+windows[activeContext.slot]?.time+" IST"}</span>
+        </div>
+        {!messages.length && <div className="dispatchHello" lang={language}>
+          <div className="dispatchScene"><RadioRidge/><Piku mood={mood==="idle" && !cautious?"hello":mood} size={94}/></div>
+          <h3>{greeting}{name?", "+name:""}! {hi?"मैं पीकू हूँ।":"I’m Piku."}</h3>
+          <p>{!scenarioForecast && !activeContext ? (hi?"अभी मौसम की जानकारी उपलब्ध नहीं है।":"I can’t see a forecast for this trip yet.") : intro}</p>
+        </div>}
         <div className="copilotSamples" aria-label="Sample prompts">
-          {SAMPLE_PROMPTS.map(sample => <button key={sample.label} type="button" disabled={pending}
+          {prompts(hi,destination).map(sample => <button key={sample.label} type="button" disabled={pending}
             onClick={() => void send(sample.text)}>{sample.label}</button>)}
         </div>
         <div className="copilotMessages">
-        {messages.length === 0 && <div className="copilotWelcome">
-          <b>Ask about a crossing, the best window, or report a hazard.</b>
-          <p>Uses {activeLabel}. Type or speak in English, Hindi or Hinglish.</p>
-        </div>}
         {messages.map(message => {
           if (message.role === "user") return <div key={message.id} className="copilotMsg user" data-role="user">{message.text}</div>;
           const response = message.response;
           return <div key={message.id} className="copilotMsg assistant" data-role="assistant"
             data-source={response?.source ?? "UNKNOWN"} data-verified={response?.verified ?? false}>
+            <div className="dispatchByline"><Piku size={28} mood={playingUrl && playingUrl===response?.audioUrl?"speaking":"idle"}/>Piku</div>
             <p lang={response?.language === "hi" ? "hi" : "en"}>
               {response ? displayCopilotText(message.text, response) : formatVisibleVerdicts(message.text)}
             </p>
             {response && <div className="copilotFooter">
               {response.verified && <span className="copilotVerified"><Check size={12} aria-hidden="true"/>Verified</span>}
               {response.audioUrl && <button type="button" className="copilotReplay"
-                aria-label={audioPlaying ? "Pause Audio" : "Play Audio"}
+                aria-label={playingUrl===response.audioUrl ? "Pause Audio" : "Play Audio"}
                 onClick={() => void playAudio(response.audioUrl)}>
-                <Volume2 size={13} aria-hidden="true"/>{audioPlaying ? "Pause Audio" : "Play Audio"}
+                <Volume2 size={13} aria-hidden="true"/>{playingUrl===response.audioUrl ? "Pause Audio" : "Play Audio"}
               </button>}
               <button type="button" className="copilotTraceToggle" aria-expanded={openTraces[message.id] === true}
                 aria-controls={`copilot-trace-${message.id}`}
-                onClick={() => setOpenTraces(current => ({ ...current, [message.id]: !current[message.id] }))}>
-                Trace <ChevronDown size={12} aria-hidden="true"/>
+                onClick={() => {
+                  setOpenTraces(current => ({ ...current, [message.id]: !current[message.id] }));
+                  if (!openTraces[message.id]) requestAnimationFrame(() => {
+                    const trace = document.getElementById(`copilot-trace-${message.id}`);
+                    const log = logRef.current;
+                    if (!trace || !log) return;
+                    log.scrollBy({
+                      top: trace.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom + 20,
+                      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+                    });
+                  });
+                }}>
+                {hi?"जवाब का आधार":"How I checked"} <ChevronDown size={12} aria-hidden="true"/>
               </button>
             </div>}
             {response && openTraces[message.id] && <div className="copilotTrace" id={`copilot-trace-${message.id}`}>
@@ -409,6 +466,16 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
                 {response.verified && <p className="copilotTraceChecks">Rules checked ✓ · Numbers verified ✓</p>}
                 <div className="copilotTraceMeta">
                   <span className="copilotSource">{sourceLabel(response.source, response.verified)}</span>
+                  {response.bedrockAttempt && <>
+                    <span className="copilotSource">
+                      Bedrock {response.bedrockAttempt.status === "THROTTLED" ? "throttled" : "unavailable"}
+                      {response.source === "GROQ_VERIFIED" ? " · fell back to Groq" : ""}
+                    </span>
+                    <code>Attempted model · {response.bedrockAttempt.modelId}</code>
+                    <code>Requested guardrail · {response.bedrockAttempt.guardrailId} · v{response.bedrockAttempt.guardrailVersion}</code>
+                  </>}
+                  {response.modelId && <code>Model · {response.modelId}</code>}
+                  {response.guardrailId && <code>Guardrail · {response.guardrailId} · v{response.guardrailVersion}</code>}
                   <span className="copilotDetected">Detected {response.detectedLanguage} · {response.intent.replaceAll("_", " ").toLowerCase()}</span>
                 </div>
                 {message.applied.length > 0 && <ul className="copilotApplied">
@@ -421,7 +488,7 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
             </div>}
           </div>;
         })}
-        {pending && <div className="copilotMsg assistant pending" role="status"><LoaderCircle className="spin" size={15} aria-hidden="true"/> Checking forecast…</div>}
+        {pending && <div className="copilotMsg assistant pending" role="status"><Piku mood="thinking" size={32}/>{hi?"रास्ते का मौसम देख रहा हूँ":"Checking the forecast"}<span className="dispatchBeats" aria-hidden="true"><i/><i/><i/></span></div>}
         </div>
       </div>
       {notice && <p className="copilotNotice" role="status">{notice}</p>}
@@ -429,15 +496,15 @@ export function CopilotDrawer({ open, setOpen, scenarioForecast, forecastContext
         <button type="button" className="copilotMic" aria-label="Push to talk" aria-pressed={listening}
           data-listening={listening} onClick={toggleMic}><Mic size={17} aria-hidden="true"/></button>
         <input type="text" value={query} aria-label="Ask the copilot" maxLength={600}
-          placeholder={language === "hi" ? "सवाल लिखें या माइक दबाएँ…" : "Ask Dispatch about a crossing, window, or hazard..."}
+          placeholder={language === "hi" ? "सवाल लिखें या माइक दबाएँ…" : "Ask Piku about your trip…"}
           onChange={event => setQuery(event.target.value)} />
         <button type="submit" className="copilotSend" aria-label="Send question" disabled={pending || !query.trim()}>
           {pending ? <LoaderCircle className="spin" size={16} aria-hidden="true"/> : <Send size={16} aria-hidden="true"/>}
         </button>
       </form>
       <audio ref={audioRef} hidden preload="none"
-        onPlaying={() => setAudioPlaying(true)} onPause={() => setAudioPlaying(false)}
-        onEnded={() => setAudioPlaying(false)} onError={() => setAudioPlaying(false)} />
+        onPlaying={event => setPlayingUrl(event.currentTarget.src)} onPause={() => setPlayingUrl("")}
+        onEnded={() => setPlayingUrl("")} onError={() => setPlayingUrl("")} />
     </aside>
   </>;
 }

@@ -12,6 +12,7 @@ import { createWatch, parseWatch } from "../lib/watches";
 import { createHazardReport, listHazardReports } from "../lib/hazards";
 import { processCopilotRequest, CopilotForecastConflictError } from "../lib/copilot";
 import { getSystemHealth } from "../lib/systemHealth";
+import { roadAdvisory } from "../lib/roadAdvisory";
 
 export const sfn = new SFNClient({});
 type Query = Record<string, string | undefined>;
@@ -213,6 +214,10 @@ export async function route(routeKey: string, query: Query, body: string, caller
   const selectHead = async () => date ? {head:await latest(mode,undefined,date),legacy:false} : servingHead(mode,replayId);
   if (replayId !== undefined && (mode === "LIVE" || !ReplayId.safeParse(replayId).success)) {
     return problem(400, "Invalid replay session");
+  }
+  if (routeKey === "GET /v1/corridor" && query.advisory === "1") {
+    if (mode !== "LIVE" && mode !== "REPLAY") return problem(400, "Advisory is available for LIVE or REPLAY mode");
+    return response(200, await roadAdvisory(mode));
   }
   if (routeKey === "GET /v1/brief/audio") {
     const index = windows.findIndex(w => w.id === (query.window ?? windows[0].id));

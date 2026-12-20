@@ -78,3 +78,37 @@ dialog.passport::backdrop {background:rgba(12,22,38,.42);backdrop-filter:blur(4p
 @media(max-width:480px){dialog.accountDrawer.passport[open]{border-radius:0}.passportTop {padding:20px 16px}.passport .accountBody {padding:12px}}
 @media(prefers-reduced-motion:no-preference){dialog.passport[open]{animation:passportIn .36s cubic-bezier(.2,.86,.3,1.06)}}
 @keyframes passportIn {from {transform:translateX(100%)}}
+
+.passportAvatar {overflow:hidden;box-shadow:0 0 0 1px #92acc65e}
+.passportAvatar svg {display:block;width:100%;height:100%}
+header .appBar .accountEntry .passportAvatar {width:32px;height:32px}
+header .appBar .accountEntry {padding:4px 10px 4px 5px;min-height:44px}
+.tripCount {background:#132a42;color:white;min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
+.passport .passportTop {position:relative;padding:20px;background:linear-gradient(100deg,#0c192d 23%,#11243eab 75%),url("./pass-trail.svg") right -50px top 2px / 330px 115px no-repeat,#264562}
+.passportTop::after {content:"";position:absolute;inset:auto 0 0;height:4px;background:url("./kullu-weave.svg") repeat-x;opacity:.78}
+.passportIdentity .passportAvatar {width:56px;height:56px;box-shadow:0 0 0 2px #f8fcff88}
+.passportIdentity h2 {font-size:20px;letter-spacing:-.035em}
+.passportIdentity div span[data-guest] {background:none;color:#d7e6f4;padding:0}
+.passportStats {gap:0;padding:12px 0;border-block:1px solid #ffffff26;background:#0c192d66}
+.passportStats div {padding:0 10px;background:none;border-radius:0}
+.passportStats div+div {border-left:1px solid #ffffff30}
+.passportStats strong {margin-top:4px}
+.passport .passportTop .passportLogin {padding:0 4px;border:0;background:none;margin:4px 0 -8px;color:#e1edf7}
+.passport .accountBody {background:white;padding:0 20px 20px;gap:0}
+.passport .accountBody .accountCard {background:white;border:0;border-radius:0;box-shadow:none;padding:18px 0;border-bottom:1px solid #dde5ec;gap:12px}
+.passport .accountCard h3 {font-size:17px;letter-spacing:-.025em}
+.passport .passportGarage button {justify-items:center;text-align:center;background:#f4f7fa;border:1px solid transparent;padding:8px 4px;gap:2px;font-size:13px}
+.passport .passportGarage button[aria-pressed=true] {background:#ebf5fc;border-color:#285579;box-shadow:none}
+.passportGarage span {padding:0}
+.passportGarage .snowCar {display:block;width:84px;height:auto}
+.passportGarage button[aria-pressed=true]:after {content:"✓";display:grid;place-items:center;width:17px;height:17px;color:#fff;background:#173953;font-size:11px;top:8px;right:8px}
+.passportTrips .journeyTicket {position:relative;background:linear-gradient(#f1f7fc,#fff);border:1px solid #d8e3ee;gap:10px;padding:14px}
+.journeyTicket .accountRowTitle {display:inline-flex;align-items:center;gap:8px}
+.ticketLine {display:inline-flex;align-items:center;color:#33638c}
+.ticketLine:before {content:"";width:24px;border-top:2px dotted #799cb8}
+.ticketCaption {font-size:12px;color:#26567c}
+.journeyTicket .accountRowMeta {padding-top:10px;border-top:1px dashed #bbcddd}
+.arrivalSeal {justify-self:start;padding:4px 10px;border:3px double #217269;border-radius:6px;color:#17605a;transform:rotate(-3deg);font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+@media(max-width:850px){header .appBar .accountEntry {padding:0;justify-content:center}}
+@media(max-width:400px){.passport .accountBody {padding-inline:14px}.passport .passportTop{padding:16px}.passportStats div{padding-inline:5px}.passportStats strong{font-size:12px}.passport .tripFilters button.accountButton{font-size:11px}}
+@media(prefers-reduced-motion:no-preference){.passportGarage button[aria-pressed=true] .carBody{animation:garageArrival 430ms ease-out}}

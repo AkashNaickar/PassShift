@@ -1,0 +1,228 @@
+/* Welcome summit panorama. Every rule is scoped under .summitArt. */
+.summitArt {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 60% 30% at 78% 63%, rgba(255, 187, 130, 0.36), transparent 72%),
+    linear-gradient(
+      180deg,
+      #09192f 0%,
+      #0f233e 15%,
+      #27486b 29%,
+      #47678e 38%,
+      #717b9a 48%,
+      #c58d86 57%,
+      #ea9879 62%,
+      #f8b685 65%,
+      #e39470 72%,
+      #56627d 80%,
+      #0b182b 100%
+    );
+}
+
+.entryPage > .entryStage {
+  position: relative;
+  z-index: 1;
+}
+
+.summitArt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 42% 22% at 80% 36%, rgba(255, 206, 146, 0.24), transparent 72%),
+    radial-gradient(ellipse 72% 18% at 62% 68%, rgba(255, 193, 142, 0.22), transparent 74%);
+}
+
+.summitArt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(5, 14, 28, 0.42) 0%, rgba(5, 14, 28, 0.2) 30%, rgba(5, 14, 28, 0) 54%),
+    linear-gradient(180deg, rgba(4, 12, 24, 0.2) 0%, rgba(4, 12, 24, 0) 18%, rgba(4, 12, 24, 0) 76%, rgba(3, 9, 18, 0.44) 100%);
+}
+
+.summitStars {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 46%;
+  z-index: 1;
+  opacity: 0.9;
+  background-image:
+    radial-gradient(circle 1.4px at 6% 9%, rgba(255, 247, 232, 0.94) 0%, rgba(255, 247, 232, 0) 100%),
+    radial-gradient(circle 1px at 13% 22%, rgba(255, 242, 224, 0.72) 0%, rgba(255, 242, 224, 0) 100%),
+    radial-gradient(circle 0.9px at 19% 7%, rgba(255, 246, 230, 0.62) 0%, rgba(255, 246, 230, 0) 100%),
+    radial-gradient(circle 1.2px at 27% 17%, rgba(255, 244, 226, 0.82) 0%, rgba(255, 244, 226, 0) 100%),
+    radial-gradient(circle 0.8px at 34% 5%, rgba(255, 244, 226, 0.58) 0%, rgba(255, 244, 226, 0) 100%),
+    radial-gradient(circle 1.1px at 41% 24%, rgba(255, 242, 224, 0.74) 0%, rgba(255, 242, 224, 0) 100%),
+    radial-gradient(circle 0.9px at 49% 11%, rgba(255, 246, 232, 0.62) 0%, rgba(255, 246, 232, 0) 100%),
+    radial-gradient(circle 1px at 56% 27%, rgba(255, 238, 218, 0.62) 0%, rgba(255, 238, 218, 0) 100%),
+    radial-gradient(circle 1.3px at 62% 8%, rgba(255, 248, 236, 0.9) 0%, rgba(255, 248, 236, 0) 100%),
+    radial-gradient(circle 0.9px at 69% 19%, rgba(255, 242, 224, 0.66) 0%, rgba(255, 242, 224, 0) 100%),
+    radial-gradient(circle 0.8px at 75% 6%, rgba(255, 246, 232, 0.56) 0%, rgba(255, 246, 232, 0) 100%),
+    radial-gradient(circle 1.1px at 88% 12%, rgba(255, 240, 222, 0.74) 0%, rgba(255, 240, 222, 0) 100%),
+    radial-gradient(circle 0.8px at 93% 24%, rgba(255, 238, 220, 0.54) 0%, rgba(255, 238, 220, 0) 100%),
+    radial-gradient(circle 0.8px at 11% 31%, rgba(255, 238, 220, 0.5) 0%, rgba(255, 238, 220, 0) 100%),
+    radial-gradient(circle 0.7px at 31% 32%, rgba(255, 238, 220, 0.46) 0%, rgba(255, 238, 220, 0) 100%),
+    radial-gradient(circle 0.8px at 79% 30%, rgba(255, 236, 216, 0.46) 0%, rgba(255, 236, 216, 0) 100%);
+}
+
+.summitSun {
+  position: absolute;
+  right: 18%;
+  top: 32%;
+  z-index: 2;
+  width: clamp(92px, 8.8vw, 144px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(50%, -50%);
+  background: radial-gradient(circle at 42% 38%, #fffdf3 0%, #fff4d6 46%, #ffe2ad 78%, #ffcf92 100%);
+  box-shadow:
+    0 0 34px 10px rgba(255, 224, 168, 0.75),
+    0 0 92px 36px rgba(255, 178, 110, 0.42),
+    0 0 210px 90px rgba(255, 142, 88, 0.22);
+}
+
+.summitRange {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 3;
+  display: block;
+  width: 100%;
+  height: 78%;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summitCloudsFar {
+    animation: summitCloudDrift 76s ease-in-out infinite alternate;
+  }
+
+  .summitCloudsNear {
+    animation: summitCloudDrift 54s ease-in-out -14s infinite alternate-reverse;
+  }
+
+  .summitMistMid {
+    animation: summitMistDrift 42s ease-in-out infinite alternate;
+  }
+
+  .summitBirds {
+    animation: summitBirdGlide 28s ease-in-out infinite alternate;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summitCloudsFar,
+  .summitCloudsNear,
+  .summitMistMid,
+  .summitBirds {
+    animation: none;
+  }
+
+  .summitCar {
+    display: none;
+  }
+}
+
+@keyframes summitCloudDrift {
+  from {
+    transform: translateX(-22px);
+  }
+
+  to {
+    transform: translateX(26px);
+  }
+}
+
+@keyframes summitMistDrift {
+  from {
+    transform: translateX(-26px);
+  }
+
+  to {
+    transform: translateX(30px);
+  }
+}
+
+@keyframes summitBirdGlide {
+  from {
+    transform: translate(0, 0);
+  }
+
+  to {
+    transform: translate(24px, -8px);
+  }
+}
+
+@media (max-width: 700px) {
+  .summitArt {
+    background:
+      radial-gradient(ellipse 46% 15% at 61% 78%, rgba(255, 188, 130, 0.42), transparent 72%),
+      linear-gradient(
+        180deg,
+        #09192f 0%,
+        #0a1c34 36%,
+        #0f2541 48%,
+        #203f5e 56%,
+        #506788 62%,
+        #a67d8c 67%,
+        #de8f7d 71%,
+        #f2a981 76%,
+        #f6b585 81%,
+        #c58483 86%,
+        #3f4f71 92%,
+        #0b182b 100%
+      );
+  }
+
+  .summitArt::before {
+    background: radial-gradient(ellipse 42% 13% at 61% 79%, rgba(255, 192, 136, 0.34), transparent 72%);
+  }
+
+  .summitArt::after {
+    background: linear-gradient(180deg, rgba(4, 12, 24, 0.14) 0%, rgba(4, 12, 24, 0) 44%, rgba(4, 12, 24, 0) 82%, rgba(3, 9, 18, 0.42) 100%);
+  }
+
+  .summitStars {
+    height: 48%;
+    opacity: 0.7;
+  }
+
+  .summitSun {
+    left: 59%;
+    right: auto;
+    top: max(78%, 650px);
+    width: clamp(58px, 15.5vw, 76px);
+    transform: translate(-50%, -50%);
+    box-shadow:
+      0 0 26px 8px rgba(255, 224, 168, 0.78),
+      0 0 72px 26px rgba(255, 178, 110, 0.44),
+      0 0 150px 54px rgba(255, 142, 88, 0.22);
+  }
+
+  .summitRange {
+    height: 48%;
+  }
+
+  /* Compress the distance so the summit clears the welcome buttons. */
+  .summitDistance {
+    transform-box: view-box;
+    transform-origin: 720px 600px;
+    transform: translateY(14.2px) scaleY(0.3324);
+  }
+
+  .summitPortalRoad {
+    transform-box: view-box;
+    transform-origin: 1310px 672px;
+    transform: scaleY(0.72);
+  }
+}

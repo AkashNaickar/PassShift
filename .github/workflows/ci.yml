@@ -15,5 +15,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run evaluate:study
+      - run: git diff --exit-code -- docs/decision-study frontend/src/decision-study.json
       - run: npm test
+      - run: npx vitest run frontend/src
       - run: npm run build

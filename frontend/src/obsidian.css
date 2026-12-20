@@ -179,7 +179,7 @@ header .wrap.appBar {
   color: var(--ps-ink);
   white-space: nowrap;
 }
-.appBar .brand img { width: 27px; height: auto; flex: none; }
+.appBar .brand .passEmblem { width: 32px; height: auto; flex: none; }
 .appBarActions { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sourceStamp {
   display: inline-flex;
@@ -2047,7 +2047,7 @@ dialog:has(.watchForm, .shortcutList) { width: min(440px, 94vw); }
   html { scroll-padding-top: 102px; }
   header .wrap.appBar { min-height: 48px; gap: 8px; padding: 2px 0 0; }
   .appBar .brand { flex: none; font-size: 16px; gap: 5px; }
-  .appBar .brand img { width: 22px; }
+  .appBar .brand .passEmblem { width: 26px; }
   .appBarActions { gap: 6px; margin-right: 0; }
   .sourceStamp { display: none; }
   .modeSwitcher { flex: none; min-height: 44px; }
@@ -2569,10 +2569,6 @@ body:has(.crossingBoard) {
 }
 #crossing .heroActions.cleanActions .heroAudioGroup,
 #crossing .heroActions.cleanActions .heroLangToggle { padding: 0; gap: 0; }
-#crossing .heroActions.cleanActions .heroLangToggle button[aria-pressed=true] {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
 .crossingBoard .historyBar .stops button::before { content: none; }
 .crossingBoard .historyBar .stops button { padding: 8px; }
 .crossingBoard .historyBar .stops button b { font-family: inherit; font-weight: 750; font-size: 16px; line-height: 1.25; }
@@ -2676,8 +2672,6 @@ header .appBar :is(.modeTrigger,.accountEntry):hover,header .route .windowSteppe
 .crossingMetrics dd { font-size:22px; font-weight:700; color:#0b121e; letter-spacing:-.03em; line-height:1.3; margin:2px 0 0; }
 .crossingBoard .heroScene .story .sceneAction:empty { display:none; }
 .passJournal .crossingBoard .story .eyebrow { min-height:24px; }
-.crossingBoard .heroScene .range .terrain .sun { transform:scaleX(.99); }
-.crossingBoard .heroScene .range .solarArc { transition:transform 450ms ease; }
 .crossingBoard .terrain .freezeBand { transition:transform 360ms ease; }
 .crossingBoard .terrain .mist { opacity:.05; }
 .crossingBoard .range .routePins .pin[data-dimmed=true] { opacity:.45; }
@@ -2854,14 +2848,49 @@ body:has(.passJournal) { background:var(--mist); }
 .wrap { width:min(1180px,calc(100% - 56px)); }
 #root > header { background:rgba(246,247,249,.85); backdrop-filter:blur(12px); }
 #root > header .wrap.appBar { height:60px; position:relative; }
-header .appBar .modeSwitcher { position:static; }
-header .appBar .modeRail { position:absolute; left:50%; transform:translateX(-50%); }
-header .appBar .modeMenu { right:0; top:54px; }
-header .appBar .modeDot { display:none; }
+.forecastCompass { position:relative; }
+.sourcePair { display:flex; gap:2px; padding:3px; border-radius:14px; background:#dbe4ed; }
+.sourcePair button {
+  display:flex; align-items:center; justify-content:center; gap:7px; padding:0 14px;
+  min-height:38px; border:0; border-radius:11px; background:transparent;
+  color:#263d53; font-size:14px; font-weight:600; transition:background 180ms,color 180ms;
+}
+.sourcePair button:hover { background:#ffffff80; }
+.sourcePair button:is([aria-pressed=true],[data-selected=true]) { background:#102239; color:#fff; }
+.sourcePair button[aria-expanded=true] svg { transform:rotate(30deg); }
+.forecastAtlas {
+  position:absolute; top:calc(100% + 10px); right:0; z-index:60; width:min(380px,92vw);
+  max-height:calc(100dvh - 88px); overflow:auto; padding:16px; background:white;
+  border:1px solid #10223918; border-radius:20px; box-shadow:0 16px 48px #10223924;
+}
+.forecastAtlas h3 { font-size:14px; font-weight:700; margin:0 0 10px; color:#102239; }
+.replayPair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:18px; }
+.forecastAtlas button { text-align:left; color:#102239; border-radius:12px; font-weight:600; font-size:13px; }
+.replayPair button { background:#f3f6fa; border:0; padding:0 0 10px; overflow:hidden; }
+.replayPair svg { width:100%; display:block; margin-bottom:8px; }
+.replayPair :is(span,small) { display:block; padding:0 9px; }
+.replayPair small { color:#475569; font-size:12px; font-weight:400; }
+.simulationChoice { display:flex; align-items:center; gap:12px; width:100%; min-height:44px; padding:8px; border:0; background:white; }
+.simulationChoice span { flex:1; }
+.simulationChoice svg { color:#316580; }
+.forecastAtlas button:hover { background:#eaf1f8; }
+.forecastAtlas button[aria-checked=true] { box-shadow:inset 0 0 0 2px #264964; background:#eaf1f8; }
+@media (max-width:760px) {
+  .forecastAtlas { position:fixed; inset:64px 12px auto; width:auto; }
+  .sourcePair button { min-height:44px; padding:0 9px; font-size:12px; gap:4px; }
+  .sourcePair button:first-child svg { display:none; }
+}
+@media (max-width:380px) {
+  .sourcePair button svg { display:none; }
+  .sourcePair button { padding:0 6px; }
+}
+header .route .swap { background:#102239; color:white; border:1px solid #102239; }
+header .route .swap:hover { background:#234460; }
+header .route .swap svg { width:21px; height:21px; stroke-width:2.3; color:inherit; }
 header .wrap.route { display:grid; grid-template-columns:1fr auto 1fr; gap:16px; align-items:center; padding-block:16px; }
 header .route .tripControls { display:contents; }
 header .route .vehicleClassSelector { position:relative; grid-column:3; justify-self:end; width:auto; flex:none; }
-header .route .windowStepper { grid-column:2; width:248px; }
+header .route .windowStepper { grid-column:2; width:256px; }
 header .route .windowStepper .windowTime { font-size:16px; }
 header .route .swap svg { transition:transform 220ms cubic-bezier(.22,1,.36,1); }
 header .route .swap[aria-pressed=true] svg { transform:rotate(180deg); }
@@ -2901,8 +2930,6 @@ header .route .vehicleClassButtons button[aria-pressed=true] small { color:#d4e4
 .crossingBoard .range .freezePill { font:500 11px/1.4 var(--mono); }
 .crossingBoard .range .freezeLine { stroke:var(--frost); stroke-width:1.5; stroke-dasharray:6 5; }
 .crossingBoard .range .litRoute { filter:drop-shadow(0 0 3px #b8efffab); }
-.snowMotes circle { animation:drift linear infinite; }
-@keyframes drift { from { transform:translate(-4px,-9px); } to { transform:translate(12px,36px); } }
 .passJournal .crossingBoard .routePins .pin span {
   background:#0c1626e8; color:#fff; font:600 11px/1.35 var(--body); padding:3px 7px;
   border-radius:7px; -webkit-text-stroke:0; text-shadow:none;
@@ -3041,7 +3068,6 @@ dialog.accountDrawer[open] { border-radius:20px 0 0 20px; }
 .passJournal .instrumentFooter .historyBar .issueLabel { margin:0; padding:0; min-height:0; max-width:none; width:100%; }
 .passJournal .instrumentFooter .historyBar .issueLabel strong { margin-left:auto; }
 .passJournal .crossingBoard .heroScene .range .foothills { opacity:.1; }
-.passJournal .crossingBoard .heroScene .range .terrain .sun { transform:scaleX(1.16); }
 .passJournal .crossingBoard .heroScene .range .terrain .freezeLine { stroke:#7dd3fc; }
 .passJournal .crossingBoard .heroScene .range .freezePill { font:600 11px/1.4 var(--mono); background:#e0f2fe; color:#12364d; }
 @media(min-width:761px){
@@ -3057,7 +3083,6 @@ dialog.accountDrawer[open] { border-radius:20px 0 0 20px; }
   .passJournal .instrumentFooter .historyBar .issueLabel strong { font-size:11px; }
   .passJournal .instrumentFooter .historyBar .issueLabel b { font-size:13px; }
   .passJournal .instrumentFooter .historyBar .stops { margin-top:6px; }
-  .passJournal .crossingBoard .heroScene .range .terrain .sun { transform:scaleX(1.04); }
   .passJournal .crossingBoard .routePins .pin span { padding:2px 4px; font-size:10.5px; }
   .passJournal .crossingBoard .routePins .pin:first-child span { transform: translate(-50%,-6px); }
   .passJournal .crossingBoard .story .eyebrow { gap:0 8px; }
@@ -3073,4 +3098,160 @@ dialog.accountDrawer[open] { border-radius:20px 0 0 20px; }
   .passJournal .crossingBoard .story .eyebrow .replayCode { display:inline; }
   .passJournal .crossingBoard .story .eyebrow .runStamp { display:inline; }
   .passJournal .crossingBoard .story .eyebrow .replayTag { font-size:10.5px; }
+}
+
+/* One continuous sky across all three crossing controls. */
+header .route .windowStepper {
+  --sky-top:#bcdff1; --sky-low:#ecf8ff; --ridge-ink:#4785a6; --clock:#10283f;
+  --light-x:77%; --light-y:24%; --light:#fffdf3;
+  padding:0; border:1px solid #10223920; border-radius:18px;
+  color:var(--clock); background:linear-gradient(var(--sky-top),var(--sky-low));
+  box-shadow:inset 0 1px #ffffff38,0 2px 5px #1022390a;
+}
+header .route .windowStepper[data-slot="0"] {
+  --sky-top:#182440; --sky-low:#48577e; --ridge-ink:#a7c5e3; --clock:#fff;
+  --light-x:21%; --light-y:26%; --light:#fff6d5;
+}
+header .route .windowStepper[data-slot="1"] {
+  --sky-top:#f9d3ad; --sky-low:#fff2dc; --ridge-ink:#996459;
+  --light-x:21%; --light-y:48%; --light:#fff9dc;
+}
+header .route .windowStepper[data-slot="3"] {
+  --sky-top:#edbbc0; --sky-low:#ffe1b7; --ridge-ink:#775579;
+  --light-x:79%; --light-y:54%; --light:#fff5cf;
+}
+header .route .windowStepper[data-slot] {
+  background:linear-gradient(var(--sky-top),var(--sky-low)); color:var(--clock);
+}
+header .route .windowStepper::before,
+header .route .windowStepper::after {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+}
+header .route .windowStepper::before {
+  background:radial-gradient(circle at var(--light-x) var(--light-y),var(--light) 0 7px,transparent 8px),
+    radial-gradient(circle at var(--light-x) var(--light-y),#fff5cb88,transparent 30px);
+}
+header .route .windowStepper[data-slot="0"]::before {
+  background:radial-gradient(circle at 22% 22%,#273454 0 6px,transparent 7px),
+    radial-gradient(circle at 21% 26%,#fff6d5 0 7px,transparent 8px),
+    radial-gradient(circle at 16% 17%,white 1px,transparent 1.5px),
+    radial-gradient(circle at 74% 32%,white 1px,transparent 1.5px),
+    radial-gradient(circle at 81% 16%,white 1px,transparent 1.5px);
+}
+header .route .windowStepper::after {
+  background:var(--ridge-ink); opacity:.55;
+  clip-path:polygon(0 78%,8% 84%,15% 62%,18% 70%,22% 57%,27% 80%,34% 95%,49% 100%,65% 94%,71% 83%,75% 64%,78% 73%,83% 55%,89% 79%,95% 74%,100% 86%,100% 100%,0 100%);
+}
+header .route .windowStepper > button {
+  position:relative; z-index:1; color:inherit; background:transparent; border-radius:16px;
+}
+header .route .windowStepper > button:hover:enabled { background:#ffffff30; }
+header .route .windowStepper > button svg { color:inherit; }
+header .route .windowStepper > button:not([aria-haspopup]) svg { width:23px; height:23px; }
+header .route .windowStepper > button[aria-haspopup=listbox] {
+  flex:1; flex-direction:column; gap:2px; min-width:0; padding:0 2px;
+}
+.windowPeriod { display:inline-flex; align-items:center; gap:3px; font-size:12px; font-weight:600; line-height:1.15; }
+header .route .windowStepper .windowTime {
+  color:inherit; font-family:inherit; font-size:17px; font-weight:700; line-height:1.15;
+  letter-spacing:-.025em; font-variant-numeric:tabular-nums;
+}
+@media(min-width:761px) {
+  header .route .windowStepper { width:clamp(248px,32vw,352px); height:64px; }
+  header .route .windowStepper > button { height:100%; }
+  header .route .windowStepper > button:not([aria-haspopup]) { width:16%; min-width:44px; padding:0; }
+}
+@media(min-width:960px) {
+  header .route .windowStepper .windowTime { font-size:21px; }
+}
+@media(max-width:959px) {
+  header .route .windowStepper::before { display:none; }
+  header .route .windowStepper::after { opacity:.26; }
+}
+@media(max-width:760px) {
+  header .route .windowStepper .windowPeriod { font-size:10px; }
+  header .route .windowStepper .windowTime { font-size:12px; white-space:normal; }
+  header .route .windowStepper { border-radius:12px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  header .route .windowStepper > button svg { transition:transform 180ms ease; }
+  header .route .windowStepper > button:first-child:hover:enabled svg { transform:translateX(-3px); }
+  header .route .windowStepper > button:nth-child(3):hover:enabled svg { transform:translateX(3px); }
+  header .route .windowStepper[data-slot="0"]::before { animation:crossingStars 4s ease-in-out infinite alternate; }
+  header .route .windowStepper[data-slot="1"]::before { animation:crossingRise 7s ease-in-out infinite alternate; }
+  header .route .windowStepper[data-slot="2"]::before { animation:crossingNoon 9s ease-in-out infinite alternate; }
+  header .route .windowStepper[data-slot="3"]::before { animation:crossingRise 8s ease-in-out infinite alternate-reverse; }
+}
+@keyframes crossingStars { to { opacity:.68 } }
+@keyframes crossingRise { to { transform:translateY(-5px) } }
+@keyframes crossingNoon { to { transform:translateX(6px) } }
+
+/* Clip only the decorative layer so the time menu can extend below the picker. */
+.kulluPatti {
+  position:absolute; inset:0; border-radius:inherit; overflow:hidden;
+  pointer-events:none; z-index:1;
+}
+.kulluPatti::after {
+  content:""; position:absolute; inset:auto 0 0; height:4px;
+  background:url("./kullu-weave.svg") center bottom / auto 100% repeat-x;
+  opacity:.7;
+}
+@media(max-width:760px) {
+  .kulluPatti::after { height:3px; }
+}
+
+
+/* Keep the map and day strip anchored across live crossing windows.
+   Minimums allow larger text and exceptional messages to flow naturally. */
+#crossing.crossingBoard .heroScene .story {
+  min-block-size:336px;
+  justify-content:flex-start;
+}
+#crossing .historyReading > p { min-block-size:2lh; max-width:100%; }
+#crossing .story .sceneAction:not(:empty) { min-block-size:44px; }
+#crossing.crossingBoard .story .heroActions.cleanActions {
+  min-block-size:46px;
+  margin-block:auto 0;
+  align-items:center;
+}
+#crossing.crossingBoard .story .sceneAction:empty + .heroActions.cleanActions {
+  margin-block:auto;
+}
+#crossing .instrumentFooter .historySlot {
+  display:grid;
+  align-items:center;
+  min-block-size:108px;
+  grid-template-columns:minmax(0,1fr);
+}
+@media (min-width:761px) and (max-width:1024px) {
+  #crossing.crossingBoard .heroScene .story { min-block-size:364px; }
+  #crossing .historyReading > p { min-block-size:3lh; }
+  #crossing .instrumentFooter .historySlot { min-block-size:134px; }
+}
+@media (max-width:760px) {
+  #crossing.crossingBoard .heroScene .story { min-block-size:340px; }
+  #crossing .historyReading > p { min-block-size:3lh; }
+  #crossing .instrumentFooter .historySlot { min-block-size:124px; }
+}
+
+/* Day cards pair the selected window verdict with the daily portal snow peak. */
+.passJournal .threeDayStrip .dayCardRight {gap:5px;font-variant-numeric:tabular-nums}
+.passJournal .threeDayStrip .dayCard .dayCardStatus {
+  display:inline-flex;align-items:center;gap:6px;font:750 13px/1.25 var(--body);
+  color:var(--day-ink,#475569);letter-spacing:.035em;
+}
+.threeDayStrip [data-risk="GO"] {--day-ink:#04705e;--day-light:#70ebc7}
+.threeDayStrip [data-risk="CAUTION"] {--day-ink:#9a4808;--day-light:#ffc76e}
+.threeDayStrip [data-risk="HOLD"] {--day-ink:#b42330;--day-light:#ffa4ab}
+.passJournal .threeDayStrip .dayCard[aria-pressed=true] .dayCardStatus {color:var(--day-light,#e0f2fe)}
+.passJournal .threeDayStrip .dayCardRight small {display:inline-flex;align-items:center;gap:5px;font-size:13px;line-height:1.3}
+.passJournal .threeDayStrip .dayCardRight svg {flex:none;color:inherit}
+.passJournal .threeDayStrip .dayCardRight small svg {color:#31749b}
+.passJournal .threeDayStrip [aria-pressed=true] .dayCardRight small svg {color:#9fdbff}
+@media(max-width:760px) {
+  .passJournal .threeDayStrip .dayCard .dayCardStatus,
+  .passJournal .threeDayStrip .dayCardRight small {gap:3px;font-size:11px;letter-spacing:0}
+  .passJournal .threeDayStrip .dayCardRight small svg,
+  .passJournal .threeDayStrip [data-risk="NONE"] .dayCardStatus svg {display:none}
+  .passJournal .threeDayStrip .dayCardStatus svg {width:13px;height:13px}
 }

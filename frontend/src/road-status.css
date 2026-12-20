@@ -70,11 +70,132 @@
 }
 .roadReminder p { margin: 0; max-width: 76ch; }
 .barrierLandscape { width: 228px; height: auto; flex: none; border-radius: 10px; }
+.roadSourceRow {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(15,23,42,.08);
+  border-radius: 12px;
+  background: #f8fafc;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #475569;
+}
+.roadSourceRow.isHistorical { background: #fffaf2; border-color: #f0d7b5; }
+.roadSourceHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.roadSourceLabel,
+.roadSourcePermission,
+.roadSourceAccess {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.roadSourceLabel { background: #e3f3ef; color: #0f5f56; }
+.roadSourcePermission { background: #fff3dd; color: #92400e; }
+.roadSourceAccess { margin-left: auto; background: #eef2f7; color: #475569; }
+.roadSourceAccess.isRestricted { background: #fde8e6; color: #9f1d1d; }
+.roadSourceAccess.isConditional { background: #fef0cc; color: #8a4b08; }
+.roadSourceSummary { margin: 0; }
+.roadSourceSummary strong { color: #0f172a; font-weight: 700; }
+.roadSourceClauses { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.roadSourceClauses li::marker { color: #b45309; }
+.roadSourceClauses strong { color: #0f172a; font-weight: 700; }
+.roadSourceLinks,
+.roadSourceBulletin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.roadSourceLinks a,
+.roadSourceBulletin a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #0f766e;
+  font-weight: 700;
+  text-decoration: none;
+}
+.roadSourceLinks a:is(:hover,:focus-visible),
+.roadSourceBulletin a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: 2px; }
+.roadSourceLinks a:focus-visible,
+.roadSourceBulletin a:focus-visible { outline: 2px solid #0f766e; outline-offset: 3px; border-radius: 3px; }
+.roadSourceLinks svg,
+.roadSourceBulletin svg { flex: none; color: #0f766e; }
+.roadSourceMeta { color: #64748b; }
+.roadSourceUnavailable { color: #92400e; font-weight: 700; }
+
+.roadDecision {
+  box-sizing: border-box;
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 11px 14px;
+  border: 1px solid #eccb8b;
+  border-left: 4px solid #b45309;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #78350f;
+  font: 500 13px/1.5 var(--body);
+}
+.roadDecision.isRestricted {
+  border-color: #e7b0a8;
+  border-left-color: #b91c1c;
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+.roadDecision.isConditional {
+  border-color: #eccb8b;
+  border-left-color: #b45309;
+  background: #fffbeb;
+  color: #78350f;
+}
+.roadDecisionHead { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+.roadDecisionHead strong { font-size: 14px; font-weight: 750; line-height: 1.35; }
+.roadDecisionTag {
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: rgba(255,255,255,.7);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.roadDecision p { margin: 0; }
+.roadDecisionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.roadDecisionMeta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.roadDecisionMeta a svg { flex: none; }
+.roadDecisionMeta a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 3px; }
+
 @media(max-width:760px) {
   .passJournal .roadStatus.panel { padding: 16px; gap: 16px; }
   .roadAdvisories { grid-template-columns: 1fr; }
   .roadStatus .roadReminder { flex-direction: column; gap: 12px; }
   .barrierLandscape { width: 100%; }
+  .roadSourceRow { padding: 10px 12px; }
+  .roadSourceAccess { margin-left: 0; }
+  .roadDecision { padding: 10px 12px; }
 }
 
 .roadVerification:is(:hover,:focus-visible) { box-shadow: inset 0 0 0 1px #d97706; }

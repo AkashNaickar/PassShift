@@ -1,14 +1,15 @@
 {
   "Comment": "One pinned ECMWF run per execution. LIVE and REPLAY share all publication rules.",
   "StartAt": "Prepare",
-  "TimeoutSeconds": 240,
+  "TimeoutSeconds": 7800,
   "States": {
     "Prepare": {
       "Type": "Pass",
       "Parameters": {
         "request.$": "$",
         "executionArn.$": "$$.Execution.Id",
-        "startedAt.$": "$$.Execution.StartTime"
+        "startedAt.$": "$$.Execution.StartTime",
+        "recoveryCount": 0
       },
       "Next": "FetchForecast"
     },
@@ -21,7 +22,7 @@
         "startedAt.$": "$.startedAt",
         "retryCount.$": "$$.State.RetryCount"
       },
-      "TimeoutSeconds": 30,
+      "TimeoutSeconds": 50,
       "Retry": [
         {
           "ErrorEquals": [
@@ -116,6 +117,133 @@
           "BackoffRate": 2
         }
       ],
+      "ResultPath": "$.stale",
+      "Next": "ShouldRecover"
+    },
+    "ShouldRecover": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.request.mode",
+              "StringEquals": "LIVE"
+            },
+            {
+              "Or": [
+                {
+                  "Variable": "$.request.injectFault",
+                  "IsPresent": false
+                },
+                {
+                  "Variable": "$.request.injectFault",
+                  "StringEquals": "NONE"
+                }
+              ]
+            },
+            {
+              "Or": [
+                {
+                  "Variable": "$.request.simulateOutOfOrder",
+                  "IsPresent": false
+                },
+                {
+                  "Variable": "$.request.simulateOutOfOrder",
+                  "BooleanEquals": false
+                }
+              ]
+            },
+            {
+              "Or": [
+                {
+                  "Variable": "$.stale.status",
+                  "StringEquals": "STALE_LKG"
+                },
+                {
+                  "Variable": "$.stale.status",
+                  "StringEquals": "UNAVAILABLE"
+                }
+              ]
+            },
+            {
+              "Variable": "$.recoveryCount",
+              "NumericLessThan": 3
+            }
+          ],
+          "Next": "RecoveryDelay"
+        }
+      ],
+      "Default": "FinishStale"
+    },
+    "RecoveryDelay": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.recoveryCount",
+          "NumericEquals": 0,
+          "Next": "Wait15Minutes"
+        },
+        {
+          "Variable": "$.recoveryCount",
+          "NumericEquals": 1,
+          "Next": "Wait30Minutes"
+        },
+        {
+          "Variable": "$.recoveryCount",
+          "NumericEquals": 2,
+          "Next": "Wait60Minutes"
+        }
+      ],
+      "Default": "FinishStale"
+    },
+    "Wait15Minutes": {
+      "Type": "Wait",
+      "Seconds": 900,
+      "Next": "ResumeFetchAfter15"
+    },
+    "ResumeFetchAfter15": {
+      "Type": "Pass",
+      "Parameters": {
+        "request.$": "$.request",
+        "executionArn.$": "$.executionArn",
+        "startedAt.$": "$.startedAt",
+        "recoveryCount": 1
+      },
+      "Next": "FetchForecast"
+    },
+    "Wait30Minutes": {
+      "Type": "Wait",
+      "Seconds": 1800,
+      "Next": "ResumeFetchAfter30"
+    },
+    "ResumeFetchAfter30": {
+      "Type": "Pass",
+      "Parameters": {
+        "request.$": "$.request",
+        "executionArn.$": "$.executionArn",
+        "startedAt.$": "$.startedAt",
+        "recoveryCount": 2
+      },
+      "Next": "FetchForecast"
+    },
+    "Wait60Minutes": {
+      "Type": "Wait",
+      "Seconds": 3600,
+      "Next": "ResumeFetchAfter60"
+    },
+    "ResumeFetchAfter60": {
+      "Type": "Pass",
+      "Parameters": {
+        "request.$": "$.request",
+        "executionArn.$": "$.executionArn",
+        "startedAt.$": "$.startedAt",
+        "recoveryCount": 3
+      },
+      "Next": "FetchForecast"
+    },
+    "FinishStale": {
+      "Type": "Pass",
+      "OutputPath": "$.stale",
       "End": true
     }
   }

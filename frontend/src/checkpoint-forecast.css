@@ -1,0 +1,101 @@
+/* Forecast changes: landscape, latest reading, then the change in snow. */
+.passJournal .checkpointForecast .matrixTitle h2 {font-size:21px}
+.passJournal .checkpointForecast .matrixTitle p {font-size:14px;color:#475569}
+/* The active fill belongs to its button, even when the labels resize. */
+.passJournal .checkpointForecast .viewSwitch::before {content:none}
+.passJournal .checkpointForecast .viewSwitch {border-radius:999px;padding:3px;grid-template-columns:1fr 1fr}
+.passJournal .checkpointForecast .viewSwitch button {
+  font-size:14px;min-height:40px;border-radius:999px;font-weight:600;
+}
+.passJournal .checkpointForecast .viewSwitch button[aria-pressed=true] {
+  background:#0c1626;color:white;box-shadow:0 1px 3px #0c162624;
+}
+.passJournal .checkpointForecast .compareBar {flex-wrap:wrap}
+.passJournal .checkpointForecast .stabilityExplanation[data-shift] {
+  background:#eff6fa;color:#193751;border-left:3px solid #6192ac;
+}
+.passJournal .checkpointForecast .stabilityExplanation[data-shift=true] {
+  background:#fff8e9;border-color:#d6983c;
+}
+.passJournal .checkpointForecast .stabilityExplanation summary {
+  justify-content:space-between;padding:14px 18px;gap:8px 20px;color:#3d5269;line-height:1.5;font-size:14px;
+}
+.checkpointForecast summary > span:first-child {flex:1 1 290px}
+.checkpointForecast .stabilityExplanation summary strong {display:block;color:#102239;font-size:16px;font-weight:700;margin:0 0 2px}
+.forecastWhy {display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:650;color:#173e60}
+.checkpointForecast details[open] .forecastWhy svg {transform:rotate(180deg)}
+.checkpointForecast .gridTable {font-variant-numeric:tabular-nums}
+.checkpointForecast .gridTable .columns {padding-block:0}
+.checkpointForecast .gridTable .columns.labels {font-size:13px;letter-spacing:0;text-transform:none}
+.checkpointForecast .labels > span {align-content:center;padding-block:12px}
+.passJournal .checkpointForecast .gridTable .labels strong {font:600 13px/1.4 var(--body)}
+.checkpointForecast .gridTable .labels small {font:500 12px/1.4 var(--body);color:#50647b}
+.passJournal .checkpointForecast .gridTable .columns > .latest {align-self:stretch;align-content:center;background:#eaf3fa99}
+.passJournal .checkpointForecast .gridTable .labels .latest {background:#dcebf5;color:#123d60}
+.currentIssue {font-size:12px;font-weight:750;letter-spacing:.065em;text-transform:uppercase}
+.checkpointForecast .gridTable .row .place {padding-block:14px}
+.passJournal .checkpointForecast .gridTable .row .place button {
+  display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;line-height:1.3;white-space:normal;min-height:48px;
+}
+.passJournal .checkpointForecast .gridTable .row .place small {font-size:13px;color:#506076;margin-top:3px}
+.checkpointArt {width:64px;flex:none;height:auto}
+.checkpointForecast .place .spine {height:100%;min-height:0;bottom:auto}
+.checkpointForecast .place .spine[data-end=true] {height:0}
+.passJournal .checkpointForecast .gridTable .value {display:grid;gap:3px;justify-items:center;padding:8px 2px}
+.passJournal .checkpointForecast .gridTable .value b {font-size:16px;font-weight:600;color:#35475d}
+.passJournal .checkpointForecast .gridTable .value.latest b {font-size:21px;font-weight:750;color:#102239}
+.passJournal .checkpointForecast .gridTable .value.latest b[data-snow=severe] {color:#a42121}
+.passJournal .checkpointForecast .gridTable .value b[data-snow=zero] {font-size:14px;font-weight:500;color:#53667b}
+.passJournal .checkpointForecast .gridTable .value.latest b[data-snow=zero] {font-size:16px;color:#183c56;font-weight:650}
+.passJournal .checkpointForecast .gridTable .row .value small {font:550 14px/1.4 var(--body);gap:2px;margin:0}
+.checkpointForecast .value em,.checkpointForecast .delta em {display:inline;font-size:12px;color:inherit}
+.checkpointForecast .gridTable .delta b {font-size:13px;padding:4px 9px}
+.checkpointForecast .gridTable .delta small {font-size:12px}
+.steadyTrack {width:50px;height:2px;background:#aabcd0;border-radius:2px}
+.checkpointForecast .issueStamp {display:none}
+.checkpointForecast .gridTable.peek .columns > [aria-hidden=true]:not(.rowArrow) {display:none}
+.checkpointForecast .gridTable.peek .columns,.checkpointForecast .gridTable.count1 .columns {grid-template-columns:1.6fr 1fr}
+.checkpointForecast .iceNote {font-size:13px;line-height:1.5;color:#455971}
+.checkpointForecast .hiddenInsight {position:static;max-width:calc(100% - 32px);font-size:13px}
+@media(min-width:901px) {
+  .checkpointForecast .gridTable.count3 {--cols:minmax(234px,1.75fr) repeat(3,minmax(110px,1fr)) 92px 116px}
+  .checkpointForecast .gridTable.count2 {--cols:minmax(234px,1.75fr) repeat(2,minmax(110px,1fr)) 92px 116px}
+}
+@media(max-width:900px) {
+  .passJournal .checkpointForecast .matrixTop {flex-direction:column;align-items:stretch;gap:12px}
+  .checkpointForecast .compareBar {width:100%;justify-content:space-between}
+  .checkpointForecast .gridTable .columns.labels {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .checkpointForecast .gridTable .columns.row {
+    grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 14px 12px;gap:6px 2px;
+  }
+  .checkpointForecast .gridTable .row .place {grid-column:1/3;grid-row:1;padding-block:4px}
+  .checkpointForecast .gridTable .place .spine {height:0;min-height:0}
+  .checkpointForecast .gridTable .place .spine[data-end=true] {height:0}
+  .checkpointForecast .gridTable .row .latest {grid-column:3;grid-row:1;border-radius:10px}
+  .checkpointForecast .gridTable .row .trend,.checkpointForecast .rowArrow {display:none}
+  .checkpointForecast .gridTable .row .delta {grid-column:3}
+  .checkpointForecast .gridTable.count2 .row .prior {grid-column:span 2}
+  .checkpointForecast .gridTable.peek .columns.row,.checkpointForecast .gridTable.count1 .columns.row {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .checkpointForecast .gridTable .row .prior {border-right:1px solid #e1e9f1}
+  .checkpointForecast .issueStamp {display:block;font-size:12px;color:#415973;font-weight:600}
+  .checkpointForecast .checkpointArt {width:48px}
+  .passJournal .checkpointForecast .gridTable .row .place button {font-size:15px;gap:7px}
+  .passJournal .checkpointForecast .gridTable .row .place small {font-size:12px;white-space:normal}
+  .passJournal .checkpointForecast .gridTable .value.latest b {font-size:17px}
+  .passJournal .checkpointForecast .gridTable .value.latest b[data-snow=zero] {font-size:14px}
+  .checkpointForecast .gridTable .delta b {white-space:normal;padding:4px 6px}
+  .passJournal .checkpointForecast .stabilityExplanation summary {padding:12px}
+}
+@media(max-width:380px) {
+  .checkpointForecast .checkpointArt {width:36px}
+  .passJournal .checkpointForecast .gridTable .row .place button {font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .checkpointFlakes {animation:forecastFlurry 4s linear infinite}
+  .forecastWhy svg {transition:transform .18s ease}
+}
+@keyframes forecastFlurry {
+  0%,100% {opacity:0}
+  25%,75% {opacity:1}
+  to {transform:translateY(15px)}
+}

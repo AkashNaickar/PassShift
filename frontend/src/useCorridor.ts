@@ -5,6 +5,7 @@ import { evaluateCorridorForVehicle, type VehicleProfile } from "@passshift/shar
 import { execute, race, read, status, wait, type Execution, type Head, type Input } from "./api";
 import { horizonDates } from "./history";
 import { chooseLiveDay, chooseLiveSlot } from "./liveSelection";
+import { createForecastRecovery, needsForecastRecovery, type ForecastRecovery } from "./forecastRecovery";
 import type { CorridorSelection } from "./tripContext";
 
 type Action = "play" | "live" | "fault" | "fence" | "race";
@@ -34,6 +35,7 @@ export function useCorridor(initial:CorridorSelection = {}) {
   const dates = horizonDates(age);
   const primaryDate = dates[0]!;
   const horizonDate = useRef(primaryDate);
+  const recoveryKey = mode === "LIVE" ? dates[day] ?? "" : mode;
 
   async function guarded(task: () => Promise<void>, request = ++selecting.current) {
     setError("");
@@ -177,6 +179,39 @@ export function useCorridor(initial:CorridorSelection = {}) {
     const date=mode==="LIVE" ? dates[day] : head?.windowDate;
     if (!busy) return select(mode,{...(date ? {date} : {}),slot,autoDay:autoDay.current},true);
   }
+
+  const retryRef = useRef(retry);
+  retryRef.current = retry;
+  const recoveryRef = useRef<ForecastRecovery | null>(null);
+
+  useEffect(() => {
+    const recovery = createForecastRecovery({
+      retry: () => retryRef.current(),
+      now: () => Date.now(),
+      isVisible: () => document.visibilityState !== "hidden",
+      isOnline: () => navigator.onLine !== false
+    });
+    recoveryRef.current = recovery;
+    const check = () => recovery.check();
+    window.addEventListener("online", check);
+    window.addEventListener("offline", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("online", check);
+      window.removeEventListener("offline", check);
+      document.removeEventListener("visibilitychange", check);
+      if (recoveryRef.current === recovery) recoveryRef.current = null;
+      recovery.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    recoveryRef.current?.update({
+      active: needsForecastRecovery(mode, !initializing, head),
+      key: recoveryKey,
+      busy: !!busy
+    });
+  }, [mode, initializing, head, busy, recoveryKey]);
 
   useEffect(() => {
     void Promise.allSettled([

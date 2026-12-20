@@ -184,7 +184,7 @@ export function useProfile(storageKey=guestKey) {
     const blank = emptyProfile();
     guestRef.current = blank;
     setGuest(blank);
-    try { window.localStorage.removeItem(storageKey); setStorageAvailable(true); }
+    try { window.localStorage.removeItem(storageKey); window.localStorage.removeItem(storageKey+".class"); setStorageAvailable(true); }
     catch { setStorageAvailable(false); }
   }
   async function login(provider: "email" | "google") {

@@ -41,7 +41,7 @@ export async function handler(event: APIGatewayProxyEventV2) {
       "cache-control": asset ? "public,max-age=31536000,immutable" : "no-cache",
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
-      "content-security-policy": `default-src 'self'; media-src 'self' https://${bucket}.s3.${region}.amazonaws.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'`
+      "content-security-policy": `default-src 'self'; connect-src 'self' https://${bucket}.s3.${region}.amazonaws.com; media-src 'self' https://${bucket}.s3.${region}.amazonaws.com; font-src 'self' data:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'`
     } };
   } catch (err) {
     statusCode = err instanceof Error && ["NoSuchKey", "AccessDenied"].includes(err.name) ? 404 : 502;

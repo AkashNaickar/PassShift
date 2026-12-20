@@ -12,6 +12,7 @@
     "test": "vitest run backend/tests",
     "lint": "eslint backend packages/shared/src frontend/src frontend/vite.config.ts",
     "dev": "npm run dev -w frontend",
+    "evaluate:study": "esbuild scripts/evaluate-study.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/passshift/evaluate-study.mjs && node node_modules/.cache/passshift/evaluate-study.mjs",
     "evaluate:fixtures": "esbuild scripts/evaluate-fixtures.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/passshift/evaluate-fixtures.mjs && node node_modules/.cache/passshift/evaluate-fixtures.mjs",
     "build": "npm run typecheck && npm run lint && npm run build -w frontend",
     "sam:build": "sam build --parallel",

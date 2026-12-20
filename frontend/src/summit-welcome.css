@@ -1,0 +1,1212 @@
+/* Summit Welcome — full-bleed landing and auth dialog.
+   Every selector is scoped under .summitWelcome or .summitDialog. */
+
+.summitWelcome {
+  --summit-ink: #07111f;
+  --summit-ink-soft: #0c1a2e;
+  --summit-navy: #0b1a2e;
+  --summit-snow: #f8fafc;
+  --summit-gold: #ffda9e;
+  --summit-amber: #ffbe5c;
+  --summit-amber-hover: #ffca78;
+  --summit-x: clamp(24px, 8vw, 168px);
+  --summit-route-gap: clamp(20px, 2.6vh, 30px);
+  --summit-lead-gap: clamp(20px, 2.6vh, 30px);
+  --summit-actions-gap: clamp(26px, 3.8vh, 40px);
+  --summit-title-size: clamp(64px, min(7.08vw, 12.6vh), 102px);
+
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-x: clip;
+  background: var(--summit-ink);
+  color: var(--summit-snow);
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.summitWelcome *,
+.summitWelcome *::before,
+.summitWelcome *::after,
+.summitDialog *,
+.summitDialog *::before,
+.summitDialog *::after {
+  box-sizing: border-box;
+}
+
+.summitWelcome img {
+  max-width: none;
+}
+
+/* ---------- Full-screen alpine artwork ---------- */
+
+.summitWelcome .summitArt {
+  z-index: -2;
+}
+
+/* Left scrim dissolves before the snow peak at 70% x 30% y. */
+.summitWelcome::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(4, 10, 20, 0.9) 0%, rgba(4, 10, 20, 0.82) 18%, rgba(5, 12, 23, 0.66) 36%, rgba(6, 14, 26, 0.38) 50%, rgba(6, 14, 26, 0.12) 59%, rgba(6, 14, 26, 0) 66%),
+    linear-gradient(180deg, rgba(4, 10, 20, 0.5) 0%, rgba(4, 10, 20, 0) 22%);
+}
+
+/* Bottom darkening keeps the footer and trim legible over the landscape. */
+.summitWelcome::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  height: min(34vh, 320px);
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 10, 20, 0) 0%, rgba(4, 10, 20, 0.46) 48%, rgba(4, 10, 20, 0.88) 100%);
+}
+
+/* ---------- Header ---------- */
+
+.summitWelcome .summitHeader {
+  position: relative;
+  top: auto;
+  z-index: 3;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 84px;
+  margin: 0;
+  padding: 18px var(--summit-x) 10px;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.summitWelcome .summitBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--summit-snow);
+}
+
+.summitWelcome .summitBrand .passEmblem {
+  display: block;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fffdf8 0%, #f4f0e8 68%, #e7e1d6 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65), 0 6px 18px rgba(2, 8, 18, 0.32);
+  object-fit: contain;
+}
+
+.summitWelcome .summitBrand .passWordmark {
+  display: block;
+  flex: none;
+  margin: 0;
+  color: #fbf9f5;
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  text-shadow: 0 1px 14px rgba(4, 10, 20, 0.45);
+}
+
+.summitWelcome .summitSignIn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 15px 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  background: rgba(7, 16, 30, 0.3);
+  color: #f8fafc;
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+}
+
+.summitWelcome .summitSignIn svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.summitWelcome .summitSignIn:hover {
+  border-color: rgba(255, 255, 255, 0.48);
+  background: rgba(255, 255, 255, 0.11);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 24px -16px rgba(2, 8, 18, 0.6);
+}
+
+.summitWelcome .summitSignIn:hover svg {
+  transform: translate(2px, -2px);
+}
+
+.summitWelcome .summitSignIn:active {
+  transform: translateY(0);
+}
+
+/* ---------- Hero copy ---------- */
+
+.summitWelcome .summitIntro {
+  position: relative;
+  z-index: 2;
+  grid-row: 2;
+  align-self: center;
+  justify-self: start;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 var(--summit-x);
+  text-align: left;
+}
+
+.summitWelcome .summitRoute {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 0 0 var(--summit-route-gap);
+  padding: 0;
+  color: #ffd9a6;
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 12px rgba(3, 9, 18, 0.48);
+}
+
+.summitWelcome .summitRoute svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: #ffcf8f;
+  stroke-width: 2.2;
+}
+
+.summitWelcome .summitIntro h1 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  max-width: 53vw;
+  margin: 0;
+  padding: 0;
+  color: #fbfaf7;
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: var(--summit-title-size);
+  font-weight: 800;
+  line-height: 0.94;
+  letter-spacing: -0.052em;
+  white-space: normal;
+  text-wrap: balance;
+  text-shadow: 0 2px 28px rgba(3, 9, 18, 0.36);
+}
+
+.summitWelcome .summitIntro h1 > span {
+  display: block;
+  line-height: inherit;
+}
+
+.summitWelcome .summitIntro h1 .summitAccent {
+  color: #ffda9e;
+  text-shadow: 0 2px 28px rgba(3, 9, 18, 0.3), 0 0 34px rgba(255, 190, 92, 0.12);
+}
+
+.summitWelcome .summitLead {
+  max-width: 440px;
+  margin: var(--summit-lead-gap) 0 0;
+  padding: 0;
+  color: #e8eef5;
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+  text-wrap: pretty;
+  text-shadow: 0 1px 14px rgba(3, 9, 18, 0.42);
+}
+
+/* ---------- Primary action ---------- */
+
+.summitWelcome .summitActions {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: var(--summit-actions-gap) 0 0;
+  padding: 0;
+}
+
+.summitWelcome .summitGuest {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 60px;
+  min-height: 60px;
+  margin: 0;
+  padding: 0 24px 0 28px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 16px;
+  background: var(--summit-amber);
+  color: var(--summit-navy);
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 18px 42px -14px rgba(255, 168, 54, 0.62), 0 6px 18px rgba(4, 10, 20, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, box-shadow 220ms ease;
+}
+
+.summitWelcome .summitGuest svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.summitWelcome .summitGuest:hover {
+  background: var(--summit-amber-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 24px 50px -14px rgba(255, 168, 54, 0.72), 0 10px 24px rgba(4, 10, 20, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.summitWelcome .summitGuest:hover svg {
+  transform: translateX(3px);
+}
+
+.summitWelcome .summitGuest:active {
+  transform: translateY(0);
+  box-shadow: 0 12px 28px -12px rgba(255, 168, 54, 0.6), 0 4px 12px rgba(4, 10, 20, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+.summitWelcome .summitActions small {
+  display: block;
+  margin: 0;
+  padding-left: 4px;
+  color: rgba(232, 238, 246, 0.8);
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 8px rgba(3, 9, 18, 0.5);
+}
+
+/* ---------- Footer + muted Kullu diamond trim ---------- */
+
+.summitWelcome .summitFoot {
+  position: relative;
+  z-index: 3;
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 68px;
+  margin: 0;
+  padding: 10px var(--summit-x) 22px;
+  border: 0;
+  background: transparent;
+  color: rgba(232, 238, 246, 0.8);
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.015em;
+  text-align: left;
+}
+
+.summitWelcome .summitFoot > span {
+  display: block;
+  min-width: 0;
+  text-shadow: 0 1px 10px rgba(3, 9, 18, 0.55);
+}
+
+.summitWelcome .summitFoot::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  pointer-events: none;
+  background: #0a1424 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='4' viewBox='0 0 24 4'%3E%3Crect width='24' height='4' fill='%230a1424'/%3E%3Cpath d='M0 2 4 0l4 2-4 2z' fill='%237d5a68'/%3E%3Cpath d='M12 2l4-2 4 2-4 2z' fill='%235c718a'/%3E%3Cpath d='M6 2l3-2 3 2-3 2z' fill='%23ad8f72'/%3E%3Cpath d='M18 2l3-2 3 2-3 2z' fill='%237d718f'/%3E%3Cpath d='M0 1.4 1.2 2 0 2.6zM24 1.4 22.8 2 24 2.6z' fill='%237d718f'/%3E%3Crect width='24' height='0.5' fill='%23ffffff' opacity='.08'/%3E%3C/svg%3E") repeat-x center / 24px 4px;
+}
+
+.summitWelcome .summitAccount {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 44px;
+  margin: 0 -6px 0 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #f6f3ee;
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 218, 158, 0.4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  cursor: pointer;
+  text-shadow: 0 1px 10px rgba(3, 9, 18, 0.55);
+  transition: color 180ms ease, text-decoration-color 180ms ease, background-color 180ms ease;
+}
+
+.summitWelcome .summitAccount:hover {
+  color: #ffda9e;
+  text-decoration-color: #ffda9e;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ---------- Welcome focus rings ---------- */
+
+.summitWelcome .summitHeader button:focus-visible,
+.summitWelcome .summitGuest:focus-visible {
+  outline: 2px solid #ffda9e;
+  outline-offset: 4px;
+}
+
+.summitWelcome .summitAccount:focus-visible {
+  outline: 2px solid #ffda9e;
+  outline-offset: 3px;
+}
+
+/* ---------- Auth dialog ---------- */
+
+dialog.summitDialog {
+  display: none;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  max-width: 440px;
+  height: auto;
+  max-height: min(760px, calc(100vh - 32px));
+  max-height: min(760px, calc(100svh - 32px));
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 24px;
+  background: #ffffff;
+  color: #0c1626;
+  box-shadow: 0 34px 90px -26px rgba(2, 8, 18, 0.78), 0 0 0 1px rgba(8, 18, 34, 0.1);
+  scrollbar-width: thin;
+  scrollbar-color: #c3cfdc transparent;
+  color-scheme: light;
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  -webkit-overflow-scrolling: touch;
+}
+
+dialog.summitDialog[open] {
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 34px 90px -26px rgba(2, 8, 18, 0.78), 0 0 0 1px rgba(8, 18, 34, 0.1);
+}
+
+dialog.summitDialog::backdrop {
+  background: rgba(4, 10, 20, 0.64);
+  backdrop-filter: blur(7px) saturate(0.9);
+}
+
+.summitDialog .summitClose {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #d5dfe9;
+  border-radius: 50%;
+  background: #f3f7fa;
+  color: #22364c;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.summitDialog .summitClose:hover:not(:disabled) {
+  border-color: #0c1626;
+  background: #0c1626;
+  color: #ffffff;
+}
+
+.summitDialog .summitClose:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.summitDialog .summitClose svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
+}
+
+/* Passport form controls, re-fitted inside the summit dialog. */
+.summitDialog .entryCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  width: 100%;
+  margin: 0;
+  padding: 32px;
+  border: 0;
+  border-radius: 24px;
+  background: #ffffff;
+  color: #0c1626;
+  box-shadow: none;
+}
+
+.summitDialog .entryHeading h2 {
+  margin: 0 0 4px;
+  padding-right: 42px;
+  color: #0c1626;
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.summitDialog .entryCard > p {
+  margin: 0;
+  color: #33475d;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+
+.summitDialog .entryCard .entrySwitch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  height: auto;
+  min-height: 52px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #edf2f7;
+  isolation: isolate;
+}
+
+.summitDialog .entryCard .entrySwitch button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #3c4d62;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.summitDialog .entryCard .entrySwitch button:hover:not([aria-pressed="true"]):not(:disabled) {
+  background: rgba(12, 22, 38, 0.06);
+  color: #0c1626;
+}
+
+.summitDialog .entryCard .entrySwitch button[aria-pressed="true"] {
+  border-radius: 999px;
+  background: #0c1626;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(12, 22, 38, 0.22);
+}
+
+.summitDialog .entryCard label,
+.summitDialog .entryCard [role="group"] {
+  display: grid;
+  gap: 7px;
+  color: #1d2d40;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.summitDialog .entryCard input {
+  width: 100%;
+  height: 46px;
+  min-width: 0;
+  padding: 0 13px;
+  border: 1px solid #c7d3df;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #0c1626;
+  font-family: var(--ps-font-ui, "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+  box-shadow: inset 0 1px 2px rgba(12, 22, 38, 0.04);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.summitDialog .entryCard input::placeholder {
+  color: #5e6f83;
+  font-size: 14px;
+  opacity: 1;
+}
+
+.summitDialog .entryCard input:hover {
+  border-color: #a9bacb;
+}
+
+.summitDialog .entryCard input:focus {
+  outline: 0;
+  border-color: #0c1626;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(12, 22, 38, 0.12);
+}
+
+.summitDialog .entryCard input:focus-visible {
+  outline: 2px solid #0369a1;
+  outline-offset: 2px;
+}
+
+.summitDialog .entryCard .entryPassword {
+  position: relative;
+  display: block;
+}
+
+.summitDialog .entryCard .entryPassword input {
+  padding-right: 50px;
+}
+
+.summitDialog .entryCard .entryPassword button {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #3c5067;
+  cursor: pointer;
+}
+
+.summitDialog .entryCard .entryPassword button:hover {
+  background: #edf2f7;
+  color: #0c1626;
+}
+
+.summitDialog .entryCard .entryPassword button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.summitDialog .entryCard .entryCars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.summitDialog .entryCard .entryCars button {
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 8px;
+  border: 1px solid #c7d3df;
+  border-radius: 11px;
+  background: #f8fafc;
+  color: #1d2d40;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.summitDialog .entryCard .entryCars button:hover:not([aria-pressed="true"]):not(:disabled) {
+  border-color: #9fb2c5;
+  background: #eef3f8;
+}
+
+.summitDialog .entryCard .entryCars button[aria-pressed="true"] {
+  border-color: #0c1626;
+  background: #0c1626;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(12, 22, 38, 0.2);
+}
+
+.summitDialog .entryCard .entryPrimary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #0c1626;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.summitDialog .entryCard .entryPrimary:hover:not(:disabled) {
+  background: #1c314d;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -12px rgba(12, 22, 38, 0.55);
+}
+
+.summitDialog .entryCard .entryPrimary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.summitDialog .entryCard .entryPrimary:disabled,
+.summitDialog .entryCard .entryGuest:disabled,
+.summitDialog .entryCard button:disabled {
+  cursor: default;
+  opacity: 0.62;
+  transform: none;
+}
+
+.summitDialog .entryCard .entryQuick {
+  margin-top: 2px;
+  padding-top: 16px;
+  border-top: 1px solid #e0e8f0;
+}
+
+.summitDialog .entryCard .entryGuest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #cfdae5;
+  border-radius: 14px;
+  background: #f2f6fa;
+  color: #0c1626;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.summitDialog .entryCard .entryGuest:hover:not(:disabled) {
+  border-color: #b4c4d4;
+  background: #e8eff6;
+}
+
+.summitDialog .entryCard .entryGuest span {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.summitDialog .entryCard #googleEntry {
+  justify-content: center;
+}
+
+.summitDialog .entryCard small {
+  color: #4f6176;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.summitDialog .entryCard [role="alert"] {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+/* ---------- Dialog focus rings + 44px touch targets ---------- */
+
+.summitDialog .entryCard button:focus-visible,
+.summitDialog .summitClose:focus-visible {
+  outline: 3px solid #0369a1;
+  outline-offset: 2px;
+}
+
+.summitDialog .entryCard button,
+.summitDialog .summitClose {
+  touch-action: manipulation;
+}
+
+.summitDialog .entryCard .entryGuest svg,
+.summitDialog .entryCard .entryPrimary svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Motion ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .summitWelcome .summitIntro,
+  .summitWelcome .summitActions,
+  .summitWelcome .summitFoot,
+  .summitWelcome .summitHeader {
+    animation: summitRise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .summitWelcome .summitIntro {
+    animation-delay: 60ms;
+  }
+
+  .summitWelcome .summitActions {
+    animation-delay: 130ms;
+  }
+
+  .summitWelcome .summitFoot {
+    animation-delay: 190ms;
+  }
+
+  dialog.summitDialog[open] {
+    animation: summitDialogIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  dialog.summitDialog[open]::backdrop {
+    animation: summitBackdropIn 220ms ease-out both;
+  }
+}
+
+@keyframes summitRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes summitDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes summitBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summitWelcome .summitSignIn,
+  .summitWelcome .summitSignIn svg,
+  .summitWelcome .summitGuest,
+  .summitWelcome .summitGuest svg,
+  .summitWelcome .summitAccount,
+  .summitDialog .summitClose,
+  .summitDialog .entryCard button,
+  .summitDialog .entryCard input {
+    transition: none;
+  }
+
+  .summitWelcome .summitSignIn:hover,
+  .summitWelcome .summitGuest:hover,
+  .summitDialog .entryCard .entryPrimary:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ---------- Desktop short-height tuning ---------- */
+
+@media (min-width: 821px) and (max-height: 680px) {
+  .summitWelcome {
+    --summit-actions-gap: 20px;
+    --summit-route-gap: 16px;
+    --summit-lead-gap: 16px;
+  }
+
+  .summitWelcome .summitHeader {
+    min-height: 64px;
+    padding-top: 10px;
+    padding-bottom: 6px;
+  }
+
+  .summitWelcome .summitFoot {
+    min-height: 56px;
+    padding-top: 4px;
+    padding-bottom: 20px;
+  }
+
+  .summitWelcome .summitBrand .passEmblem {
+    width: 34px;
+    height: 34px;
+    padding: 5px;
+  }
+
+  .summitWelcome .summitBrand .passWordmark {
+    font-size: 24px;
+  }
+}
+
+/* ---------- Mobile + compact landscape ---------- */
+
+@media (max-width: 820px), (max-width: 960px) and (max-height: 540px) {
+  .summitWelcome {
+    --summit-x: clamp(18px, 5.4vw, 32px);
+    --summit-title-size: clamp(44px, 12.4vw, 52px);
+    grid-template-rows: auto auto auto 1fr auto;
+    min-height: 100vh;
+    min-height: 100svh;
+    overflow-y: visible;
+  }
+
+  .summitWelcome .summitHeader {
+    grid-row: 1;
+    min-height: 56px;
+    padding: max(8px, env(safe-area-inset-top)) var(--summit-x) 4px;
+    gap: 10px;
+  }
+
+  .summitWelcome .summitBrand {
+    gap: 10px;
+  }
+
+  .summitWelcome .summitBrand .passEmblem {
+    width: 32px;
+    height: 32px;
+    padding: 5px;
+  }
+
+  .summitWelcome .summitBrand .passWordmark {
+    font-size: 22px;
+  }
+
+  .summitWelcome .summitSignIn {
+    min-height: 44px;
+    padding: 0 12px 0 14px;
+    gap: 5px;
+    font-size: 13px;
+  }
+
+  .summitWelcome .summitSignIn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .summitWelcome .summitIntro {
+    grid-row: 2;
+    align-self: start;
+    padding: clamp(14px, 2.2vh, 24px) var(--summit-x) 0;
+  }
+
+  .summitWelcome .summitRoute {
+    gap: 7px;
+    min-height: 22px;
+    margin-bottom: 12px;
+    font-size: clamp(10px, 2.9vw, 12px);
+    letter-spacing: 0.11em;
+  }
+
+  .summitWelcome .summitRoute svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .summitWelcome .summitIntro h1 {
+    max-width: 100%;
+    font-size: var(--summit-title-size);
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+
+  .summitWelcome .summitLead {
+    max-width: 440px;
+    margin-top: 14px;
+    font-size: 16px;
+    line-height: 1.48;
+  }
+
+  .summitWelcome .summitActions {
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    margin: 16px 0 0;
+    padding: 0;
+  }
+
+  .summitWelcome .summitGuest {
+    justify-content: space-between;
+    width: 100%;
+    height: 56px;
+    min-height: 56px;
+    padding: 0 20px 0 22px;
+    font-size: 17px;
+    border-radius: 16px;
+  }
+
+  .summitWelcome .summitActions small {
+    align-self: center;
+    padding-left: 0;
+    font-size: 12.5px;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  .summitWelcome .summitFoot {
+    grid-row: 5;
+    min-height: 64px;
+    gap: 12px;
+    padding: 12px var(--summit-x) 20px;
+    font-size: 12px;
+  }
+
+  .summitWelcome .summitAccount {
+    min-height: 44px;
+    margin-right: -4px;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+
+  /* Scrim: protect the top copy, leave the lower landscape visible. */
+  .summitWelcome::before {
+    background:
+      linear-gradient(180deg, rgba(4, 10, 20, 0.76) 0%, rgba(5, 12, 23, 0.58) 24%, rgba(6, 14, 26, 0.26) 46%, rgba(6, 14, 26, 0.04) 62%, rgba(6, 14, 26, 0) 74%),
+      linear-gradient(90deg, rgba(4, 10, 20, 0.28) 0%, rgba(4, 10, 20, 0) 58%);
+  }
+
+  .summitWelcome::after {
+    height: 36%;
+    background: linear-gradient(180deg, rgba(4, 10, 20, 0) 0%, rgba(4, 10, 20, 0.4) 44%, rgba(4, 10, 20, 0.9) 100%);
+  }
+
+}
+
+/* ---------- Small phones ---------- */
+
+@media (max-width: 360px) {
+  .summitWelcome {
+    --summit-x: 16px;
+  }
+
+  .summitWelcome .summitBrand .passWordmark {
+    font-size: 20px;
+  }
+
+  .summitWelcome .summitSignIn {
+    padding: 0 10px 0 12px;
+    font-size: 12.5px;
+  }
+
+  .summitWelcome .summitGuest {
+    padding: 0 16px 0 18px;
+    font-size: 16px;
+  }
+
+  .summitWelcome .summitFoot {
+    gap: 8px;
+    font-size: 11.5px;
+  }
+
+  .summitWelcome .summitAccount {
+    font-size: 12.5px;
+  }
+}
+
+/* ---------- Short phones / short viewports ---------- */
+
+@media (max-width: 820px) and (max-height: 640px), (max-width: 960px) and (max-height: 460px) {
+  .summitWelcome .summitIntro {
+    padding-top: 10px;
+  }
+
+  .summitWelcome .summitRoute {
+    margin-bottom: 9px;
+  }
+
+  .summitWelcome .summitLead {
+    margin-top: 10px;
+  }
+
+  .summitWelcome .summitActions {
+    margin-top: 12px;
+  }
+
+  .summitWelcome .summitFoot {
+    padding-top: 8px;
+    padding-bottom: 18px;
+  }
+}
+
+@media (max-width: 820px) {
+  .summitWelcome .summitFoot > span {
+    max-width: 58%;
+    line-height: 1.3;
+  }
+}
+
+/* ---------- Auth dialog on small screens ---------- */
+
+@media (max-width: 480px) {
+  dialog.summitDialog {
+    width: min(440px, calc(100vw - 24px));
+    max-height: min(760px, calc(100vh - 24px));
+    max-height: min(760px, calc(100svh - 24px));
+    border-radius: 22px;
+  }
+
+  dialog.summitDialog[open] {
+    border-radius: 22px;
+  }
+
+  .summitDialog .summitClose {
+    top: 11px;
+    right: 11px;
+  }
+
+  .summitDialog .entryCard {
+    gap: 13px;
+    padding: 26px 22px 24px;
+  }
+
+  .summitDialog .entryHeading h2 {
+    padding-right: 42px;
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 360px) {
+  .summitDialog .entryCard {
+    gap: 12px;
+    padding: 24px 18px 20px;
+  }
+
+  .summitDialog .entryCard .entrySwitch button {
+    padding: 0 5px;
+    font-size: 12.5px;
+  }
+
+  .summitDialog .entryCard .entryCars button {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 640px) {
+  dialog.summitDialog {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100svh - 20px);
+  }
+
+  .summitDialog .entryCard {
+    gap: 11px;
+    padding: 22px 24px 20px;
+  }
+
+  .summitDialog .entryHeading h2 {
+    margin-bottom: 2px;
+    font-size: 21px;
+  }
+
+  .summitDialog .entryCard .entryQuick {
+    padding-top: 12px;
+  }
+}
+
+@media (max-width: 360px) and (max-height: 640px) {
+  .summitDialog .entryCard {
+    padding: 20px 16px 18px;
+  }
+}

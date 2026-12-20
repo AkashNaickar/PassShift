@@ -140,3 +140,48 @@
   .plannerConstraints label,.plannerConstraints button {flex-basis:100%}
   .returnLine .clearReturn {width:100%}
 }
+
+.pairPick {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 20px;margin:16px 0;border-radius:16px;background:#102239;color:white;font-variant-numeric:tabular-nums}
+.pairPick h3 {font-size:16px;color:white;margin:0}
+.pairTimes {display:flex;flex-wrap:wrap;gap:12px 36px;margin:12px 0}
+.pairTimes span {display:block;color:#c6d9e9;font-size:13px}
+.pairTimes strong {font-size:21px;letter-spacing:-.03em}
+.pairTimes b {color:#ffcc81;font-size:12px;margin-left:5px}
+.pairTimes b[data-risk=GO] {color:#73eac7}
+.pairPick p {color:#dae6f4;font-size:14px;line-height:1.5;margin:0}
+.pairPick button {background:white;color:#102239;font-size:14px;font-weight:700;min-height:44px;border:0;border-radius:12px;padding:8px 16px}
+@media(max-width:600px){.pairPick {padding:16px}.pairPick button {width:100%}.pairTimes {display:grid}}
+
+.returnDateRow {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px}
+.returnDateLabel {display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--secondary);white-space:nowrap}
+.returnDateLabel svg {color:var(--glacier);flex:none}
+.returnDateOptions {display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.returnDateOptions button {min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:var(--pill);background:white;color:var(--ink);font:inherit;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
+.returnDateOptions button:hover:enabled {border-color:#afc8d4;background:#f2f8fb}
+.returnDateOptions button[aria-pressed=true] {background:var(--ink);border-color:var(--ink);color:white}
+.returnDateOptions button:disabled {opacity:.45;cursor:not-allowed}
+.returnDateOptions button[aria-pressed=true]:disabled {opacity:.6}
+.planner .plannerGapNote.overnightNote {margin-top:8px}
+.overnightNote {color:var(--secondary);border-left:2px solid #93b4c8;border-radius:0 8px 8px 0;background:#f3f8fb;padding:8px 10px;line-height:1.5}
+.returnChoice {display:grid;gap:10px;justify-items:start}
+.returnChoice p {margin:0}
+.viewReturns {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border:0;border-radius:var(--pill);background:#102239;color:white;font:inherit;font-size:13px;font-weight:750;box-shadow:0 2px 8px #1022392e;cursor:pointer}
+.viewReturns:hover:enabled {background:#1a3350}
+.viewReturns:disabled {opacity:.5;cursor:not-allowed}
+.horizonLimit {font-size:12px;line-height:1.5;color:var(--secondary)}
+.planner .returnLine h3 {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;min-width:0}
+.returnHeadingDate {color:var(--secondary);font-weight:600;white-space:nowrap}
+.planner .plannerTrades span:first-of-type {white-space:normal;overflow-wrap:anywhere}
+.planner .tripLeg>span {line-height:1.4;overflow-wrap:anywhere}
+@media(max-width:800px){
+  .returnDateRow {align-items:flex-start}
+  .returnDateOptions {flex-basis:100%}
+}
+@media(max-width:640px){
+  .returnDateRow {gap:8px}
+  .returnDateLabel {width:100%}
+  .returnDateOptions {width:100%}
+  .returnDateOptions button {flex:1 1 calc(50% - 6px);min-height:44px;padding:6px 10px;white-space:normal;line-height:1.25}
+  .viewReturns {width:100%}
+  .returnHeadingDate {white-space:normal}
+}

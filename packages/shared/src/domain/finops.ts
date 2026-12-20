@@ -65,3 +65,10 @@ export function buildDegradedSystemHealth(nowMs = Date.now(), reason = "backend_
     idleCostEstimate: estimateIdleCost()
   };
 }
+
+/** A paid operation needs both request and token capacity. */
+export function remainingBudgetPct({requestsUsed, requestsCap, tokensUsed, tokensCap}: Omit<SystemHealth["budget"],"remainingPct">) {
+  if (requestsCap <= 0 || tokensCap <= 0) return 0;
+  const used = Math.max(requestsUsed / requestsCap, tokensUsed / tokensCap);
+  return Math.max(0, Math.min(100, Math.round((1 - used) * 100)));
+}

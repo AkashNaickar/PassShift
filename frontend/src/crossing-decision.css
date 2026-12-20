@@ -1,0 +1,499 @@
+/* Reserve space for the two-line decision and its optional next crossing. */
+#crossing.crossingBoard .heroScene .story {
+  min-block-size:324px; padding-block:22px 18px; gap:10px; justify-content:center;
+}
+#crossing .story .historyReading {gap:6px}
+#crossing .story .historyReading .signal {margin:0}
+#crossing .story .historyReading > p {
+  max-width:46ch; font:500 16px/1.45 var(--body); min-block-size:2lh;
+  color:#eef5fd; text-wrap:pretty;
+}
+#crossing .story .crossingMetrics {gap:22px; padding:5px 0}
+#crossing .story .crossingMetrics div {
+  padding:0; min-width:0; border:0; background:transparent; border-radius:0;
+}
+#crossing .story .crossingMetrics div+div {padding-left:22px; border-left:1px solid #ffffff38}
+#crossing .story .crossingMetrics dt {
+  display:flex; align-items:center; gap:7px; color:#e0edf8; font-size:13px;
+  letter-spacing:.01em; text-transform:none;
+}
+#crossing .crossingMetrics dt svg {color:#a6dcff}
+#crossing .story .crossingMetrics dd {
+  font-size:28px; line-height:1.15; margin:5px 0 0; font-weight:700;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+#crossing .crossingMetrics dd small {font:550 15px var(--body);color:#dbe9f6;letter-spacing:0}
+#crossing.crossingBoard .story .heroActions.cleanActions,
+#crossing.crossingBoard .story .sceneAction:empty + .heroActions.cleanActions {
+  align-self:flex-start; gap:4px; margin:0; width:fit-content; max-width:100%;
+}
+#crossing.crossingBoard .story .heroActions.cleanActions > button {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  width:54px; height:48px; min-width:44px; padding:0; gap:4px;
+}
+#crossing.crossingBoard .story .heroActions.cleanActions > button .heroActionLabel {
+  display:block; font:600 12px/1.15 var(--body); color:inherit; white-space:nowrap;
+}
+#crossing.crossingBoard .story .heroActions.cleanActions .heroAudioGroup {
+  margin:0 6px 0 0; border-radius:14px; background:#102239bd;
+}
+#crossing .story .heroActions .heroLangToggle button {font-size:14px}
+#crossing .instrumentFooter {padding-block:16px;gap:20px}
+#crossing .instrumentFooter .thresholdGauge {grid-template-columns:1fr;gap:4px}
+#crossing .instrumentFooter .thresholdMargin {
+  font:550 14px/1.35 var(--body); color:#233d56; padding:0; background:none;
+}
+#crossing .thresholdLimit b {display:none}
+#crossing .thresholdPlot {height:22px}
+.snowLimitHeading,.ribbonCaption strong {font:700 15px/1.3 var(--body);color:#102239}
+.snowLimitKey,.ribbonCaption span {color:#51647a;font:500 13px/1.4 var(--body)}
+#crossing .instrumentFooter .snowLimitKey {white-space:normal;overflow-wrap:anywhere}
+.hero .heroBriefStatus {margin:0;padding:5px 9px;border-radius:8px;background:#102239b8;color:#eaf4ff;font:600 12px/1.35 var(--body)}
+.vehicleTrigger .garageName strong {white-space:nowrap}
+#crossing .instrumentFooter .historySlot {min-block-size:104px}
+.forecastRibbon {min-width:0;display:grid;gap:10px;width:100%}
+.ribbonCaption {display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.forecastStops {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.forecastStops button {
+  display:grid;position:relative;justify-items:center;gap:3px;align-content:start;
+  background:none;border:none;color:#465b70;padding:17px 0 3px;opacity:1;
+  font:500 13px/1.35 var(--body);font-variant-numeric:tabular-nums;
+}
+.forecastStops button::before {
+  content:"";position:absolute;top:6px;left:0;right:0;height:2px;background:#cddbe6;
+}
+.forecastStops button:first-child::before {left:50%}
+.forecastStops button:last-child::before {right:50%}
+.forecastStops button::after {
+  content:"";position:absolute;top:2px;left:50%;margin-left:-5px;width:10px;height:10px;
+  border:2px solid white;border-radius:50%;background:#7993aa;box-shadow:0 0 0 1px #7993aa;
+}
+.forecastStops button[aria-pressed=true]::after {
+  background:#0d668e;box-shadow:0 0 0 1px #0d668e,0 0 0 5px #e0f2fe;
+}
+.forecastStops button b {color:#344b61;font-size:19px;line-height:1.25;letter-spacing:-.025em}
+.forecastStops button[aria-pressed=true] b {color:#0b192b;font-weight:800}
+.forecastStops button small {position:absolute;top:0;left:calc(50% + 13px);background:white;padding-inline:4px;color:#105c80;font:650 12px/1.2 var(--body)}
+.forecastStops button:hover:enabled .issueTime {text-decoration:underline;text-underline-offset:3px}
+.passJournal .threeDayStrip .dayCard .dayCardDate {font-size:13px}
+.passJournal .threeDayStrip .dayCard .dayCardRight small {font-variant-numeric:tabular-nums}
+header .crossingRouteHeading .passTrail .trailTerrain {opacity:.78}
+header .route .vehicleTrigger .snowCar {max-width:76px}
+.copilotFab.dispatchLauncher {
+  right:16px;bottom:calc(16px + env(safe-area-inset-bottom));top:auto;
+  background:#102239;border:1px solid #fff9;border-radius:18px;box-shadow:0 3px 12px #10223924;
+}
+@media(max-width:1100px) {
+  #crossing.crossingBoard .story .heroActions.cleanActions .heroListenLabel {display:none}
+  #crossing.crossingBoard .story .heroActions.cleanActions .heroListen {width:44px}
+  #crossing.crossingBoard .story .heroActions.cleanActions > button {width:48px}
+  #crossing .story .historyReading > p {font-size:15px;min-block-size:3lh}
+  #crossing.crossingBoard .heroScene .story {min-block-size:352px}
+  .forecastStops time {display:block}
+}
+@media(max-width:900px) {
+  #crossing.crossingBoard .story .heroActions.cleanActions {flex-wrap:wrap;gap:2px}
+  #crossing.crossingBoard .story .heroActions.cleanActions .heroAudioGroup {margin:0}
+  #crossing.crossingBoard .story .heroActions.cleanActions > button {width:44px}
+  #crossing .instrumentFooter .historySlot {min-block-size:124px}
+}
+@media(max-width:760px) {
+  #crossing.crossingBoard .heroScene .story {padding:16px;gap:9px;min-block-size:336px}
+  #crossing .story .crossingMetrics {gap:14px}
+  #crossing .story .crossingMetrics div+div {padding-left:14px}
+  #crossing .story .crossingMetrics dd {font-size:24px}
+  #crossing .story .crossingMetrics dd small {font-size:13px}
+  #crossing .instrumentFooter {gap:12px;padding:14px 16px}
+  #crossing .instrumentFooter .thresholdGauge {grid-template-columns:1fr}
+  .forecastStops button {font-size:12px}
+  .forecastStops button b {font-size:16px}
+  .forecastStops button small {left:auto;right:0;font-size:10px;padding:0}
+  .ribbonCaption {display:grid}
+  .passJournal .threeDayStrip .dayCard .dayCardDate {font-size:12px}
+  .passJournal .threeDayStrip .dayCard .dayCardRight small {white-space:normal;text-align:left}
+  .copilotFab.dispatchLauncher {border-radius:50%;right:12px}
+  .copilotFab.dispatchLauncher[aria-expanded=true] {visibility:hidden}
+  #crossing .instrumentFooter .historySlot {min-block-size:142px}
+}
+@media(max-width:365px) {
+  #crossing.crossingBoard .story .heroActions.cleanActions {display:flex;flex-wrap:wrap}
+  .forecastStops button small {position:static}
+}
+
+.passJournal .navTrustBar .tabs button[aria-pressed=true] {background:#102239;color:white;box-shadow:none}
+.passJournal .navTrustBar .tabs button[aria-pressed=true]::after {display:none}
+.passJournal .navTrustBar .tabs button[aria-pressed=true] svg {color:inherit}
+.passJournal .navTrustBar .tabs button {border-radius:12px;min-height:44px}
+.passJournal .checkpointForecast .matrixTop {padding-bottom:16px}
+.passJournal .checkpointForecast .compareBar .pick {font-size:13px;line-height:1.4;white-space:normal}
+.passJournal .checkpointForecast .matrixTitle {min-width:0}
+@media(min-width:761px) and (max-width:1100px) {
+  .passJournal .checkpointForecast .matrixTop {flex-direction:column;align-items:stretch}
+  .passJournal .checkpointForecast .compareBar {width:100%;justify-content:space-between}
+}
+@media(max-width:760px) {
+  .passJournal .navTrustBar .tabs button {font-size:13px;padding-inline:6px}
+  .passJournal .navTrustBar .tabs {min-width:0}
+  .passJournal .checkpointForecast .compareBar .pick {padding-inline:0}
+}
+
+/* Playback and language are separate choices. Keep their touch areas intact. */
+#crossing.crossingBoard .story .heroActions.cleanActions .heroAudioGroup {
+  background:#102239; border:1px solid #ffffff38; border-radius:14px; overflow:visible;
+}
+#crossing.crossingBoard .story .heroActions.cleanActions .heroLangToggle {
+  border:0; padding:0; gap:0; background:#ffffff0d; border-radius:12px;
+}
+#crossing.crossingBoard .story .heroActions.cleanActions .heroLangToggle button {
+  position:relative; isolation:isolate; padding:0; width:44px; height:44px; border:0;
+  background:transparent; text-decoration:none; font-size:13px; font-weight:650; color:#e3eff9;
+}
+#crossing.crossingBoard .story .heroActions.cleanActions .heroLangToggle button[aria-pressed=true] {
+  color:#102239; background:transparent;
+}
+#crossing .story .heroLangToggle button::before {
+  content:"";position:absolute;inset:4px 3px;border-radius:9px;z-index:-1;
+}
+#crossing .story .heroLangToggle button[aria-pressed=true]::before {background:#f3f8fc}
+#crossing .story .heroLangToggle button[aria-pressed=false]:hover::before {background:#ffffff20}
+#crossing .story .heroLangToggle button[lang=hi] {line-height:1.6}
+#crossing .story .heroActions .heroListen svg {color:#a6dcff}
+
+.passJournal .planner .plannerHeader,.passJournal .driver .driverHeading {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;
+}
+.passJournal .planner .plannerHeader h2,.passJournal .driver .driverHeading h2 {font-size:21px}
+.passJournal .planner .plannerHeader p,.passJournal .driver .driverHeading p {
+  font-size:14px;line-height:1.5;color:#475569;font-variant-numeric:tabular-nums;
+}
+.passJournal .planner .plannerConstraints {
+  margin-top:16px;padding:14px 16px;background:#f1f5f9;border:0;border-radius:14px;
+}
+.passJournal .planner .plannerConstraints label {min-width:0;font-size:13px;color:#334155;line-height:1.4}
+.passJournal .planner .plannerConstraints select {min-height:44px;margin-top:5px;color:#102239;background-color:white;font-size:14px}
+.passJournal .planner .plannerConstraints button {min-height:44px;color:#125783;background:transparent}
+.passJournal .planner .plannerGapNote {font-size:14px;color:#475569;margin:10px 0}
+.passJournal .planner .legHeading,.passJournal .planner .returnLine h3 {font-size:17px;font-weight:700;margin:16px 0 8px}
+.passJournal .planner .legHeading span,.passJournal .planner .returnLine h3 span {margin-left:6px;font-size:14px;color:#52647a;font-weight:500}
+.passJournal .planner .slots {margin-top:10px}
+.passJournal .planner .slots .windowCard {padding:16px;min-width:0;gap:8px;font-variant-numeric:tabular-nums}
+.passJournal .planner .windowCard .slotHeader {display:grid;gap:4px;width:100%;grid-template-columns:minmax(0,1fr)}
+.passJournal .planner .slotTitle {grid-row:1;font-size:14px;color:#354b60}
+.passJournal .planner .slotTags {display:flex;align-items:center;gap:4px;min-height:21px;flex-wrap:wrap}
+.passJournal .planner .slotTags :is(.bestTag,.outTag) {
+  position:static;display:inline-flex;align-items:center;gap:4px;background:transparent;border:0;
+  text-transform:none;letter-spacing:0;font:700 12px/1.4 var(--body);padding:0;box-shadow:none;
+}
+.passJournal .planner .slotTags .bestTag::before {content:none}
+.passJournal .planner .slotTags .outTag {color:#123c64}
+.passJournal .planner .slots .slotVerdict {font-size:13px;line-height:1.45;white-space:normal}
+.passJournal .planner .slots .readings {margin-top:auto;padding-top:12px;gap:7px}
+.passJournal .planner .slots .readings>span {font-size:13px;color:#475569;white-space:normal;flex-wrap:wrap}
+.passJournal .planner .slots .readings b {font-size:14px;color:#13283e}
+.passJournal .planner .plannerTrades>div {font-size:14px;line-height:1.45;min-width:0}
+.passJournal .planner .plannerTrades button,.passJournal .planner .returnPills button {min-height:44px;font-size:14px}
+.passJournal .driver .transcript {padding:20px 20px 26px;background:white;border:1px solid #d7e2eb;border-radius:16px}
+.passJournal .driver .transcript>b {color:#455d74;font-size:12px;letter-spacing:.045em}
+.passJournal .driver .transcript blockquote {font-size:17px;line-height:1.65;color:#172b41;text-wrap:pretty}
+.passJournal .driver[data-compact=true] .transcript blockquote {font-size:21px}
+.passJournal .driver .transcript .scriptClause.active {background:#dcf0fe;color:#123c64}
+.passJournal .driver .transcript .scriptProgress {position:absolute;inset:auto 20px 12px;width:calc(100% - 40px);height:4px}
+.passJournal .driver .playerControls {
+  display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-width:0;padding:12px;border-radius:14px;
+}
+.passJournal .driver .playerControls .playPause {
+  display:inline-flex;gap:8px;width:auto;min-width:88px;border-radius:12px;height:46px;padding:0 14px;
+  font-size:14px;font-weight:650;align-items:center;justify-content:center;
+}
+.passJournal .driver .playerControls .languageToggle {padding:3px;border-radius:12px;background:#dce6ef;border:0}
+.passJournal .driver .playerControls .languageToggle button {min-width:66px;min-height:44px;padding:0 8px;font-size:14px;border-radius:9px}
+.passJournal .driver .playerControls .languageToggle button[aria-pressed=true] {background:white;color:#102239;text-decoration:none;box-shadow:0 1px 3px #10223918}
+.passJournal .driver .playerStatus {color:#425a70;font-size:14px}
+.passJournal .driver .playerStatus:empty {display:none}
+.passJournal .driver .playerControls>button:last-child {margin-left:auto;min-height:44px;font-size:13px}
+@media(max-width:1050px) {
+  .passJournal .planner .slots {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px) {
+  .passJournal .planner .plannerConstraints {padding:12px;align-items:stretch}
+  .passJournal .planner .plannerConstraints label {display:flex;flex-direction:column;justify-content:space-between}
+  .passJournal .planner .plannerConstraints select {padding-inline:6px}
+  .passJournal .planner .slots {gap:8px}
+  .passJournal .planner .slots .windowCard {padding:12px 9px}
+  .passJournal .planner .slots .slotTime {font-size:17px}
+  .passJournal .planner .slots .readings>span,.passJournal .planner .slots .readings b {font-size:12px}
+  .passJournal .planner .slotTags :is(.bestTag,.outTag) {font-size:11px}
+  .passJournal .driver .playerControls {padding:8px;gap:8px;justify-content:space-between}
+  .passJournal .driver .playerControls>button:last-child {margin:0;flex:1 1 100%;justify-content:center}
+  .passJournal .driver .playerStatus {flex-basis:100%;text-align:center}
+  .passJournal .driver .transcript {padding:14px 14px 24px}
+  .passJournal .driver .transcript blockquote {font-size:16px}
+}
+@media(max-width:359px) {
+  .passJournal .planner .slots {grid-template-columns:1fr}
+}
+
+/* Horizon: one quiet ice track; keep verdicts semantic on the white selection. */
+main.passJournal .threeDayStrip {margin-top:12px}
+main.passJournal .threeDayStrip .forecastDates {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;
+  margin:0;padding:3px;border:1px solid #d9e4ee;border-radius:14px;
+  background:#e8eef5;box-shadow:none;
+}
+main.passJournal .threeDayStrip .forecastDates .dayCard {
+  --day-verdict:#64748b;
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;
+  min-width:0;min-height:44px;height:auto;margin:0;padding:6px 10px;
+  border:0;border-radius:11px;background:transparent;color:#0b121e;
+  box-shadow:none;backdrop-filter:none;text-align:left;
+  transition:background-color 150ms ease,box-shadow 150ms ease;
+}
+main.passJournal .threeDayStrip .forecastDates .dayCard[data-risk="GO"] {--day-verdict:#067647}
+main.passJournal .threeDayStrip .forecastDates .dayCard[data-risk="CAUTION"],
+main.passJournal .threeDayStrip .forecastDates .dayCard[data-risk="REVIEW"] {--day-verdict:#b54708}
+main.passJournal .threeDayStrip .forecastDates .dayCard[data-risk="HOLD"] {--day-verdict:#b42318}
+main.passJournal .threeDayStrip .forecastDates .dayCard[data-risk="STALE"],
+main.passJournal .threeDayStrip .forecastDates .dayCard[data-risk="NONE"] {--day-verdict:#64748b}
+main.passJournal .threeDayStrip .forecastDates .dayCard:hover:not(:disabled):not([aria-pressed="true"]) {
+  background:#ffffff8c;border-color:transparent;
+}
+main.passJournal .threeDayStrip .forecastDates .dayCard[aria-pressed="true"],
+main.passJournal .threeDayStrip .forecastDates .dayCard[aria-pressed="true"]:hover {
+  background:#fff;border:0;color:#0b121e;box-shadow:0 1px 3px #0b121e1f;
+}
+main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardLeft {
+  display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;
+}
+main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardName {
+  color:#0b121e;font-family:var(--body);font-size:13px;font-weight:700;
+  line-height:1.2;letter-spacing:-.01em;white-space:nowrap;
+}
+main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardDate {
+  color:#52647a;font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;
+}
+main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardRight {
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-end;
+  flex:none;min-width:0;text-align:right;
+}
+main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardStatus {
+  display:inline-flex;align-items:center;gap:0;color:var(--day-verdict);
+  font:700 11px/1.2 var(--body);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;
+}
+main.passJournal .threeDayStrip .forecastDates .dayCard[aria-pressed="true"] .dayCardName {color:#0b121e}
+main.passJournal .threeDayStrip .forecastDates .dayCard[aria-pressed="true"] .dayCardDate {color:#52647a}
+main.passJournal .threeDayStrip .forecastDates .dayCard[aria-pressed="true"] .dayCardStatus {color:var(--day-verdict)}
+
+/* Navigation: equal-width primary tabs on a quiet white bar; evidence stays understated. */
+main.passJournal .navTrustBar {
+  display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:10px;
+  min-width:0;margin-block:24px 16px;padding:3px 5px;border:0;border-radius:14px;
+  background:#fff;box-shadow:0 1px 2px #0b121e0a;
+}
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] {
+  display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;gap:4px;
+  flex:1 1 auto;min-width:0;width:auto;margin:0;padding:0;border:0;
+  background:transparent;box-shadow:none;overflow-x:auto;overflow-y:hidden;
+  overscroll-behavior-inline:contain;scrollbar-width:none;mask-image:none;-webkit-mask-image:none;
+}
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"]::-webkit-scrollbar {display:none}
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] button {
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  flex:1 1 0;width:auto;min-width:0;min-height:50px;height:50px;padding:0 12px;gap:8px;
+  border:0;border-radius:10px;background:transparent;color:#334155;box-shadow:none;
+  font-family:var(--ps-font-ui);font-size:17px;font-weight:700;line-height:1.2;
+  white-space:nowrap;text-align:center;
+}
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] button:hover {
+  color:#0b121e;background:#0b121e0d;
+}
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] button[aria-pressed="true"],
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] button[aria-pressed="true"]:hover {
+  background:#102239;color:#fff;font-weight:700;box-shadow:none;
+}
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] button[aria-pressed="true"]::after {
+  display:none;content:none;
+}
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] button svg,
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] button[aria-pressed="true"] svg {color:inherit}
+main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] .tabIcon {
+  flex:none;width:20px;height:20px;opacity:1;
+}
+main.passJournal .systemAuditAction {display:flex;justify-content:flex-end;margin-block:12px}
+main.passJournal .systemAuditAction .proofPill {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;max-width:100%;margin:0;padding:0 12px;border:0;border-radius:10px;
+  background:transparent;color:#52647a;box-shadow:none;
+  font-family:var(--ps-font-ui);font-size:13px;font-weight:600;line-height:1.25;
+  white-space:normal;text-align:center;
+}
+main.passJournal .systemAuditAction .proofPill:hover {background:#0b121e0a;color:#0b121e;box-shadow:none}
+main.passJournal .systemAuditAction .proofPill span {color:inherit;font-weight:500}
+main.passJournal .systemAuditAction .proofPill[data-state="verified"],
+main.passJournal .systemAuditAction .proofPill[data-state="verified"]:hover {
+  border:0;background:transparent;color:#067647;box-shadow:none;
+}
+main.passJournal .systemAuditAction .proofPill[data-state="verified"] span {color:inherit}
+
+@media(max-width:760px) {
+  main.passJournal .threeDayStrip .forecastDates {padding:2px;border-radius:12px}
+  main.passJournal .threeDayStrip .forecastDates .dayCard {
+    flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;
+    min-height:44px;padding:4px 7px;border-radius:10px;
+  }
+  main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardLeft {gap:0;width:100%}
+  main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardName {
+    max-width:100%;font-size:12px;white-space:normal;overflow-wrap:anywhere;
+  }
+  main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardDate {font-size:10px}
+  main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardRight {justify-content:flex-start;width:100%}
+  main.passJournal .threeDayStrip .forecastDates .dayCard .dayCardStatus {font-size:10px}
+}
+
+@media(max-width:800px) {
+  main.passJournal .navTrustBar {
+    gap:4px;margin-block:20px 12px;padding:2px;border-radius:12px;
+  }
+  main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] {
+    gap:2px;flex:1 1 auto;min-width:0;width:auto;overflow-x:auto;overflow-y:hidden;
+    scroll-snap-type:x proximity;
+  }
+  main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] button {
+    flex:1 0 calc((100% - 4px)/3);width:auto;min-width:0;min-height:44px;height:44px;
+    padding:2px 3px;gap:0;border-radius:9px;font-size:13px;font-weight:700;
+    line-height:1.15;white-space:normal;text-wrap:balance;scroll-snap-align:start;
+  }
+  main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] .tabIcon,
+  main.passJournal .navTrustBar .tabs[aria-label="Crossing tools"] button svg {display:none}
+}
+
+/* Local tools: quiet underline tabs on a hairline rule. */
+.passJournal .localTools .localToolTabs {
+  display:flex;align-items:center;justify-content:flex-start;gap:28px;
+  width:100%;margin:8px 0 16px;padding:0;
+  border:0;border-bottom:1px solid #c6d3df;border-radius:0;
+  background:transparent;box-shadow:none;
+}
+.passJournal .localTools .localToolTabs button {
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  flex:none;width:auto;min-width:0;min-height:48px;padding:0 2px;gap:8px;
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  color:#465c72;font-size:16px;font-weight:650;line-height:1.2;text-align:center;
+  white-space:normal;overflow-wrap:anywhere;
+}
+.passJournal .localTools .localToolTabs button:hover,
+.passJournal .localTools .localToolTabs button:active,
+.passJournal .localTools .localToolTabs button[aria-pressed=true],
+.passJournal .localTools .localToolTabs button[aria-pressed=true]:hover {
+  background:transparent;color:#0c1c30;box-shadow:none;
+}
+.passJournal .localTools .localToolTabs button svg {
+  flex:none;width:19px;height:19px;color:currentColor;
+}
+.passJournal .localTools .localToolTabs button[aria-pressed=true] svg {color:#0369a1}
+.passJournal .localTools .localToolTabs button[aria-pressed=true]::after {
+  content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;
+  border-radius:3px;background:#0369a1;
+}
+.passJournal .localTools .localToolTabs button:focus-visible {
+  outline:3px solid #0d668e;outline-offset:2px;
+}
+@media(max-width:600px) {
+  .passJournal .localTools .localToolTabs {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  }
+  .passJournal .localTools .localToolTabs button {
+    width:auto;min-width:0;gap:6px;font-size:14px;
+  }
+  .passJournal .localTools .localToolTabs button svg {width:17px;height:17px}
+}
+
+/* Trip Guardian watch modal and planner entry. */
+.passJournal .localTools > .plannerWatchTrip {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  justify-self:start;min-height:44px;margin-top:10px;padding:0 18px;
+  border:0;border-radius:12px;background:#102239;color:#fff;box-shadow:0 2px 8px #10223924;
+  font:700 13px/1.2 var(--body);cursor:pointer;
+}
+.passJournal .localTools > .plannerWatchTrip:hover {background:#1a3350}
+.passJournal .localTools > .plannerWatchTrip:focus-visible {outline:3px solid #0d668e;outline-offset:2px}
+
+.detailModal .watchForm.tripGuardianForm {gap:14px;margin-top:0;padding:14px 24px 20px}
+.detailModal .watchForm.tripGuardianForm .tgIntro {display:flex;align-items:center;gap:14px;min-width:0}
+.detailModal .watchForm.tripGuardianForm .tgIntroCopy {display:grid;gap:4px;min-width:0}
+.detailModal .watchForm.tripGuardianForm .tgMeet {
+  margin:0;font:700 16px/1.25 var(--body);letter-spacing:-.01em;color:#102239;
+}
+.detailModal .watchForm.tripGuardianForm .tgLead {
+  margin:0;font:500 13px/1.42 var(--body);color:#253b52;text-wrap:balance;
+}
+.detailModal .watchForm.tripGuardianForm .tgItinerary,
+.detailModal .watchForm.tripGuardianForm .tgChoice {
+  border:1px solid #d3e4f1;border-radius:12px;background:#edf6fd;
+}
+.detailModal .watchForm.tripGuardianForm .tgItinerary {
+  display:grid;gap:4px;min-width:0;padding:12px 14px;
+}
+.detailModal .watchForm.tripGuardianForm .tgItineraryRow {
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0;
+}
+.detailModal .watchForm.tripGuardianForm .tgRoute {
+  min-width:0;font:700 14px/1.35 var(--body);color:#102239;overflow-wrap:anywhere;
+}
+.detailModal .watchForm.tripGuardianForm .tgVehicle {
+  flex:none;font:650 12.5px/1.35 var(--body);color:#345a75;white-space:nowrap;
+}
+.detailModal .watchForm.tripGuardianForm .tgWhen {
+  display:block;margin:0;font:500 12.5px/1.4 var(--body);color:#46647d;
+  font-variant-numeric:tabular-nums;
+}
+.detailModal .watchForm.tripGuardianForm .tgChoice {
+  display:flex;align-items:flex-start;gap:12px;min-height:44px;margin:0;padding:12px 14px;
+  font:500 13px/1.4 var(--body);color:#253b52;cursor:pointer;
+}
+.detailModal .watchForm.tripGuardianForm .tgChoice input {
+  flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#102239;
+}
+.detailModal .watchForm.tripGuardianForm .tgChoiceBody {display:grid;gap:4px;min-width:0;flex:1}
+.detailModal .watchForm.tripGuardianForm .tgSr {
+  position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0;
+}
+.detailModal .watchForm.tripGuardianForm .tgEmail {
+  display:grid;gap:6px;margin:0;font:600 13px/1.3 var(--body);color:#253b52;
+}
+.detailModal .watchForm.tripGuardianForm input[type=email] {
+  width:100%;min-width:0;height:44px;min-height:44px;padding:0 12px;
+  border:1px solid #c7d7e5;border-radius:10px;background:#fff;color:#102239;
+  font:500 14px/1.2 var(--body);
+}
+.detailModal .watchForm.tripGuardianForm input[type=email]::placeholder {color:#7a8fa3}
+.detailModal .watchForm.tripGuardianForm input[type=email]:focus-visible {
+  outline:2px solid #326398;outline-offset:2px;
+}
+.detailModal .watchForm.tripGuardianForm .tgHelper,
+.detailModal .watchForm.tripGuardianForm .tgHint,
+.detailModal .watchForm.tripGuardianForm .tgNote {margin:0;font:500 12.5px/1.45 var(--body);color:#3f5970}
+.detailModal .watchForm.tripGuardianForm .tgHelper {font-size:13px;color:#344f66}
+.detailModal .watchForm.tripGuardianForm .tgNote {color:#52647a}
+.detailModal .watchForm.tripGuardianForm .tgConsent {
+  display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:4px 0;
+  font:500 13px/1.4 var(--body);color:#253b52;cursor:pointer;
+}
+.detailModal .watchForm.tripGuardianForm .tgConsent input {
+  flex:none;width:20px;height:20px;margin:0;accent-color:#102239;
+}
+.detailModal .watchForm.tripGuardianForm button[type=submit] {
+  min-height:44px;height:44px;padding:0 16px;border-radius:10px;font:700 14px/1.2 var(--body);
+}
+.detailModal .watchForm.tripGuardianForm p[role=status] {
+  margin:0;font:500 13px/1.45 var(--body);color:#253b52;
+}
+@media(max-width:640px) {
+  .passJournal .localTools > .plannerWatchTrip {width:100%;justify-self:stretch}
+  .detailModal .watchForm.tripGuardianForm {gap:12px;padding:12px 16px 16px}
+  .detailModal .watchForm.tripGuardianForm .tgIntro {gap:12px}
+  .detailModal .watchForm.tripGuardianForm .tgMeet {font-size:15px}
+  .detailModal .watchForm.tripGuardianForm .tgLead {font-size:12.5px}
+  .detailModal .watchForm.tripGuardianForm .tgItinerary,
+  .detailModal .watchForm.tripGuardianForm .tgChoice {padding:10px 12px}
+}

@@ -9,7 +9,9 @@ vi.mock("../src/lib/systemHealth", () => ({
   }
 }));
 
-import { buildCopilotPhrasingGroundTruth, processCopilotRequest, verifyCopilotOutput } from "../src/lib/copilot";
+import {
+  buildCopilotPhrasingGroundTruth, processCopilotRequest, verifyCopilotOutput
+} from "../src/lib/copilot";
 
 beforeEach(() => {
   vi.stubEnv("ENABLE_BEDROCK", "false");
@@ -44,7 +46,10 @@ describe("Groq copilot phrasal fallback chain", () => {
     const result = await processCopilotRequest(request, { synthesize: false });
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("expected ok");
-    expect(result.response.source).toBe("BEDROCK_VERIFIED");
+    expect(result.response.source).toBe("GROQ_VERIFIED");
+    expect(result.response.modelId).toBe("openai/gpt-oss-20b");
+    expect(result.response.guardrailId).toBeNull();
+    expect(result.response.guardrailVersion).toBeNull();
     expect(result.response.verified).toBe(true);
     expect(result.response.reply).toBe(deterministic.reply);
     expect(result.response.audioUrl).toBeNull();
@@ -154,5 +159,68 @@ describe("Groq copilot phrasal fallback chain", () => {
     expect(result.response.source).toBe("DETERMINISTIC_FALLBACK");
     expect(result.response.verified).toBe(true);
     expect(result.response.audioUrl).toBeNull();
+  });
+
+  it("matches hero portal snow accumulation instead of peak rate times three", () => {
+    const forecast = getScenario("ATAL_TUNNEL_BLIZZARD");
+    const request = {
+      query: "Is 4x4 chains safe at South Portal?",
+      language: "en" as const,
+      scenarioId: "ATAL_TUNNEL_BLIZZARD" as const,
+      checkpointId: "south_portal" as const,
+      hourOffset: 8
+    };
+    const base = buildDeterministicCopilotResponse(forecast, request);
+    const truth = buildCopilotPhrasingGroundTruth(forecast, base.groundTruth, base.groundTruth.humanEquivalent);
+    // Window 2 covers offsets 6,7,8. Storm starts at offset 8 at 60% intensity.
+    expect(truth.windowSnowAccumulationCm).toBeCloseTo(2.52, 2);
+    expect(truth.portalSnowAccumulationCm).toBeCloseTo(2.64, 2);
+    expect(truth.metrics.effectiveSnowCm).toBeCloseTo(2.64, 2);
+    expect(truth.metrics.windowPeakSnowfallCmPerHr).toBeCloseTo(2.52, 2);
+    expect(truth.metrics.effectiveSnowCm).not.toBeCloseTo((truth.metrics.windowPeakSnowfallCmPerHr ?? 0) * 3, 2);
+  });
+
+  it("falls back deterministically when Groq returns unverifiable text", async () => {
+    const request = {
+      query: "Is 4x4 chains safe at South Portal?",
+      language: "en" as const,
+      scenarioId: "FORECAST_WHIPSAW" as const
+    };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: "South Portal is safe to drive with 99 cm of snow." } }],
+      usage: { prompt_tokens: 12, completion_tokens: 8 }
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await processCopilotRequest(request, { synthesize: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.response.source).toBe("DETERMINISTIC_FALLBACK");
+    expect(result.response.modelId).toBeNull();
+    expect(result.response.guardrailId).toBeNull();
+    expect(result.response.guardrailVersion).toBeNull();
+    expect(result.response.verified).toBe(true);
+  });
+
+  it("does not call Bedrock without a guardrail and reports Groq provenance honestly", async () => {
+    vi.stubEnv("ENABLE_BEDROCK", "true");
+    vi.stubEnv("BEDROCK_MODEL_ID", "amazon.nova-lite-v1:0");
+    vi.stubEnv("BEDROCK_GUARDRAIL_ID", "");
+    const request = {
+      query: "Is 4x4 chains safe at South Portal?",
+      language: "en" as const,
+      scenarioId: "FORECAST_WHIPSAW" as const
+    };
+    const deterministic = buildDeterministicCopilotResponse(getScenario("FORECAST_WHIPSAW"), request);
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: deterministic.reply } }],
+      usage: { prompt_tokens: 12, completion_tokens: 8 }
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await processCopilotRequest(request, { synthesize: false });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("expected ok");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.response.source).toBe("GROQ_VERIFIED");
+    expect(result.response.modelId).toBe("openai/gpt-oss-20b");
   });
 });

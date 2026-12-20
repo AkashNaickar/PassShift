@@ -67,6 +67,10 @@ export interface CopilotGroundTruth {
   checkpointUnavailable?: boolean;
   /** Number of checkpoints actually reported by the source forecast. */
   reportedCheckpointCount?: number;
+  /** Actual 3-hour portal snow accumulation for this window (max across reported portals), matching the hero. */
+  portalSnowAccumulationCm?: number;
+  /** Actual 3-hour snow accumulation at the asked checkpoint for this window. */
+  windowSnowAccumulationCm?: number;
   humanEquivalent: string;
   bestWindow: {
     status: CheckpointStatus;
@@ -643,7 +647,7 @@ export function verifyCopilotOutput(llmText: string, groundTruth: unknown): Copi
   };
 }
 
-export const COPILOT_SOURCES = ["BEDROCK_VERIFIED", "DETERMINISTIC_FALLBACK", "DETERMINISTIC_LOCAL_FALLBACK"] as const;
+export const COPILOT_SOURCES = ["BEDROCK_VERIFIED", "GROQ_VERIFIED", "DETERMINISTIC_FALLBACK", "DETERMINISTIC_LOCAL_FALLBACK"] as const;
 export type CopilotSource = typeof COPILOT_SOURCES[number];
 
 export const CopilotForecastContextSchema = z.discriminatedUnion("mode", [
@@ -674,6 +678,16 @@ export const CopilotRequestSchema = z.strictObject({
 });
 export type CopilotRequest = z.infer<typeof CopilotRequestSchema>;
 
+export type CopilotBedrockAttemptStatus = "THROTTLED" | "UNAVAILABLE";
+
+/** Request-local record of a real Bedrock Converse call that failed before fallback. */
+export interface CopilotBedrockAttempt {
+  status: CopilotBedrockAttemptStatus;
+  modelId: string;
+  guardrailId: string;
+  guardrailVersion: string;
+}
+
 export interface CopilotResponse {
   reply: string;
   language: CopilotLanguage;
@@ -681,6 +695,14 @@ export interface CopilotResponse {
   intent: CopilotIntentType;
   verified: boolean;
   source: CopilotSource;
+  /** Actual phrasing model used for a verified LLM reply; null for deterministic fallback. */
+  modelId?: string | null;
+  /** Bedrock guardrail applied to a verified Bedrock reply; null for Groq/deterministic. */
+  guardrailId?: string | null;
+  /** Bedrock guardrail version applied to a verified Bedrock reply; null for Groq/deterministic. */
+  guardrailVersion?: string | null;
+  /** Present only when a real Bedrock Converse call failed and fallback was considered. */
+  bedrockAttempt?: CopilotBedrockAttempt;
   verification: CopilotVerification;
   groundTruth: CopilotGroundTruth;
   clientActions: CopilotClientAction[];
@@ -730,6 +752,7 @@ export function buildDeterministicCopilotResponse(forecast: HourlyCorridorForeca
     reply: result.reply, language: result.groundTruth.language,
     detectedLanguage: result.intent.detectedLanguage, intent: result.intent.type,
     verified: result.verification.verified, source,
+    modelId: null, guardrailId: null, guardrailVersion: null,
     verification: result.verification, groundTruth: result.groundTruth,
     clientActions: result.groundTruth.clientActions,
     audioUrl: audio.audioUrl ?? null,

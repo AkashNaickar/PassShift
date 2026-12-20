@@ -1,5 +1,11 @@
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, ShieldQuestion } from "lucide-react";
 import { roadStatus } from "./driverContent";
+import {
+  DDMA_ORDER_DATE, DDMA_ORDER_SHA256, DDMA_ORDER_URL, DDMA_SOURCE_URL,
+  HISTORICAL_CROSSING_DATE, isSafeOfficialUrl, readAdvisory, touristAccess,
+  type RoadAdvisory
+} from "./roadAdvisory";
 import "./road-status.css";
 
 const advisories = [
@@ -45,7 +51,124 @@ function BarrierLandscape() {
   </svg>;
 }
 
-export function RoadStatus({onRoadAccess}:{onRoadAccess:()=>void}) {
+function formatDateOnly(date: string): string {
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC"
+  }).format(parsed);
+}
+
+function formatCheckedAt(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  const formatted = new Intl.DateTimeFormat("en-IN", {
+    day: "numeric", month: "short", year: "numeric",
+    hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata"
+  }).format(parsed);
+  return `${formatted} IST`;
+}
+
+function OfficialLink({ url, children }: { url: string; children: ReactNode }) {
+  if (!isSafeOfficialUrl(url)) return null;
+  return <a href={url} target="_blank" rel="noopener noreferrer">
+    {children}<ArrowUpRight size={14} aria-hidden="true"/>
+  </a>;
+}
+
+function SourceRow({ advisory, state, historical, access }: {
+  advisory: RoadAdvisory | null;
+  state: "loading" | "ready" | "unavailable";
+  historical: boolean;
+  access: ReturnType<typeof touristAccess>;
+}) {
+  const accessLabel = access === "RESTRICTED" ? "2WD restricted"
+    : access === "CONDITIONAL" ? "4×4 conditional" : "UNVERIFIED";
+  return <div className={`roadSourceRow${historical ? " isHistorical" : ""}`} aria-label="Official advisory source">
+    <div className="roadSourceHead">
+      <span className="roadSourceLabel">Official source</span>
+      <span className="roadSourcePermission">Reference only · not travel permission</span>
+      <span className={`roadSourceAccess is${access === "UNVERIFIED" ? "Unverified" : access === "RESTRICTED" ? "Restricted" : "Conditional"}`}>
+        Access: {accessLabel}
+      </span>
+    </div>
+    {historical ? <>
+      <p className="roadSourceSummary">
+        <strong>DDMA Lahaul &amp; Spiti public safety consultation · {formatDateOnly(DDMA_ORDER_DATE)}</strong>
+        {" "}Historical notice for tourist crossings on {formatDateOnly(HISTORICAL_CROSSING_DATE)} only.
+      </p>
+      <ul className="roadSourceClauses">
+        <li>Paragraph 3: tourist traffic on the Koksar–Sissu–Atal Tunnel route from 9 Dec 2026, 16:00 IST through 11 Dec 2026 required a 4×4 vehicle <strong>and</strong> a valid advance hotel or homestay booking in Lahaul Valley.</li>
+        <li>Subject to road conditions and administration permission. 2WD tourist traffic restricted; 4×4 conditional. Not a total closure and never travel clearance.</li>
+      </ul>
+      <div className="roadSourceLinks">
+        <OfficialLink url={DDMA_SOURCE_URL}>DDMA Lahaul &amp; Spiti</OfficialLink>
+        <OfficialLink url={DDMA_ORDER_URL}>Official order PDF</OfficialLink>
+        {advisory?.order?.verified && <span className="roadSourceMeta">PDF verified</span>}
+        <span className="roadSourceMeta" title={`SHA-256 ${DDMA_ORDER_SHA256}`}>
+          SHA-256 {DDMA_ORDER_SHA256.slice(0, 12)}…{DDMA_ORDER_SHA256.slice(-6)}
+        </span>
+        {advisory && <span className="roadSourceMeta">Checked {formatCheckedAt(advisory.checkedAt)}</span>}
+      </div>
+      {state === "unavailable" && <span className="roadSourceMeta">
+        Live advisory check unavailable — historical notice shown from dated official record.
+      </span>}
+    </> : state === "loading" ? (
+      <p className="roadSourceSummary">Checking latest official bulletin…</p>
+    ) : state === "unavailable" || !advisory ? (
+      <p className="roadSourceSummary">
+        <span className="roadSourceUnavailable">Official bulletin unavailable.</span>
+        {" "}Road access remains unverified; check the direct official links below.
+      </p>
+    ) : (
+      <div className="roadSourceBulletin">
+        {advisory.latest && isSafeOfficialUrl(advisory.latest.url) ? <>
+          <OfficialLink url={advisory.latest.url}>{advisory.latest.title}</OfficialLink>
+          <span className="roadSourceMeta">Report date {formatDateOnly(advisory.latest.date)}</span>
+        </> : <span className="roadSourceUnavailable">Latest official bulletin unavailable.</span>}
+        <span className="roadSourceMeta">Checked {formatCheckedAt(advisory.checkedAt)}</span>
+        <span className="roadSourceMeta">Access: UNVERIFIED · Source: Lahaul &amp; Spiti</span>
+      </div>
+    )}
+  </div>;
+}
+
+export function RoadStatus({
+  onRoadAccess, mode = "LIVE", date = "", vehicle = ""
+}: {
+  onRoadAccess: () => void;
+  mode?: string;
+  date?: string;
+  vehicle?: string;
+}) {
+  const advisoryMode = mode === "REPLAY" ? "REPLAY" : "LIVE";
+  const [advisory, setAdvisory] = useState<RoadAdvisory | null>(null);
+  const [advisoryState, setAdvisoryState] = useState<"loading" | "ready" | "unavailable">("loading");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setAdvisory(null);
+    setAdvisoryState("loading");
+    readAdvisory(advisoryMode, controller.signal)
+      .then(result => {
+        if (!active) return;
+        setAdvisory(result);
+        setAdvisoryState("ready");
+      })
+      .catch(() => {
+        if (!active) return;
+        setAdvisoryState("unavailable");
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [advisoryMode]);
+
+  const historical = advisoryMode === "REPLAY" && date === HISTORICAL_CROSSING_DATE;
+  const access = touristAccess(mode, date, vehicle);
+
   return <section className="roadStatus panel" aria-labelledby="road-status-title">
     <div className="roadStatusHeading">
       <div>
@@ -54,9 +177,10 @@ export function RoadStatus({onRoadAccess}:{onRoadAccess:()=>void}) {
       </div>
       <button type="button" className="roadVerification" aria-haspopup="dialog" onClick={onRoadAccess}>
         <ShieldQuestion size={16} aria-hidden="true"/>
-        <span>Road access: Unverified · Check official advisories</span>
+        <span>Road access: {access === "RESTRICTED" ? "2WD restricted" : access === "CONDITIONAL" ? "4×4 conditional" : "Unverified"} · Check official advisories</span>
       </button>
     </div>
+    <SourceRow advisory={advisory} state={advisoryState} historical={historical} access={access}/>
     <div className="roadAdvisories">
       {advisories.map(([name, description, url]) =>
         <a key={url} href={url} target="_blank" rel="noopener noreferrer">
@@ -70,4 +194,24 @@ export function RoadStatus({onRoadAccess}:{onRoadAccess:()=>void}) {
       <p>Verify Solang barrier status before leaving Manali. Mobile signal drops past Solang and inside the 9.02 km Atal Tunnel.</p>
     </div>
   </section>;
+}
+
+export function RoadDecision({ mode, date, vehicle }: { mode: string; date: string; vehicle: string }) {
+  const access = touristAccess(mode, date, vehicle);
+  if (access === "UNVERIFIED") return null;
+  const restricted = access === "RESTRICTED";
+  const title = restricted
+    ? "Replay · 10 Dec 2026 · 2WD tourists barred"
+    : "Replay · 10 Dec 2026 · 4×4 access conditional";
+  return <div className={`roadDecision ${restricted ? "isRestricted" : "isConditional"}`} role="status">
+    <div className="roadDecisionHead">
+      <strong>{title}</strong>
+      <span className="roadDecisionTag">Historical notice · not permission</span>
+    </div>
+    <p>Tourists needed a 4×4, a confirmed stay in Lahaul Valley and permission to travel.</p>
+    <div className="roadDecisionMeta">
+      <span>Source: DDMA Lahaul &amp; Spiti public safety consultation dated 9 Dec 2026 · para 3</span>
+      <OfficialLink url={DDMA_ORDER_URL}>Order paragraph 3</OfficialLink>
+    </div>
+  </div>;
 }

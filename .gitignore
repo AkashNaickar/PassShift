@@ -13,6 +13,7 @@ playwright-report/
 .playwright-mcp/
 test-results/
 /audit-shots/
+/audit-screens/
 /audit-report.md
 /verify-*/
 *.log

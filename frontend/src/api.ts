@@ -31,7 +31,7 @@ export interface Execution {
   output: { status: string; errorCode?: string; attemptedRunTimeUtc?: string; currentRunTimeUtc?: string } | null;
 }
 export type Input = Pick<Trigger, "mode"> & Partial<Trigger>;
-const base = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+const base = import.meta.env.PROD ? "" : (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 export const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function call<T>(path: string, input?: object): Promise<T> {
@@ -40,6 +40,9 @@ async function call<T>(path: string, input?: object): Promise<T> {
   } : {};
   const res = await fetch(base + "/v1/" + path, { ...init, signal: AbortSignal.timeout(12000) });
   if (res.status === 409) throw new Error("Forecast changed. Refresh to inspect the new run.");
+  if (res.status === 429 && path.startsWith("brief/audio?")) {
+    throw Object.assign(new Error("Please wait 5 seconds before switching audio."), { status: res.status });
+  }
   if (!res.ok) throw new Error(res.status === 429 ? "The demo is busy. Try again in a moment." :
     "Request failed (HTTP " + res.status + "). Try again.");
   return res.json();
@@ -77,13 +80,28 @@ export async function verifyArchive(head:Head, active:WindowDecision, replayId?:
   const references = active.comparisonRuns.map(run=>({runTimeUtc:run.runTimeUtc,key:rawKey(run.mode,run.runTimeUtc)}));
   const runs = await Promise.all(references.map(async ref=>normalize(await artifact(ref.key),head.mode,ref.runTimeUtc,active.windowDate,active.slot)));
   const windowId = windows[active.slot]!.id;
-  const localInput = await digestWeb({windowId,sources:references,runs});
-  const latest = runs.at(-1);
+  const {decisionDigest, inputDigest, sources, windowId: storedId, ...storedWindow} = stored;
+  const legacy = !("rulesVersion" in storedWindow) &&
+    storedWindow.comparisonRuns.length > 0 &&
+    storedWindow.comparisonRuns.every(run => run.checkpoints.every(point => !("modelGrid" in point)));
+  // Evidence sealed before additive schema fields existed must be re-evaluated
+  // in its archived shape; mixed shapes remain strict mismatches.
+  const localRuns = legacy ? runs.map(run => ({
+    ...run,
+    checkpoints: run.checkpoints.map(point => {
+      const archivedPoint = { ...point };
+      Reflect.deleteProperty(archivedPoint, "modelGrid");
+      return archivedPoint;
+    }) as typeof run.checkpoints
+  })) : runs;
+  const latest = localRuns.at(-1);
   if (!latest) throw new Error("No raw snapshots are available for this decision.");
-  const {decisionDigest, inputDigest, sources, windowId:storedId, ...storedWindow} = stored;
+  const localWindow = computeCorridorDiff(latest, localRuns.slice(0, -1));
+  if (legacy) delete (localWindow as {rulesVersion?:string}).rulesVersion;
+  const localInput = await digestWeb({windowId,sources:references,runs:localRuns});
   const archiveInput = await digestWeb({windowId:storedId,sources,runs:storedWindow.comparisonRuns});
   const [local, archive] = await Promise.all([
-    digestWeb({inputDigest:localInput,window:computeCorridorDiff(latest,runs.slice(0,-1))}),
+    digestWeb({inputDigest:localInput,window:localWindow}),
     digestWeb({inputDigest:archiveInput,window:storedWindow})
   ]);
   return {local,archive,match:local === archive && archive === decisionDigest &&
@@ -98,7 +116,21 @@ export interface WatchResult {
   emailSent?: boolean;
   message?: string;
 }
-export function watchWindow(input:{mode:"LIVE"|"REPLAY";date:string;window:string;preDeparture:true;channel:"test"|"email";email?:string;replayId?:string}) {
+export interface WatchInput {
+  mode:"LIVE"|"REPLAY";
+  date:string;
+  window:string;
+  preDeparture:true;
+  channel:"test"|"email";
+  email?:string;
+  replayId?:string;
+  vehicle?:VehicleProfile;
+  direction?:"MANALI_TO_SISSU"|"SISSU_TO_MANALI";
+  leg?:"outbound"|"return";
+  returnDate?:string;
+  returnWindow?:string;
+}
+export function watchWindow(input:WatchInput) {
   return call<WatchResult>("watches",input);
 }
 

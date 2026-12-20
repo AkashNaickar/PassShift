@@ -1,10 +1,30 @@
 import { Fragment, useEffect, useState } from "react";
 import { Activity, ChevronLeft, ChevronRight, Cloud, Database, Pause, Play, Server, ShieldCheck, TriangleAlert, Zap } from "lucide-react";
 import {
-  KILL_SWITCH_KEYS, KILL_SWITCH_LABELS, buildDegradedSystemHealth, estimateIdleCost,
+  KILL_SWITCH_KEYS, KILL_SWITCH_LABELS, buildDegradedSystemHealth, estimateIdleCost, remainingBudgetPct,
   type SystemHealth
 } from "@passshift/shared";
 import "./pipeline.css";
+import "./arch-live.css";
+
+interface CloudWatchAlarmSummary {
+  name: string;
+  state: string;
+  metric: string | null;
+}
+
+interface CloudWatchAlarmsHealth {
+  available: boolean;
+  okCount: number;
+  alarmCount: number;
+  totalCount: number;
+  list: CloudWatchAlarmSummary[];
+}
+
+type LiveSystemHealth = SystemHealth & {
+  cloudwatchAlarms?: CloudWatchAlarmsHealth;
+  xrayTraceId?: string | null;
+};
 
 interface ArchNode {
   id: string; label: string; sub: string; layer: string;
@@ -20,74 +40,94 @@ interface ArchStep {
 
 const STAGES: ArchStage[] = [
   {
-    id: "edge", label: "Edge delivery", handoff: "routes",
+    id: "edge", label: "Edge & API entry", handoff: "routes",
     nodes: [
-      { id: "edge", label: "CloudFront + S3", sub: "Private site + audio (OAC)", layer: "edge" },
-      { id: "browser", label: "Browser UI (PWA)", sub: "Tabs · offline tunnel cache", layer: "edge" }
+      { id: "edge", label: "Custom domain + ACM", sub: "Regional HTTPS · Mumbai", layer: "edge" },
+      { id: "browser", label: "HTTP API Gateway · 17 routes", sub: "Throttling · SiteFunction → private S3", layer: "edge" }
     ]
   },
   {
     id: "schedule", label: "Scheduled ingest", handoff: "publish",
     nodes: [
-      { id: "schedule", label: "EventBridge Scheduler", sub: "Every 6h · decoupled ingest", layer: "schedule" },
-      { id: "sfn", label: "Step Functions", sub: "Retry · fence · LKG publish", layer: "schedule" }
+      { id: "schedule", label: "EventBridge Rule · 6h", sub: "{\"mode\":\"LIVE\"} · retries ×3", layer: "schedule" },
+      { id: "sfn", label: "Step Functions Standard + LKG", sub: "Retry · fence · SQS DLQ", layer: "schedule" }
     ]
   },
   {
-    id: "api", label: "Read path", handoff: "evidence",
+    id: "api", label: "Read & data path", handoff: "evidence",
     nodes: [
-      { id: "api", label: "API Gateway + Lambda", sub: "Throttled reads · /api/*", layer: "api" },
-      { id: "db", label: "DynamoDB + S3", sub: "LATEST + sealed evidence", layer: "api" }
+      { id: "api", label: "7 Node 24 ARM64 Lambdas", sub: "Graviton · 256 MB · API + ingest", layer: "api" },
+      { id: "db", label: "DDB Streams + SNS", sub: "LATEST alerts · versioned S3", layer: "api" }
     ]
   },
   {
     id: "ai", label: "Guarded AI", handoff: "controls",
     nodes: [
-      { id: "rules", label: "Rules engine", sub: "Snowfall + vehicle limits", layer: "ai" },
-      { id: "bedrock", label: "Bedrock + guardrails", sub: "Phrasing only · switchable", layer: "ai" },
+      { id: "rules", label: "Rules engine", sub: "Deterministic ground truth", layer: "ai" },
+      { id: "bedrock", label: "Bedrock Nova 2 Lite", sub: "Guardrails · phrasing only", layer: "ai" },
       { id: "verifier", label: "Numeric verifier", sub: "Checks numbers + verdicts", layer: "ai" },
-      { id: "polly", label: "Polly speech", sub: "Kajal / Aditi · S3 cache", layer: "ai" }
+      { id: "polly", label: "Polly speech + cache", sub: "Kajal / Aditi · S3 audio cache", layer: "ai" }
     ]
   },
   {
     id: "finops", label: "Cost & safety", handoff: "",
     nodes: [
-      { id: "finops", label: "SSM kill-switches", sub: "Bedrock · Polly · hazards", layer: "finops" },
-      { id: "alarms", label: "CloudWatch alarms", sub: "5XX · daily cap · retries", layer: "finops" }
+      { id: "finops", label: "3 SSM kill-switches", sub: "Bedrock · Polly · hazard writes", layer: "finops" },
+      { id: "alarms", label: "8 alarms + X-Ray + idle", sub: "Live alarms · trace Root · $0.34/mo", layer: "finops" }
     ]
   }
 ];
 
 const STEPS: ArchStep[] = [
   {
-    id: "edge", kicker: "Layer 1 · Delivery", title: "CloudFront + Private S3 (OAC)",
-    summary: "Global edge delivers the PassShift PWA, cached Polly audio and API routes from a private, versioned S3 bucket using Origin Access Control.",
-    bullets: ["Private S3 bucket blocks all public access; CloudFront signs origin requests with OAC.", "Hashed assets are immutable; audio playback uses short-lived presigned URLs.", "The PWA caches the offline shell and tunnel brief; it never fakes live road status."],
+    id: "edge", kicker: "Stage 1 · Edge & delivery", title: "Custom domain + ACM → HTTP API Gateway → SiteFunction",
+    summary: "One HTTPS origin serves the app and its API. API Gateway routes requests to the site or forecast Lambda in Mumbai.",
+    bullets: [
+      "ACM secures the regional custom domain. SiteFunction reads the private site prefix in S3 and sets the content security policy.",
+      "Of the 17 routes, 13 serve API requests and four serve the site, logo and assets.",
+      "Route throttles protect ingest, audio, hazards, copilot and system-health reads; CORS is pinned to AllowedOrigin and all public S3 access is blocked."
+    ],
     nodes: ["edge", "browser"], icon: Cloud
   },
   {
-    id: "schedule", kicker: "Layer 2 · Scheduled ingest", title: "EventBridge Scheduler → Step Functions",
-    summary: "Visitors never hit upstream weather providers. A scheduled workflow fetches ECMWF runs, retries 429s, enforces fences and publishes atomically.",
-    bullets: ["EventBridge starts ingestion every 6 hours; the DLQ captures delivery failures.", "FetchForecast retries 429/timeout with Step Functions backoff, then MarkStaleLKG preserves the last known good forecast.", "ComputeAndPublish writes one DynamoDB transaction with conditional head fencing and immutable S3 evidence keys."],
-    nodes: ["schedule", "sfn", "db"], icon: Zap
+    id: "schedule", kicker: "Stage 2 · Scheduled ingest", title: "EventBridge Rule (6h) → Step Functions Standard → LKG + SQS DLQ",
+    summary: "Visitors never hit upstream weather providers. An EventBridge Rule starts a Standard Step Functions workflow every 6 hours with retries and a dead-letter queue; the workflow publishes atomically or preserves the last known good forecast.",
+    bullets: [
+      "EventBridge Rule rate(6 hours) sends {\"mode\":\"LIVE\"} with up to 3 retries (1-hour max age) and sends undelivered events to the SSE-enabled SQS DLQ with 4-day retention.",
+      "Step Functions Standard (X-Ray enabled) runs FetchForecast → ArchiveSnapshot → ComputeAndPublish → MarkStaleLkg; 429/timeout retries back off, and failures fall back to the LKG head.",
+      "ComputeAndPublish writes one DynamoDB transaction with conditional head fencing and immutable S3 evidence keys; IngestFailuresAlarm fires when an ingest execution fails."
+    ],
+    nodes: ["schedule", "sfn"], icon: Zap
   },
   {
-    id: "api", kicker: "Layer 3 · Read path", title: "API Gateway + Throttling + Lambda + DynamoDB",
-    summary: "The API Lambda serves the latest verified decision, evidence artifacts and brief audio with route throttling, cooldowns and no client-supplied keys.",
-    bullets: ["DynamoDB single-table design stores LATEST, RUN history and isolated replay sessions; S3 stores raw and sealed diff artifacts.", "Route throttles protect ingest, audio and watch endpoints; cooldown rows prevent bursts by IP hash.", "Replay sessions reuse immutable fixtures; 429, out-of-order fence and concurrent race proofs run in isolated partitions."],
-    nodes: ["edge", "api", "db"], icon: Server
+    id: "api", kicker: "Stage 3 · Read & data path", title: "7 Node.js 24 ARM64 Lambdas + DynamoDB Streams + SNS + versioned S3",
+    summary: "Seven core Lambda functions run on nodejs24.x arm64 (256 MB, 30 s, Active X-Ray): SiteFunction, FetchForecast, ArchiveSnapshot, ComputeAndPublish, MarkStaleLkg, AlertEvaluator and ApiFunction. ApiFunction serves the latest verified decision, evidence and audio; Streams and SNS fan out alerts.",
+    bullets: [
+      "ApiFunction reads LATEST, run history and replay partitions from single-table DynamoDB plus immutable S3 evidence; route throttles, cooldowns and no client-supplied keys protect paid paths.",
+      "DynamoDB Streams (NEW_AND_OLD_IMAGES) filter on SK=LATEST and invoke AlertEvaluatorFunction with ReportBatchItemFailures; it queries WATCH#* rows and publishes to SNS WatchTopic for email subscribers.",
+      "ForecastBucket is versioned with SSE AES256, a full public-access block and lifecycle expiry for replay, quarantine and audio prefixes. An optional AccountProfileFunction deploys only when EnableAccounts=true."
+    ],
+    nodes: ["api", "db"], icon: Server
   },
   {
-    id: "ai", kicker: "Layer 4 · Guarded AI", title: "Deterministic Rules → Bedrock Guardrails → Verifier → Polly",
-    summary: "The copilot never invents weather numbers. Deterministic intent parsing and corridor-1 rules create ground truth before any LLM phrasing is allowed.",
-    bullets: ["Stage 1 parses English, Hindi and Hinglish intents locally; LOG_HAZARD_REPORT produces a real client mutation action.", "Stage 2 asks Bedrock only to phrase the groundTruth JSON under guardrails; any error falls back to deterministic templates.", "Stage 3 checks every numeric token against the ground truth and rejects flipped verdict polarity; Stage 4 synthesizes Kajal/Aditi brief speech through Polly with an S3 hash cache, and ENABLE_POLLY gates this brief audio path as well as Copilot speech."],
-    nodes: ["rules", "bedrock", "verifier", "polly", "browser"], icon: ShieldCheck
+    id: "ai", kicker: "Stage 4 · Guarded AI", title: "Deterministic rules → Bedrock Nova 2 Lite + Guardrails → Verifier → Polly cache",
+    summary: "PassShift calculates the forecast and verdict first. Dispatch checks the wording against those facts and shows which provider answered.",
+    bullets: [
+      "Stage 1 parses English, Hindi and Hinglish intents locally; LOG_HAZARD_REPORT produces a real client mutation action.",
+      "Nova 2 Lite is configured with a versioned Guardrail. When AWS throttles a request, Groq can phrase the same facts. A Guardrail block goes straight to a rule-based answer.",
+      "Stage 3 verifies every numeric token against ground truth and rejects flipped verdict polarity; Stage 4 synthesizes Kajal/Aditi speech through Polly into a hash-addressed S3 audio cache, gated by EnableCopilotAudio and ENABLE_POLLY."
+    ],
+    nodes: ["rules", "bedrock", "verifier", "polly"], icon: ShieldCheck
   },
   {
-    id: "finops", kicker: "Layer 5 · Cost & safety controls", title: "FinOps & Kill-Switch Controls",
-    summary: "SSM kill-switches, DynamoDB-enforced daily caps and CloudWatch alarms keep the stack inside Free Tier guardrails and allow instant degradation.",
-    bullets: ["SSM parameters toggle ENABLE_BEDROCK, ENABLE_POLLY and ENABLE_HAZARD_WRITES without a deploy; ENABLE_POLLY gates Polly speech for both brief audio and Copilot.", "Daily request/token caps are counted and enforced in DynamoDB (BUDGET#DAILY#<IST date> / COUNTERS) before paid Bedrock phrasing or Polly speech calls run; hazard reports expire via a 6-hour TTL.", "CloudWatch alarms cover 5XX spikes, 429 bursts, Lambda errors/duration, DynamoDB throttles, the DailyBudgetCapExceeded daily cap alarm, Step Functions failures and delivery DLQ. There is no monthly billing alarm; the low-traffic cost table is a planning estimate, not a bill."],
-    nodes: ["finops", "alarms", "polly"], icon: Activity
+    id: "finops", kicker: "Stage 5 · Cost & safety controls", title: "3 SSM switches · 8 CloudWatch alarms · X-Ray · idle estimate",
+    summary: "Three SSM kill-switches, DynamoDB-enforced daily caps and eight CloudWatch alarms keep the stack inside Free Tier guardrails. Live DescribeAlarms counts and the invocation's X-Ray Root are surfaced honestly; the idle monthly cost is a planning estimate, not an AWS bill.",
+    bullets: [
+      "SSM parameters toggle ENABLE_BEDROCK, ENABLE_POLLY and ENABLE_HAZARD_WRITES without a deploy; ENABLE_POLLY gates Polly speech for both brief audio and Copilot.",
+      "Daily request/token caps are counted and enforced in DynamoDB (BUDGET#DAILY#<IST date> / COUNTERS) before paid Bedrock phrasing or Polly speech calls run; hazard reports expire via a 6-hour TTL.",
+      "Eight alarms cover IngestFailures, LambdaErrors, IngestDeliveryAlarm (SQS DLQ), Api5xx, Api4xx, LambdaDuration p95, DynamoDbThrottle and DailyBudgetCap; there is no monthly billing alarm. X-Ray traces Lambdas and the Standard workflow, and the $0.34/mo idle table is a planning estimate."
+    ],
+    nodes: ["finops", "alarms"], icon: Activity
   }
 ];
 
@@ -99,7 +139,7 @@ function stepIndexForNode(layer: string) {
 export function ArchitectureFinOps() {
   const [step, setStep] = useState(0);
   const [auto, setAuto] = useState(false);
-  const [health, setHealth] = useState<SystemHealth | null>(null);
+  const [health, setHealth] = useState<LiveSystemHealth | null>(null);
   const [loading, setLoading] = useState(true);
   const activeStep = STEPS[step]!;
   const activeNodes = new Set(activeStep.nodes);
@@ -116,7 +156,7 @@ export function ArchitectureFinOps() {
     void fetch(base + "/api/system-health", { headers: { accept: "application/json" }, signal: AbortSignal.timeout(6000) })
       .then(async response => {
         if (!response.ok) throw new Error("HTTP " + response.status);
-        const data = await response.json() as SystemHealth;
+        const data = await response.json() as LiveSystemHealth;
         if (!data || typeof data !== "object" || !data.killSwitches || !data.idleCostEstimate) throw new Error("Invalid health response");
         if (alive) { setHealth(data); setLoading(false); }
       })
@@ -134,14 +174,19 @@ export function ArchitectureFinOps() {
   const offline = !!health && health.degradedReasons.includes("backend_unavailable");
   const localFixture = health?.source === "LOCAL_FIXTURE";
   const cost = health?.idleCostEstimate ?? estimateIdleCost();
+  const budget = health && !offline && !health.degradedReasons.includes("dynamodb_counters_unavailable") ? health.budget : null;
+  const remaining = budget && remainingBudgetPct(budget);
   const enabledSwitches = health ? KILL_SWITCH_KEYS.filter(key => health.killSwitches[key]).length : 0;
+  const candidateAlarms = health?.cloudwatchAlarms;
+  const alarms = candidateAlarms && candidateAlarms.available === true && Array.isArray(candidateAlarms.list) ? candidateAlarms : null;
+  const xrayTraceId = health?.xrayTraceId ?? null;
   const ActiveIcon = activeStep.icon;
 
   return <section className="panel archFinOps" aria-label="AWS architecture and FinOps walkthrough" data-active-layer={activeStep.id} data-step-index={step}>
     <div className="archHead">
       <div>
         <h2>AWS architecture</h2>
-        <p>Ingest, read path, guarded AI and cost controls across five stages.</p>
+        <p>Edge, ingest, read path, guarded AI and cost controls across five stages.</p>
       </div>
     </div>
 
@@ -229,10 +274,10 @@ export function ArchitectureFinOps() {
                 className={health.killSwitches[key] ? "on" : "off"}>{KILL_SWITCH_LABELS[key]} · {health.killSwitches[key] ? "ON" : "OFF"}</span>)}
             </div>
           </div>
-          <div className="healthCell" data-metric="budget" data-remaining-pct={health.budget.remainingPct}>
+          <div className="healthCell" data-metric="budget" data-remaining-pct={remaining ?? undefined}>
             <small>Daily budget remaining</small>
-            <b>{health.budget.remainingPct}%</b>
-            <span>{health.budget.requestsUsed.toLocaleString("en-US")} / {health.budget.requestsCap.toLocaleString("en-US")} requests · {health.budget.tokensUsed.toLocaleString("en-US")} / {health.budget.tokensCap.toLocaleString("en-US")} tokens</span>
+            <b>{remaining === null ? "Unavailable" : remaining+"%"}</b>
+            {budget && <span>{budget.requestsUsed.toLocaleString("en-US")} / {budget.requestsCap.toLocaleString("en-US")} requests · {budget.tokensUsed.toLocaleString("en-US")} / {budget.tokensCap.toLocaleString("en-US")} tokens</span>}
           </div>
           <div className="healthCell" data-metric="last-ingest">
             <small>Last Step Functions run</small>
@@ -243,6 +288,35 @@ export function ArchitectureFinOps() {
             <small>Idle monthly cost</small>
             <b>${cost.monthlyTotal.toFixed(2)}<span>/mo</span></b>
             <span>{cost.note}</span>
+          </div>
+        </div>
+        <div className="liveTelemetryGrid">
+          <div className="healthCell liveCell" data-metric="cloudwatch-alarms"
+            data-alarms-available={alarms ? "true" : "false"}
+            data-ok-count={alarms ? alarms.okCount : undefined}
+            data-alarm-count={alarms ? alarms.alarmCount : undefined}
+            data-total-count={alarms ? alarms.totalCount : undefined}>
+            <small>CloudWatch Alarms</small>
+            <b>{alarms?.totalCount ? `${alarms.okCount}/${alarms.totalCount} OK` : "Unavailable"}</b>
+            <span>{alarms
+              ? `${alarms.alarmCount} in alarm · ${alarms.totalCount - alarms.okCount - alarms.alarmCount} awaiting data`
+              : health.degradedReasons.includes("cloudwatch_unavailable")
+                ? "DescribeAlarms unavailable · cloudwatch_unavailable"
+                : offline ? "Backend unavailable · alarm state unknown" : "Alarm telemetry unavailable for this source"}</span>
+            {alarms && alarms.list.length > 0 && <ul className="alarmChips" aria-label="Live CloudWatch alarms under passshift prefix">
+              {alarms.list.map(alarm => <li key={alarm.name} data-alarm-name={alarm.name} data-alarm-state={alarm.state}>
+                <span className={`alarmState state-${alarm.state.toLowerCase()}`}>{alarm.state}</span>
+                <span className="alarmName" title={alarm.metric ? `${alarm.name} · ${alarm.metric}` : alarm.name}>{alarm.name}</span>
+              </li>)}
+            </ul>}
+            {alarms && alarms.list.length === 0 && <span>DescribeAlarms returned no alarms matching prefix "passshift".</span>}
+          </div>
+          <div className="healthCell liveCell" data-metric="xray-trace" data-xray-trace-id={xrayTraceId ?? ""}>
+            <small>X-Ray Trace ID</small>
+            <b>{xrayTraceId ? <code className="xrayTraceId">{xrayTraceId}</code> : "Unavailable"}</b>
+            <span>{xrayTraceId
+              ? "Live health request · Lambda"
+              : "No trace returned for this request"}</span>
           </div>
         </div>
         {health.degraded && health.degradedReasons.length > 0 && <p className="healthDegraded" role="status"><TriangleAlert size={14} aria-hidden="true"/>Degraded: {health.degradedReasons.join(", ")}. Deterministic fallbacks remain active.</p>}

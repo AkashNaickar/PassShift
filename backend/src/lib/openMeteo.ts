@@ -69,7 +69,7 @@ export async function fetchOpenMeteo(time: string, request: typeof fetch = fetch
   targetDay = windowFor("LIVE", time), quarantine?: { attemptedAt: string; executionArn: string; firstDate?:string }): Promise<unknown> {
   const url = forecastUrl(time);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), 18000);
   try {
     const response = await request(url, { signal: controller.signal });
     if (response.status === 429) throw new UpstreamRateLimitError("Open-Meteo rate limit");
@@ -91,7 +91,7 @@ export async function fetchOpenMeteo(time: string, request: typeof fetch = fetch
     }
     return raw;
   } catch (e) {
-    if (controller.signal.aborted) throw new UpstreamTimeoutError("Open-Meteo exceeded 8 seconds");
+    if (controller.signal.aborted) throw new UpstreamTimeoutError("Open-Meteo exceeded 18 seconds");
     if (e instanceof SyntaxError) throw new InvalidForecastError("Invalid upstream JSON");
     if (e instanceof TypeError) throw new UpstreamNetworkError("Open-Meteo unreachable");
     throw e;

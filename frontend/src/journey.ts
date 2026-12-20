@@ -1,4 +1,4 @@
-import { names, returnTrap, revisionPath, shareText, signed } from "@passshift/shared/driver";
+import { names, revisionPath, shareText, signed, tripReturnTrap } from "@passshift/shared/driver";
 import { displaySignalReason } from "@passshift/shared";
 import { limits } from "@passshift/shared/decision";
 import type { VehicleProfile } from "@passshift/shared/traveler";
@@ -67,7 +67,7 @@ export function stay(out: number, back: number, destination: string) {
 }
 
 export function takeaway(out: WindowDecision, back: WindowDecision) {
-  const trap = returnTrap(out, back);
+  const trap = tripReturnTrap(out, back);
   const a = out.metrics, b = back.metrics;
   const low = b.minPortalTempC.toFixed(1) + "°C";
   if (out.signal === "HOLD")

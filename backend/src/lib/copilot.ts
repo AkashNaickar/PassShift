@@ -8,8 +8,9 @@ import {
   CORRIDOR_ORDER, CopilotRequestSchema, STATUS_SEVERITY, VEHICLE_PROFILES, allowedNumbersFromGroundTruth,
   buildDeterministicCopilotResponse, copilotTemplateReply, corridorCheckpoint, evaluateCheckpointRisk,
   findHourPoint, formatIstClock, getScenario, hourIso, parseScenarioId, windows,
-  type CheckpointStatus, type CopilotForecastContext, type CopilotGroundTruth, type CopilotLanguage,
-  type CopilotResponse, type CopilotVerification, type CorridorCheckpointId, type HourlyCorridorForecast
+  type CheckpointStatus, type CopilotBedrockAttempt, type CopilotForecastContext, type CopilotGroundTruth,
+  type CopilotLanguage, type CopilotResponse, type CopilotSource, type CopilotVerification,
+  type CorridorCheckpointId, type HourlyCorridorForecast
 } from "@passshift/shared";
 import { s3 } from "./s3";
 import { emitMetric, env, log } from "./logger";
@@ -49,7 +50,7 @@ const SYSTEM_PROMPT = [
   "You are PassShift Dispatch. Treat groundTruth as live reference data, not a template to recite verbatim: answer only what the user actually asked, naturally and concisely in one to three spoken sentences, in the requested UI language (en or hi): English for en and natural Hindi in Devanagari for hi, understanding English, Hindi, Hinglish and Indian regional phrasing seamlessly.",
   "If the user simply greets you, asks what you do, or makes brief small talk, reply briefly and naturally as PassShift Dispatch without dumping weather metrics or verdicts they did not ask for.",
   "If the user asks about safety, timing, vehicles, or specific metrics such as snow, temperature or wind, answer their exact question using ONLY relevant facts from groundTruth and the user's question; never invent, round differently, alter or contradict any number, checkpoint, time, crossing window, vehicle limit or verdict. Name the current status only with groundTruth.statusLabel and each window status only with that window's statusLabel, never raw status codes.",
-  "For safety or driving questions, clearly state the applicable statusLabel and cite the key relevant exact metrics from groundTruth (the cm snow, °C temperature or km/h wind gust that drive the verdict) plus the threshold or risk reason for the asked vehicle. If the user asks when to go, use groundTruth.crossingWindows and groundTruth.bestRecommendedWindow; if bestRecommendedWindow is 'none today', say no window is safe today, do not recommend travel now, and only mention a vehicle upgrade if groundTruth.vehicleUpgrade says it changes the verdict.",
+  "For safety or driving questions, clearly state the applicable statusLabel and cite the key relevant exact metrics from groundTruth (the cm snow, °C temperature or km/h wind gust that drive the verdict) plus the threshold or risk reason for the asked vehicle. When asked about snow accumulation or exact three-hour totals, include the exact portalSnowAccumulationCm (portal three-hour total) and windowSnowAccumulationCm (asked checkpoint three-hour total) values from groundTruth without rounding, and use the snowAccumulationCm reference when present. If the user asks when to go, use groundTruth.crossingWindows and groundTruth.bestRecommendedWindow; if bestRecommendedWindow is 'none today', say no window is safe today, do not recommend travel now, and only mention a vehicle upgrade if groundTruth.vehicleUpgrade says it changes the verdict.",
   "If the asked status is HOLD or NO-GO, state clearly that it is not safe, never claim the crossing is GO, safe, clear to cross or fine to travel, and never recommend travel in the asked window. If the asked status is CAUTION, state caution and never claim unrestricted GO or that it is completely safe. If the asked status is GO, do not use NO-GO, unsafe, not safe, avoid driving or closed wording. For GO or CAUTION, do not claim the road is officially open or closed.",
   "Plain text only: never use Markdown such as **bold**, *italics*, backticks, bullets or headers. Return only the reply sentences."
 ].join(" ");
@@ -115,34 +116,100 @@ export async function synthesizeCopilotSpeech(text: string, language: CopilotLan
 
 export type BedrockPhraser = (groundTruth: CopilotGroundTruth, language: CopilotLanguage, question: string) => Promise<string | null>;
 
-export const phraseCopilotWithBedrock: BedrockPhraser = async (groundTruth, language, question) => {
+interface CopilotPhrasingCandidate {
+  text: string;
+  source: "BEDROCK_VERIFIED" | "GROQ_VERIFIED";
+  modelId: string | null;
+  guardrailId: string | null;
+  guardrailVersion: string | null;
+}
+
+class CopilotGuardrailIntervened extends Error {
+  override name = "CopilotGuardrailIntervened";
+}
+
+/** Internal forecast reference only: never includes the raw question or other user-supplied text. */
+function curatedForecastReference(groundTruth: CopilotGroundTruth, language: CopilotLanguage) {
+  const forecastTruth: Partial<CopilotGroundTruth> = { ...groundTruth };
+  delete forecastTruth.hazard;
+  delete forecastTruth.clientActions;
+  return {
+    language: language === "hi" ? "hi-IN" : "en-IN",
+    snowAccumulationCm: {
+      portal3hCm: groundTruth.portalSnowAccumulationCm ?? null,
+      checkpoint3hCm: groundTruth.windowSnowAccumulationCm ?? null,
+      recent24hCm: groundTruth.recentSnow24hCm,
+      ratePerHourCm: groundTruth.snowCmPerHr
+    },
+    groundTruth: forecastTruth
+  };
+}
+
+function bedrockAttemptStatus(error: unknown): CopilotBedrockAttempt["status"] {
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : "";
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "") : "";
+  const httpStatus = typeof error === "object" && error !== null && "$metadata" in error
+    ? (error as { $metadata?: { httpStatusCode?: unknown } }).$metadata?.httpStatusCode : undefined;
+  return httpStatus === 429 || /Throttling|TooManyRequests|ServiceQuotaExceeded/i.test(`${name} ${message} ${code}`)
+    ? "THROTTLED" : "UNAVAILABLE";
+}
+
+async function phraseCopilotWithBedrockCandidate(groundTruth: CopilotGroundTruth, language: CopilotLanguage,
+  question: string, onAttempt?: (attempt: CopilotBedrockAttempt) => void): Promise<CopilotPhrasingCandidate | null> {
   if (!(await killSwitchEnabled("ENABLE_BEDROCK"))) return null;
-  const modelId = process.env.BEDROCK_MODEL_ID;
-  if (!modelId) return null;
+  const modelId = process.env.BEDROCK_MODEL_ID?.trim();
+  const guardrailId = process.env.BEDROCK_GUARDRAIL_ID?.trim();
+  // Only call Bedrock when a real model and guardrail are configured; never label an unguarded call verified.
+  if (!modelId || !guardrailId) return null;
+  const guardrailVersion = process.env.BEDROCK_GUARDRAIL_VERSION?.trim() || "DRAFT";
   try {
-    const guardrailIdentifier = process.env.BEDROCK_GUARDRAIL_ID || undefined;
-    const guardrailVersion = process.env.BEDROCK_GUARDRAIL_VERSION || undefined;
-    const guardrailConfig = guardrailIdentifier
-      ? { guardrailIdentifier, guardrailVersion: guardrailVersion ?? "DRAFT" } : undefined;
     const response = await bedrock.send(new ConverseCommand({
       modelId,
       system: [{ text: SYSTEM_PROMPT }],
       messages: [{
         role: "user",
-        content: [{ text: JSON.stringify({ language: language === "hi" ? "hi-IN" : "en-IN", question, groundTruth }) }]
+        content: [
+          // Input guardrail evaluates only guardContent blocks, so the full user question is checked
+          // without false positives on the large internal structured forecast reference.
+          { guardContent: { text: { text: question } } },
+          { text: JSON.stringify(curatedForecastReference(groundTruth, language)) }
+        ]
       }],
       inferenceConfig: { maxTokens: 260, temperature: 0 },
-      ...(guardrailConfig ? { guardrailConfig } : {})
+      // Output guardrail evaluation stays fully enabled on the generated reply.
+      guardrailConfig: { guardrailIdentifier: guardrailId, guardrailVersion }
     }));
+    if (response.stopReason === "guardrail_intervened") {
+      emitMetric("CopilotBedrockGuardrailIntervened", 1, "Count", { language });
+      throw new CopilotGuardrailIntervened("Bedrock guardrail intervened");
+    }
     const parts = response.output?.message?.content ?? [];
     const text = parts.map(part => "text" in part && typeof part.text === "string" ? part.text : "")
       .join(" ").replace(/\s+/g, " ").trim();
     const tokens = copilotResponseTokens(response.usage);
     if (tokens > 0) await recordCopilotTokens(tokens);
-    return text || null;
+    if (!text) return null;
+    return {
+      text, source: "BEDROCK_VERIFIED",
+      modelId, guardrailId, guardrailVersion
+    };
   } catch (error) {
+    if (error instanceof CopilotGuardrailIntervened) throw error;
+    const status = bedrockAttemptStatus(error);
+    onAttempt?.({ status, modelId, guardrailId, guardrailVersion });
     emitMetric("CopilotBedrockFallback", 1, "Count", { reason: error instanceof Error ? error.name : "ERROR" });
     return null;
+  }
+}
+
+export const phraseCopilotWithBedrock: BedrockPhraser = async (groundTruth, language, question) => {
+  try {
+    return (await phraseCopilotWithBedrockCandidate(groundTruth, language, question))?.text ?? null;
+  } catch (error) {
+    if (error instanceof CopilotGuardrailIntervened) return null;
+    throw error;
   }
 };
 
@@ -167,10 +234,12 @@ async function getGroqApiKey(): Promise<string | null> {
   }
 }
 
-export const phraseCopilotWithGroq: BedrockPhraser = async (groundTruth, language, question) => {
+async function phraseCopilotWithGroqCandidate(groundTruth: CopilotGroundTruth, language: CopilotLanguage,
+  question: string): Promise<CopilotPhrasingCandidate | null> {
   if (process.env.ENABLE_GROQ !== "true") return null;
   const apiKey = await getGroqApiKey();
   if (!apiKey) return null;
+  const modelId = process.env.GROQ_MODEL_ID?.trim() || "openai/gpt-oss-20b";
   try {
     const response = await fetch(GROQ_CHAT_URL, {
       method: "POST",
@@ -179,7 +248,7 @@ export const phraseCopilotWithGroq: BedrockPhraser = async (groundTruth, languag
         Authorization: `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: process.env.GROQ_MODEL_ID || "openai/gpt-oss-20b",
+        model: modelId,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: JSON.stringify({ language, question, groundTruth }) }
@@ -206,11 +275,17 @@ export const phraseCopilotWithGroq: BedrockPhraser = async (groundTruth, languag
     const completionTokens = typeof completionRaw === "number" && Number.isFinite(completionRaw) ? completionRaw : 0;
     const tokens = Math.max(0, Math.round(promptTokens + completionTokens));
     if (tokens > 0) await recordCopilotTokens(tokens);
-    return content;
+    return {
+      text: content, source: "GROQ_VERIFIED",
+      modelId, guardrailId: null, guardrailVersion: null
+    };
   } catch {
     return null;
   }
-};
+}
+
+export const phraseCopilotWithGroq: BedrockPhraser = async (groundTruth, language, question) =>
+  (await phraseCopilotWithGroqCandidate(groundTruth, language, question))?.text ?? null;
 
 function copilotStatusLabel(status: CheckpointStatus): string {
   if (status === "NO_GO") return "HOLD";
@@ -414,6 +489,78 @@ export function verifyCopilotOutput(llmText: string, groundTruth: unknown): Copi
   };
 }
 
+const roundCopilotCm = (value: number) => Number(value.toFixed(2));
+const formatSnowCm = (value: number) => String(Number(value.toFixed(2)));
+
+/** Actual 3-hour snow accumulation for one checkpoint in the asked slot, using the forecast hours the hero reads. */
+function copilotWindowAccumulationCm(forecast: HourlyCorridorForecast, checkpointId: CorridorCheckpointId,
+  hourOffset: number): number | null {
+  if (!forecast.hours.some(point => point.checkpointId === checkpointId)) return null;
+  const maxOffset = forecast.hours.reduce((max, point) => Math.max(max, point.hourOffset), 0);
+  const slot = Math.min(Math.floor(Math.max(0, hourOffset) / 3), Math.max(0, Math.floor(maxOffset / 3)));
+  let total = 0;
+  for (let offset = slot * 3; offset < slot * 3 + 3; offset++) {
+    total += Math.max(0, findHourPoint(forecast, checkpointId, offset).snowCmPerHr);
+  }
+  return roundCopilotCm(total);
+}
+
+/** Hero "Portal snow" for a window: max actual 3-hour accumulation across reported portals. */
+function copilotHeroPortalAccumulationCm(forecast: HourlyCorridorForecast, hourOffset: number): number | null {
+  let max: number | null = null;
+  for (const checkpointId of ["south_portal", "north_portal"] as const) {
+    const accumulation = copilotWindowAccumulationCm(forecast, checkpointId, hourOffset);
+    if (accumulation !== null) max = max === null ? accumulation : Math.max(max, accumulation);
+  }
+  return max;
+}
+
+function copilotHumanEquivalent(truth: CopilotGroundTruth, effectiveSnow: number): string {
+  const profile = VEHICLE_PROFILES[truth.vehicleProfile];
+  const temp = truth.tempC.toFixed(1).replace("-", "−");
+  const vis = truth.visibilityM;
+  const wind = truth.windKmh;
+  const snowText = formatSnowCm(effectiveSnow);
+  if (truth.status === "CLOSED_LIKELY") {
+    if (vis < 120) return `${Math.round(vis)} m visibility = whiteout; portal closure likely for ${profile.label}.`;
+    return `${snowText} cm fresh snow = portal closure likely; ${profile.label} cannot proceed.`;
+  }
+  if (effectiveSnow > profile.maxSnowCm && truth.blackIceRisk === "HIGH") {
+    return `${snowText} cm fresh snow and ${temp}°C = wheel-hub deep for hatchbacks plus black ice; ${profile.label} limit is ${profile.maxSnowCm} cm.`;
+  }
+  if (truth.blackIceRisk === "HIGH") {
+    const depth = effectiveSnow > 0 ? `${snowText} cm snow` : "0 cm active snow";
+    return `${depth}, ${temp}°C with refreeze/moisture = mirror-slick black ice; ${profile.blackIceSafe ? "chains and 4×4 only" : "unsafe for " + profile.label}.`;
+  }
+  if (effectiveSnow > profile.maxSnowCm) {
+    return `${snowText} cm fresh snow = ${effectiveSnow >= 10 ? "wheel-hub deep for hatchbacks" : "bumper-deep"}; ${profile.label} limit is ${profile.maxSnowCm} cm.`;
+  }
+  if (wind >= profile.maxWindKmh * 0.75) {
+    return `${wind.toFixed(0)} km/h gusts = crosswind and blown-snow risk for ${profile.label} (limit ${profile.maxWindKmh} km/h).`;
+  }
+  if (effectiveSnow > 0 || truth.snowCmPerHr > 0) {
+    return `${snowText} cm fresh snow at ${temp}°C = ${truth.snowCmPerHr >= 1.5 ? "rapid accumulation" : "light cover"} for ${profile.label}.`;
+  }
+  if (truth.providerSpread === "WHIPSAW") {
+    return `Providers whipsaw on this hour; ${profile.label} should wait for a verified update.`;
+  }
+  return `0 cm active snow, ${temp}°C — dry corridor for ${profile.label}.`;
+}
+
+function withPortalSnowAccumulation(forecast: HourlyCorridorForecast, truth: CopilotGroundTruth): CopilotGroundTruth {
+  if (truth.checkpointUnavailable) return truth;
+  const portalSnow = copilotHeroPortalAccumulationCm(forecast, truth.hourOffset);
+  const windowSnow = copilotWindowAccumulationCm(forecast, truth.checkpointId, truth.hourOffset);
+  if (portalSnow === null && windowSnow === null) return truth;
+  const effectiveSnow = portalSnow ?? windowSnow ?? truth.recentSnow24hCm;
+  return {
+    ...truth,
+    ...(portalSnow !== null ? { portalSnowAccumulationCm: portalSnow } : {}),
+    ...(windowSnow !== null ? { windowSnowAccumulationCm: windowSnow } : {}),
+    humanEquivalent: copilotHumanEquivalent(truth, effectiveSnow)
+  };
+}
+
 export function buildCopilotPhrasingGroundTruth(forecast: HourlyCorridorForecast, base: CopilotGroundTruth, humanEquivalent: string) {
   const available = CORRIDOR_ORDER.filter(id => forecast.hours.some(point => point.checkpointId === id));
   const checkpointInfo = corridorCheckpoint(base.checkpointId);
@@ -421,6 +568,11 @@ export function buildCopilotPhrasingGroundTruth(forecast: HourlyCorridorForecast
   const checkpointAvailable = available.includes(base.checkpointId) && !base.checkpointUnavailable;
   const point = checkpointAvailable ? findHourPoint(forecast, base.checkpointId, base.hourOffset) : null;
   const risk = point ? evaluateCheckpointRisk(point, base.vehicleProfile) : null;
+  const windowSnowAccumulationCm = checkpointAvailable
+    ? copilotWindowAccumulationCm(forecast, base.checkpointId, base.hourOffset) : null;
+  const portalSnowAccumulationCm = checkpointAvailable
+    ? copilotHeroPortalAccumulationCm(forecast, base.hourOffset) : null;
+  const effectiveSnowCm = portalSnowAccumulationCm ?? risk?.effectiveSnowCm ?? null;
 
   const crossingWindows = windows.map((window, slot) => {
     const startHourOffset = slot * 3;
@@ -491,7 +643,9 @@ export function buildCopilotPhrasingGroundTruth(forecast: HourlyCorridorForecast
   const metrics = point && risk ? {
     snowfallCmPerHr: base.snowCmPerHr,
     recentSnow24hCm: base.recentSnow24hCm,
-    effectiveSnowCm: risk.effectiveSnowCm,
+    effectiveSnowCm,
+    portalSnowAccumulationCm,
+    windowSnowAccumulationCm,
     temperatureC: base.tempC,
     windGustKmh: base.windKmh,
     windowPeakWindGustKmh,
@@ -513,7 +667,11 @@ export function buildCopilotPhrasingGroundTruth(forecast: HourlyCorridorForecast
 
   return {
     ...base,
-    humanEquivalent,
+    ...(portalSnowAccumulationCm !== null ? { portalSnowAccumulationCm } : {}),
+    ...(windowSnowAccumulationCm !== null ? { windowSnowAccumulationCm } : {}),
+    humanEquivalent: point && risk && base.language !== "hi"
+      ? copilotHumanEquivalent(base, effectiveSnowCm ?? risk.effectiveSnowCm)
+      : humanEquivalent,
     statusLabel: copilotStatusLabel(base.status),
     checkpoint: {
       id: base.checkpointId,
@@ -551,7 +709,11 @@ function hindiClearancePhrase(truth: CopilotGroundTruth): string {
   const profile = VEHICLE_PROFILES[truth.vehicleProfile];
   const rate = Math.max(0, truth.snowCmPerHr);
   const recent = Math.max(0, truth.recentSnow24hCm);
-  const effectiveSnow = Number(Math.max(recent, rate * 3).toFixed(2));
+  const snowAccumulation = truth.portalSnowAccumulationCm ?? truth.windowSnowAccumulationCm;
+  const effectiveSnow = typeof snowAccumulation === "number" && Number.isFinite(snowAccumulation)
+    ? roundCopilotCm(snowAccumulation)
+    : Number(Math.max(recent, rate * 3).toFixed(2));
+  const snowText = formatSnowCm(effectiveSnow);
   const temp = truth.tempC.toFixed(1).replace("-", "−");
   const wind = Math.max(0, truth.windKmh);
   const visibility = Math.max(0, truth.visibilityM);
@@ -559,26 +721,26 @@ function hindiClearancePhrase(truth: CopilotGroundTruth): string {
     if (visibility < 120) {
       return `${Math.round(visibility)} मीटर दृश्यता = व्हाइटआउट; ${profile.label} के लिए पोर्टल बंद होने की संभावना है।`;
     }
-    return `${effectiveSnow.toFixed(0)} सेमी ताज़ी बर्फ = पोर्टल बंद होने की संभावना; ${profile.label} आगे नहीं बढ़ सकता।`;
+    return `${snowText} सेमी ताज़ी बर्फ = पोर्टल बंद होने की संभावना; ${profile.label} आगे नहीं बढ़ सकता।`;
   }
   if (effectiveSnow > profile.maxSnowCm && truth.blackIceRisk === "HIGH") {
-    return `${effectiveSnow.toFixed(1)} सेमी ताज़ी बर्फ और ${temp}°C = हैचबैक के लिए व्हील-हब गहरी बर्फ और ब्लैक आइस; ${profile.label} की सीमा ${profile.maxSnowCm} सेमी है।`;
+    return `${snowText} सेमी ताज़ी बर्फ और ${temp}°C = हैचबैक के लिए व्हील-हब गहरी बर्फ और ब्लैक आइस; ${profile.label} की सीमा ${profile.maxSnowCm} सेमी है।`;
   }
   if (truth.blackIceRisk === "HIGH") {
-    const depth = effectiveSnow > 0 ? `${effectiveSnow.toFixed(1)} सेमी बर्फ` : "0 सेमी सक्रिय बर्फ";
+    const depth = effectiveSnow > 0 ? `${snowText} सेमी बर्फ` : "0 सेमी सक्रिय बर्फ";
     const safety = profile.blackIceSafe ? "केवल चेन और 4×4" : `${profile.label} के लिए असुरक्षित`;
     return `${depth}, ${temp}°C पर रिफ्रीज़/नमी के साथ = आईने जैसी फिसलन वाली ब्लैक आइस; ${safety}।`;
   }
   if (effectiveSnow > profile.maxSnowCm) {
     const depth = effectiveSnow >= 10 ? "हैचबैक के लिए व्हील-हब गहरी" : "बंपर तक गहरी";
-    return `${effectiveSnow.toFixed(1)} सेमी ताज़ी बर्फ = ${depth}; ${profile.label} की सीमा ${profile.maxSnowCm} सेमी है।`;
+    return `${snowText} सेमी ताज़ी बर्फ = ${depth}; ${profile.label} की सीमा ${profile.maxSnowCm} सेमी है।`;
   }
   if (wind >= profile.maxWindKmh * 0.75) {
     return `${wind.toFixed(0)} किमी/घंटा झोंके = ${profile.label} के लिए क्रॉसविंड और उड़ती बर्फ का जोखिम (सीमा ${profile.maxWindKmh} किमी/घंटा)।`;
   }
   if (effectiveSnow > 0 || rate > 0) {
     const accumulation = rate >= 1.5 ? "तेज़ जमाव" : "हल्की परत";
-    return `${Math.max(effectiveSnow, rate * 3).toFixed(1)} सेमी ताज़ी बर्फ ${temp}°C पर = ${profile.label} के लिए ${accumulation}।`;
+    return `${snowText} सेमी ताज़ी बर्फ ${temp}°C पर = ${profile.label} के लिए ${accumulation}।`;
   }
   if (truth.providerSpread === "WHIPSAW") {
     return `इस घंटे प्रदाताओं के अनुमान उलट-फेर दिखा रहे हैं; ${profile.label} को सत्यापित अपडेट की प्रतीक्षा करनी चाहिए।`;
@@ -632,39 +794,69 @@ export async function processCopilotRequest(raw: unknown, options: {
 
   const budget = await consumeCopilotBudget();
   const base = buildDeterministicCopilotResponse(forecast, request, "DETERMINISTIC_FALLBACK");
+  const enrichedGroundTruth = withPortalSnowAccumulation(forecast, base.groundTruth);
   const phraseTruth = buildCopilotPhrasingGroundTruth(
     forecast,
-    base.groundTruth,
-    base.groundTruth.language === "hi" ? hindiClearancePhrase(base.groundTruth) : base.groundTruth.humanEquivalent
+    enrichedGroundTruth,
+    enrichedGroundTruth.language === "hi"
+      ? hindiClearancePhrase(enrichedGroundTruth) : enrichedGroundTruth.humanEquivalent
   );
-  let reply = localizeHindiReply(base.reply, base.groundTruth);
-  let source = base.source;
+  let reply = localizeHindiReply(copilotTemplateReply(enrichedGroundTruth), enrichedGroundTruth);
+  let source: CopilotSource = "DETERMINISTIC_FALLBACK";
+  let modelId: string | null = null;
+  let guardrailId: string | null = null;
+  let guardrailVersion: string | null = null;
+  let bedrockAttempt: CopilotBedrockAttempt | null = null;
 
   if (budget.allowed) {
-    let llmText: string | null;
+    const candidates: (() => Promise<CopilotPhrasingCandidate | null>)[] = [];
     if (options.bedrockPhraser) {
-      llmText = await options.bedrockPhraser(phraseTruth, base.language, request.query);
+      const injected = options.bedrockPhraser;
+      candidates.push(async () => {
+        const text = await injected(phraseTruth, base.language, request.query);
+        return text ? {
+          text, source: "BEDROCK_VERIFIED" as const,
+          modelId: null, guardrailId: null, guardrailVersion: null
+        } : null;
+      });
     } else {
-      llmText = await phraseCopilotWithBedrock(phraseTruth, base.language, request.query);
-      if (!llmText && process.env.ENABLE_GROQ === "true") {
-        llmText = await phraseCopilotWithGroq(phraseTruth, base.language, request.query);
-      }
+      candidates.push(() => phraseCopilotWithBedrockCandidate(phraseTruth, base.language, request.query,
+        attempt => { bedrockAttempt = attempt; }));
     }
-    if (llmText) {
-      const candidate = localizeHindiReply(llmText.replace(/\*\*|__|`/g, ""), base.groundTruth);
-      const check = verifyCopilotOutput(candidate, phraseTruth);
-      if (check.verified) {
-        reply = candidate;
-        source = "BEDROCK_VERIFIED";
-        emitMetric("CopilotBedrockVerified", 1, "Count", { language: base.language });
-      } else {
-        emitMetric("CopilotVerificationFallback", 1, "Count", { reason: "verifier_rejected" });
+    candidates.push(() => phraseCopilotWithGroqCandidate(phraseTruth, base.language, request.query));
+
+    for (const loadCandidate of candidates) {
+      let llm: CopilotPhrasingCandidate | null;
+      try {
+        llm = await loadCandidate();
+      } catch (error) {
+        if (error instanceof CopilotGuardrailIntervened) break;
+        throw error;
       }
+      if (!llm) continue;
+      const candidateReply = localizeHindiReply(llm.text.replace(/\*\*|__|`/g, ""), enrichedGroundTruth);
+      const check = verifyCopilotOutput(candidateReply, phraseTruth);
+      if (!check.verified) {
+        emitMetric("CopilotVerificationFallback", 1, "Count", { reason: "verifier_rejected" });
+        continue;
+      }
+      reply = candidateReply;
+      source = llm.source;
+      modelId = llm.modelId;
+      guardrailId = llm.guardrailId;
+      guardrailVersion = llm.guardrailVersion;
+      emitMetric(llm.source === "GROQ_VERIFIED" ? "CopilotGroqVerified" : "CopilotBedrockVerified", 1, "Count", {
+        language: base.language, ...(llm.modelId ? { modelId: llm.modelId } : {})
+      });
+      break;
     }
   }
   if (!verifyCopilotOutput(reply, phraseTruth).verified) {
-    reply = localizeHindiReply(copilotTemplateReply(base.groundTruth), base.groundTruth);
+    reply = localizeHindiReply(copilotTemplateReply(enrichedGroundTruth), enrichedGroundTruth);
     source = "DETERMINISTIC_FALLBACK";
+    modelId = null;
+    guardrailId = null;
+    guardrailVersion = null;
   }
   const finalVerification = verifyCopilotOutput(reply, phraseTruth);
   if (!finalVerification.verified) {
@@ -673,11 +865,13 @@ export async function processCopilotRequest(raw: unknown, options: {
   const audio = options.synthesize === false || !budget.allowed
     ? null
     : await synthesizeCopilotSpeech(reply, base.language, options.caller);
-  const groundTruth = base.groundTruth.language === "hi"
-    ? { ...base.groundTruth, humanEquivalent: hindiClearancePhrase(base.groundTruth) }
-    : base.groundTruth;
+  const groundTruth = enrichedGroundTruth.language === "hi"
+    ? { ...enrichedGroundTruth, humanEquivalent: hindiClearancePhrase(enrichedGroundTruth) }
+    : enrichedGroundTruth;
   const response: CopilotResponse = {
     ...base, groundTruth, reply, source, verified: true, verification: finalVerification,
+    modelId, guardrailId, guardrailVersion,
+    ...(bedrockAttempt ? { bedrockAttempt } : {}),
     audioUrl: audio?.audioUrl ?? null, audioS3Key: audio?.s3Key ?? null,
     audioCacheHit: audio?.cacheHit ?? null, audioVoice: audio ? `${audio.voiceId}/${audio.engine}` : null
   };
@@ -687,6 +881,7 @@ export async function processCopilotRequest(raw: unknown, options: {
     invariantResult: response.verified ? "VERIFIED" : "REJECTED", durationMs: Date.now() - started
   }, {
     intent: response.intent, source: response.source, language: response.language,
+    modelId: response.modelId, guardrailId: response.guardrailId, guardrailVersion: response.guardrailVersion,
     scenarioId: forecast.id, budgetAllowed: budget.allowed, budgetReason: budget.reason
   });
   return { ok: true, response };

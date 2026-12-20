@@ -132,12 +132,12 @@ describe("fetch and recovery", () => {
         .rejects.toMatchObject({ name });
     });
 
-  it("aborts an unresponsive fetch at eight seconds", async () => {
+  it("aborts an unresponsive fetch at 18 seconds", async () => {
     vi.useFakeTimers();
     const pending = fetchOpenMeteo(runTimeUtc, (_, init) => new Promise((_, reject) =>
       init!.signal!.addEventListener("abort", () => reject(new Error("abort")))));
     const check = expect(pending).rejects.toMatchObject({ name: "UpstreamTimeoutError" });
-    await vi.advanceTimersByTimeAsync(8000);
+    await vi.advanceTimersByTimeAsync(18000);
     await check;
   });
 

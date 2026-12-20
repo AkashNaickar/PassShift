@@ -470,6 +470,7 @@ test.describe("mobile 390×844 · PassShift proof regression", () => {
     await expect(windowStepperButton).toBeVisible({ timeout: 15_000 });
     await expect(windowStepperButton).toBeEnabled({ timeout: 20_000 });
 
+    await page.locator(".navTrustBar").getByRole("button", { name: "System & Proof", exact: true }).click();
     await page.locator(".proofPill").click();
     const proof = page.locator(".proof").first();
     await expect(proof).toBeVisible();
@@ -578,8 +579,8 @@ test.describe("desktop 1440x900 · PassShift live Copilot regression", () => {
     await page.locator(".accountEntry").click();
     await page.getByRole("button", { name: "Manage email watch" }).click();
     await page.locator("dialog[open] input[type=email]").fill("live-audit@example.com");
-    await page.locator("dialog[open] input[type=checkbox]").check();
-    await page.locator("dialog[open] button", { hasText: "Register watch" }).click();
+    await page.locator("dialog[open] input[name=consent]").check();
+    await page.locator("dialog[open] button", { hasText: "Watch my trip" }).click();
     await expect(page.locator("dialog[open] p[role=status]")).toContainText(
       "Local fixture: watch request recorded. No email or SNS confirmation was sent."
     );

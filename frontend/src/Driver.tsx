@@ -1,3 +1,4 @@
+import { TunnelRadio } from "./AlpineMarks";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Car, Copy, Snowflake, Truck, Play, Pause } from "lucide-react";
 import { canPlan, names, readiness, windows, type Lang } from "@passshift/shared/driver";
@@ -11,6 +12,22 @@ import { CorridorSignalStrip } from "./InstrumentViews";
 import { activeClauseIndex, scriptClauses } from "./instruments";
 import { readTunnelCache, storeTunnelCache, type TunnelCacheState } from "./tunnelCache";
 import "./driver.css";
+
+function isBusyAudioError(error: unknown) {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  const status = typeof error === "object" && error !== null && "status" in error
+    ? Number((error as { status?: unknown }).status) : undefined;
+  return status === 429 || /\b429\b|too many requests|rate limit|demo is busy/i.test(message);
+}
+
+export function audioErrorMessage(error: unknown, lang: Lang) {
+  if (isBusyAudioError(error)) return lang === "hi"
+    ? "ऑडियो बदलने से पहले 5 सेकंड रुकें।"
+    : "Please wait 5 seconds before switching audio.";
+  return lang === "hi"
+    ? "इस यात्रा के लिए ऑडियो उपलब्ध नहीं है। लिखित जानकारी देखें।"
+    : "Audio is unavailable for this itinerary. Read the written brief.";
+}
 
 export function useBrief(model: Corridor, trip: Journey, preview:boolean, context?: TripContext) {
   const { head, mode, session, slot, elapsed, vehicle } = model;
@@ -95,8 +112,8 @@ export function useBrief(model: Corridor, trip: Journey, preview:boolean, contex
       setMessage("");
       try { await player.current.play(); }
       catch { if (active.current === id) setMessage(hi ? "सुनने के लिए प्ले दबाएँ।" : "Press play to listen."); }
-    } catch {
-      if (active.current === id) setMessage(audioUnavailable);
+    } catch (error) {
+      if (active.current === id) setMessage(audioErrorMessage(error, lang));
     } finally {
       if (active.current === id) setPending(false);
     }
@@ -133,8 +150,10 @@ export function useBrief(model: Corridor, trip: Journey, preview:boolean, contex
       if (active.current !== id) return;
       setTunnel(state);
       if (state !== "ready") setTunnelError("Offline cache is unavailable in this browser.");
-    } catch {
-      if (active.current === id) setTunnelError("Unable to cache this brief for the tunnel. Try again.");
+    } catch (error) {
+      if (active.current === id) setTunnelError(isBusyAudioError(error)
+        ? audioErrorMessage(error, language)
+        : "Unable to cache this brief for the tunnel. Try again.");
     } finally {
       if (active.current === id) setTunnelPending(false);
     }
@@ -154,19 +173,19 @@ export function Controls({brief, full=false}:{brief:Brief; full?:boolean}) {
     <button className="playPause" disabled={brief.audioDisabled || brief.pending}
       aria-label={brief.playing ? "Pause audio" : "Play audio"} onClick={()=>brief.listen(brief.language)}>
       {brief.playing ? <Pause size={19}/> : <Play size={19}/>}
-      {!full && (hi ? "सुनें" : "Listen")}
+      {brief.playing ? (hi ? "रोकें" : "Pause") : (hi ? "सुनें" : "Listen")}
     </button>
     <div className="languages languageToggle" role="group" aria-label="Brief language" data-language={brief.language}>
-      <button aria-pressed={brief.language==="en"} onClick={()=>brief.setLanguage("en")}>EN</button>
+      <button aria-pressed={brief.language==="en"} onClick={()=>brief.setLanguage("en")}>English</button>
       <button lang="hi" aria-pressed={brief.language==="hi"} onClick={()=>brief.setLanguage("hi")}>हिन्दी</button>
     </div>
     {full && <div className="playerStatus" role="status">
       {brief.message || (brief.record && <strong className="speakingPill" data-playing={brief.playing}>
         {brief.playing && <Equalizer/>}
-        <span>{brief.playing ? (hi ? "बोल रहा है · हिन्दी" : "Speaking · EN") : "Polly"} · {brief.record.cacheHit ? "S3 Cache HIT" : (hi ? "तैयार" : "Synthesized")}</span>
+        <span>{brief.playing ? (hi ? "चल रहा है" : "Playing") : (hi ? "ऑडियो तैयार है" : "Audio ready")}</span>
       </strong>)}
     </div>}
-    <button disabled={brief.disabled} onClick={brief.copy}><Copy size={15}/>{hi ? "WhatsApp कॉपी करें" : full ? "Copy WhatsApp Brief" : "Copy"}</button>
+    <button disabled={brief.disabled} onClick={brief.copy}><Copy size={15}/>{hi ? "WhatsApp कॉपी करें" : full ? "Copy for WhatsApp" : "Copy"}</button>
     </div>
     {!brief.disabled && brief.audioDisabled && <small className="briefAudioNotice" role="status">{brief.audioUnavailable}</small>}
     {!brief.disabled && brief.content && <details className="briefCopyPreview">
@@ -207,8 +226,8 @@ export function Driver({head,brief}:{head:Head;brief:Brief}) {
   const clauseLengths = clauses.map(clause=>clause.length);
   const activeClause = brief.playing && brief.record ? activeClauseIndex(clauseLengths,brief.progress) : -1;
   return <section className="panel driver" data-compact={compact}>
-    <div className="driverHeading"><div><h2>{hi ? "यात्रा की जानकारी" : "Driver brief"}</h2>
-      <p>{brief.content?.route} · {head.windowDate} · {windows[head.slot]!.time} IST · {brief.vehicle}</p></div>
+    <div className="driverHeading"><div className="radioTitle"><TunnelRadio playing={brief.playing}/><div><h2>{hi ? "यात्रा की जानकारी" : "Driver brief"}</h2>
+      <p>{brief.content?.route} · {new Date(head.windowDate+"T00:00Z").toLocaleDateString(hi?"hi-IN":"en-GB",{day:"numeric",month:"short",timeZone:"UTC"})} · {windows[head.slot]!.time} IST · {brief.vehicle}</p></div></div>
       <button aria-pressed={compact} onClick={()=>setCompact(!compact)}>{compact ? (hi ? "विस्तृत दृश्य" : "Detailed view") : (hi ? "ड्राइवर मोड" : "Driver mode")}</button>
     </div>
     <div className="transcript">

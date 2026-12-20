@@ -1,5 +1,5 @@
 import { computeCorridorDiff } from "@passshift/shared";
-import { revisionPath, worstCheckpointIndex } from "@passshift/shared/driver";
+import { worstCheckpointIndex } from "@passshift/shared/driver";
 import { evaluateCorridorForVehicle, type VehicleProfile } from "@passshift/shared/traveler";
 import { windows } from "@passshift/shared/driver";
 import type { Head, WindowDecision } from "./api";
@@ -23,8 +23,13 @@ export function retrospective(d:WindowDecision, index:number, vehicle:VehiclePro
 }
 
 export function historyPoint(d:WindowDecision) {
-  const path=revisionPath(d);
-  return path.total>0 ? path.index : worstCheckpointIndex(d);
+  // The ribbon follows the same portal reading that drives the hero's portal snow/low metrics.
+  const south = d.checkpoints[2];
+  const north = d.checkpoints[3];
+  if (!south || !north) return worstCheckpointIndex(d);
+  if (north.snowfallCm > south.snowfallCm) return 3;
+  if (south.snowfallCm > north.snowfallCm) return 2;
+  return north.tempC < south.tempC ? 3 : 2;
 }
 
 export function dryHistory(d:WindowDecision) {

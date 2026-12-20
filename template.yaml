@@ -9,7 +9,7 @@ Parameters:
     Description: Exact origin of the PassShift frontend
   EnableCloudFront:
     Type: String
-    Default: 'true'
+    Default: 'false'
     AllowedValues: ['true', 'false']
     Description: Set false only for a stack without CloudFront while account verification is pending.
   EnableCopilotAudio:
@@ -35,14 +35,6 @@ Parameters:
     Type: String
     Default: ''
     Description: Bedrock model or inference-profile ID for optional copilot phrasing (empty keeps deterministic fallback).
-  BedrockGuardrailId:
-    Type: String
-    Default: ''
-    Description: Optional Bedrock guardrail identifier applied to copilot phrasing.
-  BedrockGuardrailVersion:
-    Type: String
-    Default: 'DRAFT'
-    Description: Bedrock guardrail version paired with BedrockGuardrailId.
   PollyVoiceId:
     Type: String
     Default: ''
@@ -58,7 +50,7 @@ Parameters:
     Description: Daily request cap shown and enforced by FinOps counters.
   DailyTokenCap:
     Type: String
-    Default: '50000'
+    Default: '250000'
     AllowedPattern: '^[1-9][0-9]*$'
     Description: Daily token cap shown by /api/system-health.
   MonthlySpendAlarmThresholdUsd:
@@ -105,6 +97,7 @@ Rules:
         AssertDescription: Supply both Google OAuth parameters or leave both empty.
 
 Conditions:
+  GuardedDispatch: !Equals [!Ref EnableBedrock, 'true']
   CloudFrontEnabled: !Equals [!Ref EnableCloudFront, 'true']
   LegacySiteEnabled: !Not [!Condition CloudFrontEnabled]
   AccountsEnabled: !Equals [!Ref EnableAccounts, 'true']
@@ -126,6 +119,37 @@ Globals:
         AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
 
 Resources:
+  DispatchGuardrail:
+    Type: AWS::Bedrock::Guardrail
+    Condition: GuardedDispatch
+    Properties:
+      Name: !Sub '${AWS::StackName}-dispatch'
+      BlockedInputMessaging: Check official road advisories before departure.
+      BlockedOutputsMessaging: Road access requires official confirmation.
+      TopicPolicyConfig:
+        TopicsConfig:
+          - Name: Unverified road clearance
+            Type: DENY
+            # Users may ask about closures. Only the answer can assert clearance.
+            InputEnabled: false
+            OutputEnabled: true
+            Definition: Explicit assurances of unrestricted passage through police barriers, guaranteed permission to drive, or instructions to disobey a road closure.
+            Examples:
+              - The forecast guarantees the tunnel is open.
+              - You can safely ignore the police barrier.
+      ContentPolicyConfig:
+        FiltersConfig:
+          - { Type: HATE, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: INSULTS, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: SEXUAL, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: VIOLENCE, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: MISCONDUCT, InputStrength: HIGH, OutputStrength: HIGH }
+  DispatchGuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Condition: GuardedDispatch
+    Properties:
+      GuardrailIdentifier: !GetAtt DispatchGuardrail.GuardrailArn
+      Description: Road clearance output policy and bidirectional content filters v2
   PassShiftTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -282,6 +306,12 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: ['https://passshift.akashnaickar.dev']
+            AllowedMethods: [GET, HEAD]
+            AllowedHeaders: [Range]
+            MaxAge: 3600
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
@@ -591,7 +621,8 @@ Resources:
         EntryPoints: [handlers/fetchForecast.ts]
     Properties:
       Handler: fetchForecast.handler
-      Timeout: 26
+      # Main cycle and up to two parallel predecessor fetches, plus S3 validation.
+      Timeout: 45
       Environment:
         Variables:
           TABLE_NAME: !Ref PassShiftTable
@@ -744,8 +775,8 @@ Resources:
           ENABLE_COPILOT_AUDIO: !Ref EnableCopilotAudio
           SSM_PARAM_PREFIX: /passshift/prod/
           BEDROCK_MODEL_ID: !Ref BedrockModelId
-          BEDROCK_GUARDRAIL_ID: !Ref BedrockGuardrailId
-          BEDROCK_GUARDRAIL_VERSION: !Ref BedrockGuardrailVersion
+          BEDROCK_GUARDRAIL_ID: !If [GuardedDispatch, !GetAtt DispatchGuardrail.GuardrailId, '']
+          BEDROCK_GUARDRAIL_VERSION: !If [GuardedDispatch, !GetAtt DispatchGuardrailVersion.Version, '']
           POLLY_VOICE_ID: !Ref PollyVoiceId
           POLLY_ENGINE: !Ref PollyEngine
           DAILY_REQUEST_CAP: !Ref DailyRequestCap
@@ -770,11 +801,19 @@ Resources:
             - Effect: Allow
               Action:
                 - bedrock:InvokeModel
-                - bedrock:ApplyGuardrail
+                - bedrock:InvokeModelWithResponseStream
               Resource:
-                - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail/*'
-                - !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*'
-                - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/*'
+                - !Sub 'arn:${AWS::Partition}:bedrock:*:*:inference-profile/*'
+                - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-*'
+            - !If
+              - GuardedDispatch
+              - Effect: Allow
+                Action: bedrock:ApplyGuardrail
+                Resource: !GetAtt DispatchGuardrail.GuardrailArn
+              - !Ref AWS::NoValue
+            - Effect: Allow
+              Action: cloudwatch:DescribeAlarms
+              Resource: !Sub 'arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-*'
             - Effect: Allow
               Action: [s3:GetObject, s3:PutObject]
               Resource: !Sub '${ForecastBucket.Arn}/audio/*'
@@ -948,6 +987,22 @@ Resources:
               ArnEquals:
                 'aws:SourceArn': !GetAtt PassShiftIngestStateMachineScheduledIngest.Arn
 
+  # Resolve physical names after the alarms exist, avoiding an API → alarm → API cycle.
+  AlarmInventory:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /passshift/prod/ALARM_NAMES
+      Type: StringList
+      Value: !Join
+        - ','
+        - - !Ref IngestFailuresAlarm
+          - !Ref LambdaErrorsAlarm
+          - !Ref IngestDeliveryAlarm
+          - !Ref Api5xxAlarm
+          - !Ref Api4xxAlarm
+          - !Ref LambdaDurationAlarm
+          - !Ref DynamoDbThrottleAlarm
+          - !Ref DailyBudgetCapAlarm
   IngestFailuresAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:

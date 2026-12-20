@@ -1,0 +1,29 @@
+.bhalu { display:inline-block; flex:none; overflow:visible; vertical-align:middle; }
+.bhaluEyes { transform-box:fill-box; transform-origin:center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bhalu:not(.bhaluAlert) .bhaluEyes { animation:bhaluBlink 6.8s cubic-bezier(.37,0,.63,1) infinite; }
+}
+
+@keyframes bhaluBlink {
+  0%, 91%, 100% { transform:scaleY(1); }
+  94%, 95.5% { transform:scaleY(0.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bhalu .bhaluEyes { animation:none !important; transform:none !important; }
+}
+
+/* Watch modal intro lockup near tgLead */
+.tgIntro { display:flex; align-items:center; gap:12px; min-width:0; }
+.tgIntroCopy { display:grid; gap:3px; min-width:0; }
+.watchForm p.tgMeet { margin:0; font:800 15.5px/1.25 var(--body); letter-spacing:-.01em; color:#102239; }
+.watchForm p.tgLead { margin:0; }
+
+/* Planner watch entry portrait */
+.plannerWatchTrip .bhalu { flex:none; }
+
+@media (max-width:640px) {
+  .tgIntro { gap:10px; }
+  .watchForm p.tgMeet { font-size:14.5px; }
+}

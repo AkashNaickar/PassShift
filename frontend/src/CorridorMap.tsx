@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { Copy, Fuel, MapPin, Phone, Send, ShieldAlert, Siren, X } from "lucide-react";
 import {
   CORRIDOR_CHECKPOINTS, CORRIDOR_SEGMENTS, EMERGENCY_CONTACTS, FUEL_WARNINGS, HAZARD_TYPES,
-  HAZARD_TYPE_LABELS, STATUS_SEVERITY, corridorCheckpoint, evaluateCorridorHour,
-  findHourPoint, formatIstClock, freezingLevelAtHour, getScenarioSummary, hourIso,
-  type CorridorCheckpointId, type HazardReport, type HazardType, type HourlyCorridorForecast,
-  type ScenarioId, type VehicleClassId
+  HAZARD_TYPE_LABELS, STATUS_SEVERITY, corridorCheckpoint, evaluateCheckpointRisk,
+  findHourPoint, formatIstClock, hourIso,
+  type CheckpointStatus, type CorridorCheckpointId, type HazardReport, type HazardType,
+  type HourlyCorridorForecast, type VehicleClassId
 } from "@passshift/shared";
 import { STATUS_LABEL, vehicleClassLabel } from "./ScenarioExperience";
 import { fetchHazardReports, groupHazardReports, submitHazardReport, subscribeHazardReports, type HazardFeedSource } from "./hazardsClient";
@@ -32,10 +32,39 @@ function curvePath(from: CorridorCheckpointId, to: CorridorCheckpointId) {
 }
 
 function segmentStatus(from: CorridorCheckpointId, to: CorridorCheckpointId,
-  statuses: Map<CorridorCheckpointId, ReturnType<typeof evaluateCorridorHour>["worstStatus"]>) {
+  statuses: Map<CorridorCheckpointId, CheckpointStatus>) {
   const a = statuses.get(from) ?? "GO";
   const b = statuses.get(to) ?? "GO";
   return STATUS_SEVERITY[a] >= STATUS_SEVERITY[b] ? a : b;
+}
+
+function availableCheckpoints(forecast: HourlyCorridorForecast) {
+  return CORRIDOR_CHECKPOINTS.filter(checkpoint =>
+    forecast.hours.some(point => point.checkpointId === checkpoint.id));
+}
+
+function freezingAtHour(forecast: HourlyCorridorForecast, hourOffset: number,
+  checkpoints: readonly (typeof CORRIDOR_CHECKPOINTS)[number][]) {
+  const points = checkpoints.map(checkpoint => ({
+    elevationM: checkpoint.elevationM,
+    tempC: findHourPoint(forecast, checkpoint.id, hourOffset).tempC
+  }));
+  if (points.every(point => point.tempC > 0)) {
+    return { kind: "above" as const, altitudeM: null, label: "0°C above 3,120 m" };
+  }
+  if (points.length && points.every(point => point.tempC <= 0)) {
+    return { kind: "below" as const, altitudeM: null, label: "0°C below 2,050 m" };
+  }
+  let altitude = points[0]?.elevationM ?? 2050;
+  for (let index = 0; index < points.length - 1; index++) {
+    const a = points[index]!, b = points[index + 1]!;
+    if ((a.tempC > 0) !== (b.tempC > 0)) {
+      altitude = a.elevationM + (0 - a.tempC) / (b.tempC - a.tempC) * (b.elevationM - a.elevationM);
+      break;
+    }
+  }
+  const altitudeM = Math.round(altitude / 10) * 10;
+  return { kind: "level" as const, altitudeM, label: `0°C air · ~${altitudeM.toLocaleString("en-US")} m` };
 }
 
 function useViewportSize<T extends HTMLElement>() {
@@ -152,14 +181,27 @@ export function CorridorMap({ forecast, vehicleClass, hourOffset, selectedCheckp
   const [copyStatus, setCopyStatus] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [elevationCanvasRef, elevationSize] = useViewportSize<HTMLDivElement>();
-  const summary = getScenarioSummary(forecast.id as ScenarioId);
-  const risk = evaluateCorridorHour(forecast, hourOffset, vehicleClass);
-  const statusById = new Map(risk.checkpoints.map(item => [item.checkpointId, item.risk.status] as const));
-  const selectedRisk = risk.checkpoints.find(item => item.checkpointId === selectedCheckpoint) ?? risk.checkpoints[0]!;
-  const checkpoint = corridorCheckpoint(selectedCheckpoint);
+  const forecastLabel = forecast.label;
+  const simulated = forecast.simulated === true;
+  const visibilityAvailable = (forecast as { visibilityAvailable?: boolean }).visibilityAvailable !== false;
+  const checkpoints = availableCheckpoints(forecast);
+  const riskCheckpoints = checkpoints.map(checkpoint => {
+    const point = findHourPoint(forecast, checkpoint.id, hourOffset);
+    return { checkpointId: checkpoint.id, point, risk: evaluateCheckpointRisk(point, vehicleClass) };
+  });
+  const worstStatus = riskCheckpoints.reduce<CheckpointStatus>((worst, item) =>
+    STATUS_SEVERITY[item.risk.status] > STATUS_SEVERITY[worst] ? item.risk.status : worst, "GO");
+  const risk = { checkpoints: riskCheckpoints, worstStatus };
+  const statusById = new Map(riskCheckpoints.map(item => [item.checkpointId, item.risk.status] as const));
+  const availableIds = new Set(checkpoints.map(checkpoint => checkpoint.id));
+  const activeCheckpointId = riskCheckpoints.some(item => item.checkpointId === selectedCheckpoint)
+    ? selectedCheckpoint
+    : riskCheckpoints[0]?.checkpointId ?? selectedCheckpoint;
+  const selectedRisk = riskCheckpoints.find(item => item.checkpointId === activeCheckpointId) ?? riskCheckpoints[0]!;
+  const checkpoint = corridorCheckpoint(activeCheckpointId);
   const vehicleText = vehicleClassLabel(vehicleClass);
-  const selectedPoint = findHourPoint(forecast, selectedCheckpoint, hourOffset);
-  const freeze = freezingLevelAtHour(forecast, hourOffset);
+  const selectedPoint = selectedRisk.point;
+  const freeze = freezingAtHour(forecast, hourOffset, checkpoints);
   const clock = formatIstClock(hourIso(forecast.baseTimeIso, hourOffset));
   const elevationWidth = elevationSize.width > 0 ? elevationSize.width : ELEVATION_FALLBACK_SIZE.width;
   const elevationHeight = elevationSize.height > 0 ? elevationSize.height : ELEVATION_FALLBACK_SIZE.height;
@@ -212,7 +254,7 @@ export function CorridorMap({ forecast, vehicleClass, hourOffset, selectedCheckp
     setSubmitting(true);
     setSubmitStatus("");
     setSubmitError("");
-    const input = { checkpointId: selectedCheckpoint, hazardType, ...(note.trim() ? { note: note.trim() } : {}) };
+    const input = { checkpointId: activeCheckpointId, hazardType, ...(note.trim() ? { note: note.trim() } : {}) };
     try {
       const { report, offline, source } = await submitHazardReport(input);
       setReports(current => [report, ...current.filter(item => item.id !== report.id)]);
@@ -236,9 +278,9 @@ export function CorridorMap({ forecast, vehicleClass, hourOffset, selectedCheckp
     `Checkpoint: ${checkpoint.name}`,
     `GPS: ${formatCoordinates(checkpoint.latitude, checkpoint.longitude)}`,
     `Elevation: ${checkpoint.elevationM} m · km ${checkpoint.km}`,
-    `Scenario: ${summary.label} (+${hourOffset}h · ${clock} IST) · simulated replay`,
+    `Forecast: ${forecastLabel} (+${hourOffset}h · ${clock} IST)${simulated ? " · simulated replay" : ""}`,
     `Risk at ${checkpoint.shortName}: ${STATUS_LABEL[selectedRisk.risk.status]} · ${selectedRisk.risk.humanEquivalent}`,
-    `Weather: ${selectedPoint.snowCmPerHr.toFixed(1)} cm/hr snow · ${selectedPoint.tempC.toFixed(1)}°C · wind ${selectedPoint.windKmh.toFixed(0)} km/h · vis ${Math.round(selectedPoint.visibilityM)} m`,
+    `Weather: ${selectedPoint.snowCmPerHr.toFixed(1)} cm/hr snow · ${selectedPoint.tempC.toFixed(1)}°C · wind ${selectedPoint.windKmh.toFixed(0)} km/h · vis ${visibilityAvailable ? Math.round(selectedPoint.visibilityM) + " m" : "not reported"}`,
     `Vehicle: ${vehicleText}`,
     "Nearest Lahaul-side fuel: Tandi (~35 km past North Portal).",
     "Emergency: 112 · Police 100 · Ambulance 108 · Himachal DEOC 1077"
@@ -272,9 +314,9 @@ export function CorridorMap({ forecast, vehicleClass, hourOffset, selectedCheckp
     <div className="mapHead">
       <div>
         <h2>Corridor Map · Manali → Sissu</h2>
-        <p>{summary.label} · +{hourOffset}h ({clock} IST) · {vehicleText} · Tap a checkpoint for the emergency sheet.</p>
+        <p>{forecastLabel} · +{hourOffset}h ({clock} IST) · {vehicleText} · Tap a checkpoint for the emergency sheet.</p>
       </div>
-      <button type="button" className="mapEmergencyBtn" onClick={() => openSheet(selectedCheckpoint)}>
+      <button type="button" className="mapEmergencyBtn" onClick={() => openSheet(activeCheckpointId)}>
         <Siren size={16} aria-hidden="true"/>Emergency &amp; report
       </button>
     </div>
@@ -325,7 +367,7 @@ export function CorridorMap({ forecast, vehicleClass, hourOffset, selectedCheckp
         const [x, y] = MAP_POINTS[item.checkpointId];
         return <button key={item.checkpointId} type="button" className="mapCheckpointPin"
           data-checkpoint={item.checkpointId} data-status={item.risk.status}
-          aria-pressed={selectedCheckpoint === item.checkpointId}
+          aria-pressed={activeCheckpointId === item.checkpointId}
           aria-label={`${point.shortName} · ${STATUS_LABEL[item.risk.status]} · open Emergency and Report sheet`}
           style={{ left: `${x / MAP_WIDTH * 100}%`, top: `${y / MAP_HEIGHT * 100}%` }}
           onClick={() => openSheet(item.checkpointId)}>
@@ -361,7 +403,7 @@ export function CorridorMap({ forecast, vehicleClass, hourOffset, selectedCheckp
             <h3>Elevation profile</h3>
             <p>0°C freezing level: <b>{freezeLabel}</b> · Tap a checkpoint to sync the map.</p>
           </div>
-          <span className="elevSelected" data-checkpoint={selectedCheckpoint} data-status={selectedRisk.risk.status}>
+          <span className="elevSelected" data-checkpoint={activeCheckpointId} data-status={selectedRisk.risk.status}>
             <MapPin size={13} aria-hidden="true"/>{checkpoint.shortName} · {checkpoint.elevationM.toLocaleString("en-US")} m · {STATUS_LABEL[selectedRisk.risk.status]}
           </span>
         </div>
@@ -409,10 +451,10 @@ export function CorridorMap({ forecast, vehicleClass, hourOffset, selectedCheckp
               </g>;
             })}
           </svg>
-          {elevation.points.map(({ checkpoint: item, x, y }) => {
+          {elevation.points.filter(({ checkpoint: item }) => availableIds.has(item.id)).map(({ checkpoint: item, x, y }) => {
             const pointStatus = statusById.get(item.id) ?? "GO";
             return <button key={item.id} type="button" className="elevationPin"
-              data-checkpoint={item.id} data-status={pointStatus} aria-pressed={selectedCheckpoint === item.id}
+              data-checkpoint={item.id} data-status={pointStatus} aria-pressed={activeCheckpointId === item.id}
               data-tooltip={y > (elevation.plotTop + elevation.plotBottom) / 2 ? "above" : "below"}
               aria-label={`${item.shortName} · ${item.elevationM} m · ${STATUS_LABEL[pointStatus]}`}
               style={{ left: `${x / elevation.width * 100}%`, top: `${y / elevation.height * 100}%` }}
@@ -425,7 +467,7 @@ export function CorridorMap({ forecast, vehicleClass, hourOffset, selectedCheckp
           <span>Selected <b>{checkpoint.shortName}</b></span>
           <span><b>{selectedPoint.tempC.toFixed(1).replace("-", "−")}°C</b> air at +{hourOffset}h</span>
           <span><b>{selectedPoint.snowCmPerHr.toFixed(2)} cm/hr</b> snow</span>
-          <span><b>{Math.round(selectedPoint.visibilityM).toLocaleString("en-US")} m</b> visibility</span>
+          <span>{visibilityAvailable ? <><b>{Math.round(selectedPoint.visibilityM).toLocaleString("en-US")} m</b> visibility</> : <>Visibility <b>not reported</b></>}</span>
         </div>
       </div>
 
@@ -473,7 +515,7 @@ export function CorridorMap({ forecast, vehicleClass, hourOffset, selectedCheckp
               <Copy size={14} aria-hidden="true"/>Copy Coordinates
             </button>
           </div>
-          <p className="emergencyNote">Road access remains unverified. Scenario: {summary.label} (+{hourOffset}h · {clock} IST) · {vehicleText} · {selectedRisk.risk.humanEquivalent}</p>
+          <p className="emergencyNote">Road access remains unverified. {simulated ? "Scenario" : "Forecast"}: {forecastLabel} (+{hourOffset}h · {clock} IST) · {vehicleText} · {selectedRisk.risk.humanEquivalent}</p>
         </section>
 
         <section className="emergencyBlock" aria-label="Verified emergency contacts">

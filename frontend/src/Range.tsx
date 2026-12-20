@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { signed } from "@passshift/shared/driver";
 import type { WindowDecision } from "./api";
 import { freezingLevel, type FreezingLevel } from "./instruments";
@@ -12,6 +12,21 @@ export function RangeArtwork({ freeze, sweep = 0, reversed = false }: {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const id = (name: string) => `${uid}-${name}`;
   const freezeId = id("freeze");
+  const terrain = useRef<SVGSVGElement>(null);
+  // The terrain stretches with the route pins. Undo only that stretch for the sun.
+  useLayoutEffect(() => {
+    const svg = terrain.current;
+    if (!svg || typeof ResizeObserver === "undefined") return;
+    const fit = (width: number, height: number) => {
+      if (width && height) svg.style.setProperty("--solar-fit", String(710 * height / (280 * width)));
+    };
+    fit(svg.clientWidth, svg.clientHeight);
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) fit(entry.contentRect.width, entry.contentRect.height);
+    });
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
   return <>
     <div className="panorama" aria-hidden="true">
       <svg className="foothills" viewBox="0 0 1120 280" preserveAspectRatio="none">
@@ -21,16 +36,28 @@ export function RangeArtwork({ freeze, sweep = 0, reversed = false }: {
       <path fill="#d7e5ef" d="M0 248 55 255 102 263 255 271 348 259 432 242 542 250 630 225V280H0Z"/>
       <path fill="#c8dce9" d="M0 261 170 274 251 273 411 264 611 236V280H0Z"/>
     </svg>
-    <svg className="terrain" viewBox="0 0 710 280" preserveAspectRatio="none">
+    <svg ref={terrain} className="terrain" viewBox="0 0 710 280" preserveAspectRatio="none">
     <defs>
-      <path id={id("cedar")} d="M0 0 -4 10 -2 9 -7 18 -4 17 -10 29 -5 27 -13 39 13 39 5 27 10 29 4 17 7 18 2 9 4 10Z"/>
+      <g id={id("cedar")}>
+        <path d="M0 0 -4 10 -2 9 -7 18 -4 17 -10 29 -5 27 -13 39 13 39 5 27 10 29 4 17 7 18 2 9 4 10Z"/>
+        <path fill="#a0cadd" opacity=".56" d="M0 0 -4 10 -1 8 0 5 3 8ZM-2 10 -7 18 -2 16 0 13ZM-4 19 -10 29 -6 27 -2 21Z"/>
+      </g>
       <linearGradient className="sunrise" id={id("sky")} x2="0" y2="1">
         <stop stopColor="#b9d7ea"/><stop offset=".6" stopColor="#fff5e2"/><stop offset="1" stopColor="#e2eff8"/>
       </linearGradient>
       <radialGradient id={id("alpenglow")}>
-        <stop stopColor="#fff7d4"/><stop offset=".45" stopColor="#ffbb7b" stopOpacity=".6"/>
-        <stop offset="1" stopColor="#ffbd80" stopOpacity="0"/>
+        <stop stopColor="#fffde8"/>
+        <stop offset=".17" stopColor="#fff2be" stopOpacity=".88"/>
+        <stop offset=".33" stopColor="#ffdda6" stopOpacity=".46"/>
+        <stop offset=".64" stopColor="#ffdfb4" stopOpacity=".18"/>
+        <stop offset="1" stopColor="#ffdfb4" stopOpacity="0"/>
       </radialGradient>
+      <linearGradient id={id("sunDisk")} x2="0" y2="1">
+        <stop stopColor="#fffef5"/><stop offset="1" stopColor="var(--disc)"/>
+      </linearGradient>
+      <linearGradient id={id("haze")} x2="0" y2="1">
+        <stop stopColor="#e6f5ff" stopOpacity="0"/><stop offset="1" stopColor="#e6f5ff" stopOpacity=".38"/>
+      </linearGradient>
       <linearGradient id={id("snowLight")} x2=".2" y2="1">
         <stop stopColor="var(--summit)"/><stop offset=".45" stopColor="var(--snowcap)"/>
         <stop offset="1" stopColor="#addbea"/>
@@ -46,22 +73,29 @@ export function RangeArtwork({ freeze, sweep = 0, reversed = false }: {
         </linearGradient>
     </defs>
     <path fill={"url(#" + id("sky") + ")"} d="M0 0H710V280H0Z"/>
-    <g className="solarArc"><g className="sun">
-      <circle cx="456" cy="44" r="144" fill={"url(#" + id("alpenglow") + ")"}/>
-      <circle cx="456" cy="44" r="44" fill="#ffdda3" opacity=".42"/>
-      <circle cx="456" cy="44" r="30" fill="var(--disc)"/></g>
+    <g className="clouds" fill="#fff">
+      <path opacity=".32" d="M90 53Q144 53 186 45T252 44Q278 50 325 49Q205 59 90 53ZM168 91Q240 82 291 91Z"/>
+      <path opacity=".4" d="M475 74Q510 72 543 63T600 60Q635 66 722 42L749 49Q642 74 475 74Z"/>
+      <path opacity=".22" d="M232 26Q272 20 285 23T340 26ZM412 92Q493 82 554 92Z"/>
+    </g>
+    <g className="solarArc">
+      <g className="sun">
+        <circle r="118" fill={`url(#${id("alpenglow")})`}/>
+        <circle r="19" fill={`url(#${id("sunDisk")})`}/>
+      </g>
     </g>
     <g className="snowMotes" pointerEvents="none">
-      {Array.from({length:16},(_,i)=><circle key={i} cx={124 + i*107 % 577} cy={8 + i*31 % 91}
-        r={i%3===0 ? 1.5 : 1} fill="#fff" opacity={.25 + i%4*.1}
+      {Array.from({length:20},(_,i)=><circle key={i} cx={124 + i*107 % 577} cy={8 + i*31 % 91}
+        r={i%3===0 ? 1.35 : .85} fill="#fff"
         style={{animationDelay:-i*1.9+"s", animationDuration:10+i%7+"s"}}/>)}
-    </g>
-    <g className="clouds" fill="#fff" opacity=".53">
-      <path d="M103 50q82 0 101-4t60-2q38 9 75 7l-56 5-87-1ZM156 95l117-4 38 5Z"/>
-      <path d="m446 70 47-4 13 1 52-9 34 6 23-3 95-14v10l-63 6-37 6-90 1zM438 97l51-7 3 2 72 4-76 3z"/>
     </g>
     <path fill="var(--far)" d="M0 162 142 130 210 81 253 123 298 102 344 136 447 126 518 98 548 119 611 78 673 111 710 75V280H0Z"/>
     <path fill="#edf6fc" d="m180 103 30-22 43 42-29-21-5 5-9-16-15 12 5-9ZM535 133l76-55 62 33-45-14-17-13-15 21 4-11Z"/>
+    <path fill={`url(#${id("haze")})`} d="M0 70H710V159H0Z"/>
+    <g className="summitWind" fill="#fff">
+      <path d="M398 31Q411 22 422 27T458 25Q438 34 422 30T398 31Z"/>
+      <path opacity=".65" d="M403 33Q424 34 439 38Q418 37 403 33Z"/>
+    </g>
     <path fill={"url(#" + id("shade") + ")"} d="m45 223 96-49 62-23 16-22 47-17 34-29 23 8 22-19 14 1 39-43 13 20 13 4 15 28 15 4 33 40 32-12 28 12 97-25 66 34v145H0Z"/>
     <path fill={"url(#" + id("snowLight") + ")"} d="m141 174 62-23 16-22 47-17 34-29 23 8 22-19 14 1 39-43-7 32-17 15 5 8-29 15-23 33 4-18-45 28 15-22-43 16 14-19-38 15-11 21Z"/>
     <path fill="var(--glaze)" d="m398 30 13 20 13 4 15 28 15 4 33 40-29-23-20-2-7-15-13-4-10-20-10 6 5-13Zm-20 64-21 37-57 33 25-27 8 2Zm27-16 22 41-19-14-27 15Z"/>
@@ -83,6 +117,13 @@ export function RangeArtwork({ freeze, sweep = 0, reversed = false }: {
     </g>
     <g fill="var(--pine)">
       <path d="M0 252Q100 287 240 254T490 258L710 196V280H0Z"/>
+    </g>
+    <g transform="translate(550 234)">
+      <path fill="#b4d6e8" opacity=".6" d="M-21 9Q3 2 40 4L3 10Z"/>
+      <path fill="#0b2132" d="M0 8V-3L8-11H26L33-3V5ZM20-9V-16H23V-9Z"/>
+      <path fill="#d5ebf4" d="M-3-2L7-13H26L35-4H16L8-10L0-2Z"/>
+      <path fill="#ffcf86" d="M6 0H10V5H6ZM19-1H22V3H19ZM25-1H28V3H25Z"/>
+      <path className="chimneySmoke" fill="#eaf7ff" d="M21-16Q16-21 23-25T22-37Q36-29 26-24T23-16Z"/>
     </g>
     <g fill="#0b2132">
       {[108,134,153,174,279,306,322,600,620,637,673,694,708].map((x,i)=>{

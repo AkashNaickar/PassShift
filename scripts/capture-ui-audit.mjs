@@ -247,6 +247,8 @@ await capture(d, desktop.tracker, {
 });
 
 // 05 - Consolidated Audit & Proof drawer (receipt + changes + embedded Expedition Log).
+const desktopTabBeforeProof = await d.locator('.navTrustBar nav.tabs button[aria-pressed="true"]').getAttribute("aria-label");
+await d.locator(".navTrustBar").getByRole("button", { name: "System & Proof", exact: true }).click();
 await d.locator(".proofPill").click();
 await d.locator(".auditDrawer").waitFor({ timeout: 8000 });
 await d.waitForTimeout(300);
@@ -268,10 +270,13 @@ await capture(d, desktop.tracker, {
   slug: "desktop-audit-proof-drawer-open", fullPage: false
 });
 await d.getByRole("button", { name: "Close audit and proof" }).click();
+if (desktopTabBeforeProof) {
+  await d.locator(".navTrustBar").getByRole("button", { name: desktopTabBeforeProof, exact: true }).click();
+}
 
-// 06 - Plan return opens the Day-trip planner.
+// 06 - Plan return opens the Round-trip planner.
 await d.getByRole("button", { name: "Plan return", exact: true }).click();
-await d.getByRole("region", { name: "Day-trip planner" }).waitFor({ timeout: 10000 });
+await d.getByRole("region", { name: "Round-trip planner" }).waitFor({ timeout: 10000 });
 await d.waitForTimeout(260);
 await capture(d, desktop.tracker, {
   viewportLabel: "Desktop 1440px", label: "Plan Return Open — Full Page",
@@ -326,14 +331,14 @@ await capture(d, desktop.tracker, {
 });
 await d.getByRole("button", { name: "Close road access dialog" }).click();
 
-// 11 - Live Tomorrow, selected round trip and Calendar (.ics) action in Day-trip planner.
+// 11 - Live Tomorrow, selected round trip and Calendar (.ics) action in Round-trip planner.
 await d.locator(".modeReset").click();
 await waitReady(d);
 await d.getByRole("group", { name: "Live forecast dates" }).locator(".dayCard").nth(1).click();
 await waitReady(d);
 await d.waitForTimeout(240);
 await d.getByRole("navigation", { name: "Crossing tools" }).getByRole("button", { name: "Trip & Map", exact: true }).click();
-await d.getByRole("region", { name: "Day-trip planner" }).waitFor({ timeout: 10000 });
+await d.getByRole("region", { name: "Round-trip planner" }).waitFor({ timeout: 10000 });
 await d.getByRole("group", { name: "Daylight crossing slots" }).getByRole("button").nth(1).click();
 await d.waitForTimeout(160);
 const returnPills = d.locator(".returnPills button");
@@ -369,6 +374,8 @@ await capture(m, mobile.tracker, {
   slug: "mobile-live-default-full-page", fullPage: true, mobile: true
 });
 // 14 - Mobile Audit & Proof bottom sheet.
+const mobileTabBeforeProof = await m.locator('.navTrustBar nav.tabs button[aria-pressed="true"]').getAttribute("aria-label");
+await m.locator(".navTrustBar").getByRole("button", { name: "System & Proof", exact: true }).click();
 await m.locator(".proofPill").click();
 await m.locator(".auditDrawer").waitFor({ timeout: 8000 });
 await m.waitForTimeout(320);
@@ -390,6 +397,9 @@ await capture(m, mobile.tracker, {
 // 15 - Mobile Share / WhatsApp dialog.
 await m.getByRole("button", { name: "Close audit and proof" }).click();
 await m.locator(".auditDrawer").waitFor({ state: "hidden" });
+if (mobileTabBeforeProof) {
+  await m.locator(".navTrustBar").getByRole("button", { name: mobileTabBeforeProof, exact: true }).click();
+}
 await m.locator(".cleanActions").getByRole("button", { name: /Share \/ WhatsApp/ }).click();
 await m.locator("dialog.shareDialog[open]").waitFor({ timeout: 8000 });
 const initialMobileShare = await m.evaluate(() => {

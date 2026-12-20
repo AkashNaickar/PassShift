@@ -37,6 +37,15 @@ describe("distance-to-flip snow gauge", () => {
     expect(snowGauge(5.11, "2WD").valuePct).toBe(snowGauge(5.11, "4X4").valuePct);
     expect(snowGauge(5.11, "2WD").holdPct).toBeLessThan(snowGauge(5.11, "4X4").holdPct);
   });
+  it("holds 2WD at 1.54 cm in -2.3°C cold air but only cautions when warm", () => {
+    expect(snowGauge(1.54, "2WD", -2.3)).toMatchObject({
+      signal: "HOLD", coldSnowHold: true, combinedSnowCm: 1.5, combinedTempC: -2, coldCautionC: 0,
+      margin: "0.04 cm over HOLD", holdPct: 25
+    });
+    expect(snowGauge(1.54, "2WD", 5)).toMatchObject({
+      signal: "CAUTION", coldSnowHold: false, margin: "0.96 cm to HOLD"
+    });
+  });
 });
 
 describe("revision ghost-track bars", () => {

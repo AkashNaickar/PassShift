@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { names, revisionPath, signed, windows } from "@passshift/shared/driver";
 import { formatRunIST } from "@passshift/shared/traveler";
 import type { Corridor } from "./useCorridor";
@@ -19,8 +20,21 @@ export function StabilityExplanation({model}:{model:Corridor}) {
   const deciding = head.checkpoints.flatMap((point,index)=>support.includes(point.id) ? [names[index]] : []);
   const peak = Math.max(...path.series,1);
   const newest = path.series.length>1 ? path.series.at(-1)!-path.series.at(-2)! : undefined;
-  return <details className="stabilityExplanation">
-    <summary>Why this forecast? <strong>{runs.length>1 ? names[path.index]+" · "+path.total.toFixed(2)+" cm total swing" : "First run"}</strong></summary>
+  const snowiest = head.checkpoints.reduce((best,p)=>p.snowfallCm>best.snowfallCm ? p : best);
+  const location = names[head.checkpoints.indexOf(snowiest)];
+  const changed = path.total>0;
+  const summary = snowiest.snowfallCm===0 ? "No snow forecast at any checkpoint" :
+    `Most snow forecast at ${location} · ${snowiest.snowfallCm.toFixed(2)} cm`;
+  const history = runs.length<2 ? "Only one forecast is available so far." :
+    !changed ? `Snow estimates stayed the same across ${runs.length} forecasts.` :
+    path.total>Math.abs(path.net) ?
+      `${names[path.index]} changed direction. Snow estimates went from ${path.series.map(v=>v.toFixed(2)).join(" → ")} cm.` :
+      `${names[path.index]===location && snowiest.snowfallCm>0 ? "That’s" : names[path.index]+" has"} ${Math.abs(path.net).toFixed(2)} cm ${path.net>0?"more":"less"} than the first forecast.`;
+  return <details className="stabilityExplanation" data-shift={changed}>
+    <summary><span><strong>{head.isStale && "Last available forecast · "}{summary}</strong>
+      <span>{history}</span></span>
+      <span className="forecastWhy">Why this forecast? <ChevronDown size={16} aria-hidden="true"/></span>
+    </summary>
     <div className="stabilityBody">
       <div>
         <p>{adjusted ? head.verdictText : deciding.length ? "Base decision supported by "+deciding.join(", ")+". "+head.verdictText : head.verdictText}</p>

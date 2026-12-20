@@ -1,0 +1,43 @@
+.passJournal .panel.departureGuide {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(390px,1fr);gap:14px 30px;
+  padding:20px 24px;margin:0 0 16px;color:#334155;background:#fff;
+  font:500 14px/1.5 var(--body);font-variant-numeric:tabular-nums
+}
+.passJournal .panel.departureGuide:not(:has(.departureTable)) {
+  grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px 24px;
+}
+.departureGuide .departureInfo {position:relative;padding-left:38px}
+.departureInfo .roadSign {position:absolute;left:0;top:1px;color:#276286}
+.departureGuide:not(:has(.departureTable)) .departureActions {
+  grid-column:auto;border:0;padding:0;justify-content:flex-end;max-width:390px;
+}
+.passJournal .departureGuide .departureDate {font-size:13px;line-height:1.4}
+.passJournal .departureGuide .departureInfo h2 {font-size:19px;margin:4px 0}
+.passJournal .departureGuide .departureInfo p {margin:0;line-height:1.5}
+.passJournal .departureGuide .departureInfo p+p {margin-top:6px}
+.departureDate {font-size:12px;color:#52647a;font-weight:600}
+.departureGuide .departureInfo h2 {margin:4px 0 6px;color:#0c1626;font-size:19px;line-height:1.35;letter-spacing:-.025em}
+.departureGuide p {margin:4px 0}
+.departureWarning {color:#92400e;font-weight:700}
+.departureGuide button {display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;min-height:44px}
+.departureGuide .departureActions .roadCheck {color:#fff;background:#102239;border-color:#102239}
+.departureGuide .departureActions .roadCheck:hover {background:#224462}
+.departureGuide:has(.departureTable) .departureActions .roadCheck {color:#163956;background:#edf4f9;border-color:#d6e3ed}
+.departureTable {width:100%;align-self:center;border-collapse:collapse;font-size:13px}
+.departureTable :is(th,td) {padding:10px 8px;text-align:right;border-bottom:1px solid #e2e8f0;white-space:nowrap;color:#0f172a;font-weight:700}
+.departureTable th:first-child {white-space:normal;text-align:left;color:#475569;font-weight:500}
+.departureTable tr>:last-child {background:#f2fbf7;color:#065f46}
+.departureActions {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid #e2e8f0;padding-top:14px}
+.departureActions button {padding:8px 14px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:#0c1626}
+.departureActions button:hover {background:#f1f5f9}
+.departureActions .switchTime {background:#0c1626;border-color:#0c1626;color:white}
+.departureActions .switchTime:hover {background:#203450}
+@media(max-width:850px) {
+  .departureGuide .departureInfo {padding-left:0}
+  .departureGuide .roadSign {display:none}
+  .departureGuide:not(:has(.departureTable)) .departureActions {max-width:none}
+  .passJournal .panel.departureGuide:not(:has(.departureTable)),.passJournal .panel.departureGuide {grid-template-columns:minmax(0,1fr);padding:16px;gap:10px}
+  .departureActions button {flex:1 1 140px;padding:8px}
+  .departureTable :is(th,td) {font-size:12px;padding:9px 3px}
+  .departureTable th:first-child {overflow-wrap:anywhere}
+}

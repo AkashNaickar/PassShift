@@ -42,7 +42,44 @@ export function vehicleClassLabel(id: VehicleClassId) {
   return VEHICLE_CLASS_LABELS[id] ?? VEHICLE_PROFILES[id].label;
 }
 
-export function VehicleClassSelector({ value, onChange }: {
+const illustratedGarage = typeof location === "undefined" || new URLSearchParams(location.search).get("garage") !== "classic";
+const garageModels = {
+  "2WD_HATCHBACK": ["Hatchback","2WD","#e87846"],
+  "2WD_SUV": ["SUV","2WD","#4d87bd"],
+  "LOCAL_TAXI_4X4": ["Local taxi","4×4","#edb439"],
+  "AWD_4X4_CHAINS": ["Snow chains","4×4","#398779"]
+} as const;
+
+export function SnowCar({id}:{id:VehicleClassId}) {
+  const compact = id==="2WD_HATCHBACK";
+  const taxi = id==="LOCAL_TAXI_4X4";
+  const chains = id==="AWD_4X4_CHAINS";
+  return <svg className="snowCar" viewBox="0 0 112 52" aria-hidden="true">
+    <path fill="#dceaf4" d="M0 45Q18 39 43 43T112 43V49H0Z"/>
+    <path stroke="#8199ae" strokeDasharray="3 3" d="M0 44H33M4 47H30"/>
+    <ellipse cx="59" cy="44" rx="44" ry="2" fill="#9bb2c5"/>
+    <g className="carBody">
+      <path fill={garageModels[id][2]} stroke="#142b42" strokeWidth="2" strokeLinejoin="round"
+        d={compact ? "M21 39V25L28 13H56Q61 13 76 26L91 29Q96 30 96 39Z" :
+          "M14 38V14Q14 10 19 10H65L79 22 96 25 100 38Z"}/>
+      <path fill="#183249" d={compact ? "M26 25 31 16H44V25ZM47 16H56L69 25H47Z" :
+        "M18 13H35V22H18ZM38 13H54V22H38ZM57 13H64L74 22H57Z"}/>
+      <path stroke="#fffc" strokeWidth="2" d={compact ? "M24 29H76" : "M17 26H81"}/>
+      {taxi && <path fill="#fff1bd" stroke="#142b42" strokeWidth="2" d="M39 10V5H54V10Z"/>}
+      {chains && <path fill="#254058" d="M20 9V4H62L68 9Z"/>}
+      <path stroke="#172a41" strokeWidth="5" strokeLinecap="round" d={compact ? "M21 38H96" : "M14 37H100"}/>
+      <path stroke="#fff4bb" strokeWidth="3" d={compact ? "M89 32H94" : "M91 29H97"}/>
+      {[compact ? 36 : 30,82].map(x=><g key={x}>
+        <circle cx={x} cy="38" r={compact ? 7 : 8} fill="#132539"/>
+        <circle cx={x} cy="38" r="3.5" fill="#c2d5e3"/>
+        {chains && <circle cx={x} cy="38" r="7" stroke="#ecf4ff" strokeWidth="2" strokeDasharray="2 3" fill="none"/>}
+      </g>)}
+    </g>
+  </svg>;
+}
+
+export function VehicleClassSelector({ value, onChange, scenario=false }: {
+  scenario?: boolean;
   value: VehicleClassId; onChange: (next: VehicleClassId) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -60,22 +97,29 @@ export function VehicleClassSelector({ value, onChange }: {
     setOpen(false);
     trigger.current?.focus();
   }
-  return <div className="vehicleClassSelector" ref={root} role="group" aria-label="Vehicle profile"
+  return <div className="vehicleClassSelector" data-garage={illustratedGarage} ref={root} role="group" aria-label="Vehicle profile"
     onKeyDown={event=>{
       if (event.key==="Escape" && open) {event.stopPropagation(); close();}
     }} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)) setOpen(false);}}>
-    <button ref={trigger} type="button" className="vehicleTrigger" aria-expanded={open}
+    <button ref={trigger} type="button" className="vehicleTrigger" aria-label={vehicleClassLabel(value)} aria-expanded={open}
       aria-controls="vehicle-options" onClick={()=>setOpen(!open)}>
-      <CarFront size={17} aria-hidden="true"/>{vehicleClassLabel(value)}<ChevronDown size={15} aria-hidden="true"/>
+      {illustratedGarage ? <>
+        <SnowCar key={value} id={value}/>
+        <span className="garageName"><strong>{vehicleClassLabel(value)}</strong></span>
+      </> : <><CarFront size={17} aria-hidden="true"/>{vehicleClassLabel(value)}</>}
+      <ChevronDown size={15} aria-hidden="true"/>
     </button>
     <div className="vehicleClassButtons" hidden={!open} id="vehicle-options">
       {VEHICLE_PROFILE_IDS.map(id => {
         const profile = VEHICLE_PROFILES[id];
+        const detail = scenario ? profile.maxSnowCm+" cm · "+profile.maxWindKmh+" km/h" :
+          profile.legacyProfile==="2WD" ? "2WD crossing rules" : "4×4 crossing rules";
         return <button key={id} type="button" data-vehicle-class={id} aria-pressed={value === id}
-          title={`${profile.clearanceLabel} · max snow ${profile.maxSnowCm} cm · max wind ${profile.maxWindKmh} km/h`}
+          title={detail}
           onClick={() => {onChange(id); close();}}>
+          {illustratedGarage && <SnowCar id={id}/>}
           <span className="vehicleClassLabel">{vehicleClassLabel(id)}</span>
-          <small>{profile.maxSnowCm} cm · {profile.maxWindKmh} km/h</small>
+          <small>{detail}</small>
         </button>;
       })}
     </div>
