@@ -11,17 +11,11 @@ PassShift compares three forecasts at five points along the route to help you de
   <a href="template.yaml"><img alt="AWS SAM IaC" src="https://img.shields.io/badge/AWS_SAM-IaC-0c1626"></a>
 </p>
 
-[Demo walkthrough (2:56)](docs/demo-script.md) · [28-day forecast study](docs/decision-study/README.md)
-
-## Screenshots
-
-| Live decision board | 10 Dec forecast flip |
-|---|---|
-| ![PassShift live forecast and best crossing window](docs/screenshots/live.png) | ![10 Dec forecast revision at Atal Tunnel South Portal](docs/screenshots/flip.png) |
-| **Dispatch provider trace** | **AWS execution proof** |
-| ![Dispatch provider trace with grounded answer and verification trace](docs/screenshots/dispatch.png) | ![Step Functions execution, DynamoDB fence and S3 artifact proof](docs/screenshots/proof.png) |
-
-> **Live AI status** · The Mumbai account has zero Nova inference quota. Dispatch shows the attempted model and requested Guardrail, then identifies Groq when it supplies a verified reply. A Guardrail block returns a rule-based answer directly.
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=PveL6uMlLdw"><img src="docs/screenshots/gulaba-traffic.jpg" width="640" alt="Watch PassShift on YouTube. Cars queued on a snow-lined road at Gulaba near Manali."></a><br>
+  <a href="https://www.youtube.com/watch?v=PveL6uMlLdw"><strong>▶ Watch the demo · 2:56</strong></a> · <a href="docs/demo-script.md">Chapters</a> · <a href="docs/decision-study/README.md">Forecast study</a>
+</p>
+<p align="center"><small><em>Traffic at Gulaba near Manali, 10 May 2014 · Photo by <a href="https://commons.wikimedia.org/wiki/File:Traffic_Jam_-_Leh%E2%80%93Manali_Highway_-_Gulaba_-_Kullu_2014-05-10_2346.JPG">Biswarup Ganguly</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</em></small></p>
 
 ## Clear in town, heavy snow higher up the road
 
@@ -44,6 +38,16 @@ The forecast risk was local. For the **05:30–08:30 IST** window on 10 December
 - **Revision-aware corridor view.** Aligns three consecutive ECMWF runs over five checkpoints and four 3-hour IST windows; ranks crossing windows, checks round trips and explains the deciding trigger for 2WD Hatchback, 2WD SUV, Local 4×4 and 4×4 + Chains.
 - **Execution evidence.** Shows the execution ARN, DynamoDB publication fence, committed S3 snapshot/diff keys, retries and last-known-good recovery. LIVE, REPLAY and WHIPSAW are separate partitions; simulated scenarios are labelled.
 - **Dispatch and cached speech.** Deterministic rules build ground truth. Bedrock Nova 2 Lite (`global.amazon.nova-2-lite-v1:0`) phrases under a versioned Guardrail, then Groq (`openai/gpt-oss-20b`) is tried on provider failure or a rejected numeric check. A numeric and verdict verifier accepts only grounded wording; otherwise deterministic templates answer. Polly speech is opt-in and cached in S3.
+
+## Screenshots
+
+| Live decision board | 10 Dec forecast flip |
+|---|---|
+| ![PassShift live forecast and best crossing window](docs/screenshots/live.png) | ![10 Dec forecast revision at Atal Tunnel South Portal](docs/screenshots/flip.png) |
+| **Dispatch provider trace** | **AWS execution proof** |
+| ![Dispatch provider trace with grounded answer and verification trace](docs/screenshots/dispatch.png) | ![Step Functions execution, DynamoDB fence and S3 artifact proof](docs/screenshots/proof.png) |
+
+> **Live AI status** · The Mumbai account has zero Nova inference quota. Dispatch shows the attempted model and requested Guardrail, then identifies Groq when it supplies a verified reply. A Guardrail block returns a rule-based answer directly.
 
 ## Study: what a town forecast misses
 
