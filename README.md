@@ -1,6 +1,6 @@
 <h1 align="center">PassShift</h1>
-<p align="center"><strong>When should you cross the Atal Tunnel?</strong><br>
-Compare three forecasts at five checkpoints, choose a crossing window and plan the return.</p>
+<p align="center"><strong>When should you drive through the mountains?</strong><br>
+PassShift compares three forecasts at five points along the route to help you decide whether to leave now or wait.</p>
 <p align="center"><a href="https://passshift.akashnaickar.dev/"><strong>Open PassShift</strong></a> · <a href="https://passshift.akashnaickar.dev/?mode=flip&amp;window=0530&amp;vehicle=2wd">Replay 10 December</a> · <a href="https://passshift.akashnaickar.dev/?tab=proof#prove-it">Run the AWS proof</a></p>
 
 <p align="center">
@@ -23,13 +23,15 @@ Compare three forecasts at five checkpoints, choose a crossing window and plan t
 
 > **Live AI status** · The Mumbai account has zero Nova inference quota. Dispatch shows the attempted model and requested Guardrail, then identifies Groq when it supplies a verified reply. A Guardrail block returns a rule-based answer directly.
 
-## Why This Exists: Recurring Atal Tunnel Winter Blockages
+## Clear in town, heavy snow higher up the road
+
+A family planning a winter drive checks the weather in town. No snow. But their route climbs more than 1,000 metres to a mountain tunnel, and the forecast there has changed overnight. Checking the town again would still show zero.
+
+PassShift focuses on the road from Manali to Sissu through the Atal Tunnel in the Indian Himalayas. It tracks how much the snow forecast changes for the same three-hour window and recommends a crossing time for your vehicle.
 
 **More than 1,000 tourist vehicles** were stranded between the Atal Tunnel and Sissu in [December 2026](https://www.hindustantimes.com/cities/chandigarh-news/amid-heavy-snowfall-1-000-vehicles-cleared-black-ice-threat-near-atal-tunnel-101796584906125.html). Snow blocked NH-3 and black ice made the approaches slippery. Manali police and the Border Roads Organisation helped evacuate drivers. [Earlier winter rescues](https://www.tribuneindia.com/news/himachal/himachal-over-350-vehicles-stranded-after-heavy-snowfall-near-atal-tunnel-evacuated/amp) show how often this stretch can trap traffic.
 
-- **The climb.** From Manali (2,050 m), the road climbs to the tunnel portals (3,060–3,071 m) and on to Sissu (3,120 m). That's a 1,070 m gain. A dry forecast in town can hide snow at the entrances to the 9.02 km tunnel.
-- **The missed update.** A weather app showing only the latest forecast hides how much changed overnight. PassShift compares three updates for the same crossing and lets you save a spoken brief before you leave, even if reception drops.
-- **The evidence.** [14 of 15 times](docs/decision-study/README.md) a tunnel entrance had at least 1 cm of snow forecast, Manali showed zero in the same three-hour window. For a 2WD driver, that difference can change the trip.
+Across 112 crossing windows, we found 15 with at least 1 cm of snow forecast at a tunnel entrance. [In 14 of those 15](docs/decision-study/README.md), the town forecast showed zero.
 
 ### What happened on 10 December
 
