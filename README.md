@@ -11,7 +11,7 @@ Compare three forecasts at five checkpoints, choose a crossing window and plan t
   <a href="template.yaml"><img alt="AWS SAM IaC" src="https://img.shields.io/badge/AWS_SAM-IaC-0c1626"></a>
 </p>
 
-[Three-minute demo walkthrough](docs/demo-script.md) · [28-day forecast study](docs/decision-study/README.md)
+[Demo walkthrough (2:56)](docs/demo-script.md) · [28-day forecast study](docs/decision-study/README.md)
 
 ## Screenshots
 

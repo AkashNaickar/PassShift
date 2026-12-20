@@ -1,21 +1,24 @@
-# PassShift · Three-minute demo
+# PassShift | Demo walkthrough, 2:56
 
-Record at 1920 × 1080. Preload the links in separate tabs. Keep the live numbers on screen current. Trim loading time without changing the result.
+Production: [passshift.akashnaickar.dev](https://passshift.akashnaickar.dev/?welcome=1) · [10 December Flip replay](https://passshift.akashnaickar.dev/?mode=flip&window=0530&vehicle=2wd)
 
-| Time | Click or show | Say |
-|---|---|---|
-| 0:00–0:12 | [Welcome](https://passshift.akashnaickar.dev/?welcome=1). Pause on the line under the subtitle, then click **Continue as Guest**. | In December 2026, snow stranded over a thousand tourist vehicles near the Atal Tunnel. Police and road crews helped evacuate them. What would you check before leaving Manali? |
-| 0:12–0:30 | [Forecast study](https://passshift.akashnaickar.dev/?tab=study). Point to **14 of 15** and click the next example. | The tunnel is a thousand metres above town. We compared 112 crossing windows. Fifteen had at least a centimetre of snow forecast at a tunnel entrance. Fourteen of those showed zero in Manali. |
-| 0:30–0:48 | [10 December Flip](https://passshift.akashnaickar.dev/?mode=flip&window=0530&vehicle=2wd). Follow the three South Portal readings left to right. | Here's the same 5:30 crossing in three forecasts. South Portal went from 0.28 to 4.27 to 5.11 centimetres. A latest-only forecast hides that change. PassShift keeps it visible and explains the HOLD for my hatchback. |
-| 0:48–1:02 | Select **11:30–14:30**. Open the historical district order and point to paragraph 3. | The weather improved later. But that day's order still restricted two-wheel-drive tourists. Even a four-wheel drive needed advance lodging and permission. A weather GO doesn't mean the road is open. |
-| 1:02–1:16 | [Trip & Map](https://passshift.akashnaickar.dev/?tab=trip) → **Trip planner** → **Return on** → following date. Click **Corridor Map**. | I can plan an overnight return, check both directions, and see where the road climbs into colder air. Recent hazard reports come from DynamoDB. |
-| 1:16–1:28 | **Driver brief** → **हिन्दी** → **Play**. Let two seconds play. Click **Cache for tunnel**. | Before the nine-kilometre tunnel, I can save an English or Hindi briefing from Amazon Polly. It plays even if reception drops. |
-| 1:28–1:42 | [System & Proof](https://passshift.akashnaickar.dev/?tab=proof#prove-it) → **Run AWS replay**. Click once. | You can reproduce this yourself. I'm starting a real AWS Step Functions execution with archived forecasts. It uses a separate DynamoDB partition, leaving live trips untouched. |
-| 1:42–1:57 | Show **Watch trip with Bhalu** on a prepared live round trip, then the cropped historical SNS email. Hide addresses and unsubscribe links. | Bhalu watches for changes before departure. DynamoDB Streams triggers the alert check. This is an earlier Amazon SNS test email. The public replay sends no email. |
-| 1:57–2:15 | Return to the replay. Expand **AWS receipt** and point to **SUCCEEDED**, execution ID, DynamoDB change and S3 key. | This two-update replay moved from 1.05 to 4.27 centimetres. The decision changed from CAUTION to HOLD. Here's the execution that ran, the state change and the evidence stored in S3. |
-| 2:15–2:28 | **Audit & Proof** → **Verify in browser**. Hold on **LOCAL === S3 · SHA-256 MATCH**. | Your browser can independently recompute the selected decision from the archived forecasts. Its SHA-256 digest matches the published evidence. |
-| 2:28–2:38 | Close drawer. Scroll to **AWS architecture**, alarms and X-Ray. | EventBridge starts ingestion every six hours. Failed updates retain the last verified forecast, marked stale. CloudWatch and X-Ray show the system's health. |
-| 2:38–2:51 | Live → **Dispatch** → **Snow at the tunnel?** → **How I checked**. | Rules decide the verdict. Nova has zero inference quota here, so Groq phrased this answer. The verifier checked its numbers. You can see exactly which model answered. |
-| 2:51–3:00 | Show green GitHub CI, then the hero and domain. | A dry forecast in Manali can hide a snowy mountain pass. PassShift shows you the difference before you leave. |
+## Submission summary
 
-Opening source: [Hindustan Times, 7 December 2026](https://www.hindustantimes.com/cities/chandigarh-news/amid-heavy-snowfall-1-000-vehicles-cleared-black-ice-threat-near-atal-tunnel-101796584906125.html). The [study](decision-study/README.md) compares forecasts. It cannot establish what caused individual drivers to get stranded.
+PassShift compares three separate forecasts for the same trip across the Atal Tunnel, so a dry Manali forecast cannot hide snow at the pass. In our 112-window study, 14 of 15 windows with at least 1 cm of forecast snow at an entrance showed zero in Manali. PassShift turns that into a departure verdict, Hindi offline briefings, a garage planner, monitored alerts, and AWS replay evidence you can independently verify in your browser. This is a forecast study, not road clearance. Always follow official road orders and local ground conditions.
+
+## Chapters
+
+| Time | Chapter |
+|---|---|
+| 0:00 | Family and news |
+| 0:31 | Live overview and study |
+| 0:56 | Garage planner map |
+| 1:08 | 10 December Flip: 0.28 to 4.27 to 5.11 cm |
+| 1:23 | Polly Hindi offline |
+| 1:37 | Whipsaw |
+| 1:48 | Dispatch: verified Groq fallback when Nova is unavailable |
+| 2:02 | Bhalu: SNS subscription confirmation only |
+| 2:14 | AWS replay: Step Functions, DynamoDB, S3 |
+| 2:30 | Browser SHA-256 match |
+| 2:38 | Architecture and monitoring |
+| 2:50 | Close |
