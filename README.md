@@ -11,7 +11,7 @@ Compare three forecasts at five checkpoints, choose a crossing window and plan t
   <a href="template.yaml"><img alt="AWS SAM IaC" src="https://img.shields.io/badge/AWS_SAM-IaC-0c1626"></a>
 </p>
 
-**14 of 15 times** a tunnel entrance had at least 1 cm of snow forecast, Manali had zero in the same three-hour window. That gap appeared on six days in the [28-day study](docs/decision-study/README.md). The comparison measures differences between forecasts. Always check official road restrictions.
+[Three-minute demo walkthrough](docs/demo-script.md) · [28-day forecast study](docs/decision-study/README.md)
 
 ## Screenshots
 
@@ -23,7 +23,15 @@ Compare three forecasts at five checkpoints, choose a crossing window and plan t
 
 > **Live AI status** · The Mumbai account has zero Nova inference quota. Dispatch shows the attempted model and requested Guardrail, then identifies Groq when it supplies a verified reply. A Guardrail block returns a rule-based answer directly.
 
-## The December 2026 problem
+## Why This Exists: Recurring Atal Tunnel Winter Blockages
+
+**More than 1,000 tourist vehicles** were stranded between the Atal Tunnel and Sissu in [December 2026](https://www.hindustantimes.com/cities/chandigarh-news/amid-heavy-snowfall-1-000-vehicles-cleared-black-ice-threat-near-atal-tunnel-101796584906125.html). Snow blocked NH-3 and black ice made the approaches slippery. Manali police and the Border Roads Organisation helped evacuate drivers. [Earlier winter rescues](https://www.tribuneindia.com/news/himachal/himachal-over-350-vehicles-stranded-after-heavy-snowfall-near-atal-tunnel-evacuated/amp) show how often this stretch can trap traffic.
+
+- **The climb.** From Manali (2,050 m), the road climbs to the tunnel portals (3,060–3,071 m) and on to Sissu (3,120 m). That's a 1,070 m gain. A dry forecast in town can hide snow at the entrances to the 9.02 km tunnel.
+- **The missed update.** A weather app showing only the latest forecast hides how much changed overnight. PassShift compares three updates for the same crossing and lets you save a spoken brief before you leave, even if reception drops.
+- **The evidence.** [14 of 15 times](docs/decision-study/README.md) a tunnel entrance had at least 1 cm of snow forecast, Manali showed zero in the same three-hour window. For a 2WD driver, that difference can change the trip.
+
+### What happened on 10 December
 
 On 10 December 2026, the Atal Tunnel corridor was an access question, not just a weather question. A **9 December DDMA Lahaul & Spiti public safety consultation (paragraph 3)** covered tourist traffic on the Koksar–Sissu–Atal Tunnel route from **9 December 16:00 IST through 11 December**: crossings required a **4×4 vehicle and a valid advance hotel or homestay booking in Lahaul Valley**, subject to road conditions and administration permission. **2WD tourist traffic was restricted; 4×4 was conditional** — not clearance, and not a total closure. This is historical context only.
 

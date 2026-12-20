@@ -83,6 +83,7 @@ function Welcome({enter}:{enter:(user:Traveler)=>void}) {
         <p className='summitRoute'><MapPin size={18} aria-hidden='true'/>Manali → Sissu · Atal Tunnel</p>
         <h1><span>When should</span><span className='summitAccent'>you cross?</span></h1>
         <p className='summitLead'>Compare snow, wind and road restrictions before you leave for the tunnel.</p>
+        <p className='summitContext'>Dry in Manali? Snow and black ice can still block the road at 3,060 m.</p>
         <div className='summitActions'>
           <button type='button' className='summitGuest' onClick={()=>enter(enterGuest())}>Continue as Guest <ArrowRight size={20} aria-hidden='true'/></button>
           <small>No account needed</small>

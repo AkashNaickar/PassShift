@@ -269,6 +269,17 @@
   text-shadow: 0 1px 14px rgba(3, 9, 18, 0.42);
 }
 
+.summitWelcome .summitContext {
+  max-width: 540px;
+  margin: 10px 0 0;
+  padding: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
 /* ---------- Primary action ---------- */
 
 .summitWelcome .summitActions {
